@@ -1,0 +1,68 @@
+# Makes the Android app when the "android-app" branch changes, and saves it to the "android-build" branch.
+# It never touches "main" or the live site. The app comes out unsigned: the signing key is not kept on GitHub.
+name: Android app
+on:
+  push:
+    branches: [android-app]
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions:
+  contents: write
+concurrency: { group: android, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: { PKG: com.pshrinnovex.franchisemanager, SITE: 'https://pshr-franchise-manager.netlify.app' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Make the app
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"; cd android && chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease 2>&1 | tail -n 150 | tee "$RUNNER_TEMP/out/build.log"
+      - name: Check the file
+        run: |
+          O="$RUNNER_TEMP/out"; cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$O/app-unsigned.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/3[56].* | sort -V | tail -1); cp "$BT/lib/apksigner.jar" "$O/"
+          "$BT/aapt2" dump badging "$O/app-unsigned.apk" > "$O/badging.txt"
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$O/app-unsigned.apk" > "$O/manifest.txt"
+          "$BT/zipalign" -c -v 4 "$O/app-unsigned.apk" | tail -1 > "$O/align.txt"
+          keytool -genkeypair -keystore /tmp/t.jks -storepass testing -keypass testing -alias t -keyalg RSA -validity 2 -dname CN=test
+          "$BT/apksigner" sign --ks /tmp/t.jks --ks-pass pass:testing --out /tmp/test.apk "$O/app-unsigned.apk"
+      - name: Try it on a test phone
+        continue-on-error: true
+        timeout-minutes: 18
+        run: |
+          O="$RUNNER_TEMP/out"; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          IMG='system-images;android-34;google_apis;x86_64'
+          yes | sdkmanager emulator platform-tools "$IMG" > /tmp/sdk.log 2>&1 || tail -5 /tmp/sdk.log
+          echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6 --force >/dev/null
+          (emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072 > /tmp/emu.log 2>&1 &)
+          timeout 300 adb wait-for-device; timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
+          adb shell settings put global window_animation_scale 0
+          adb shell dumpsys package com.android.chrome | grep versionName | head -1 | tee "$O/test.txt"
+          adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check --disable-digital-asset-link-verification-for-url=\"$SITE\"' > /data/local/tmp/chrome-command-line"
+          adb shell am set-debug-app --persistent com.android.chrome
+          adb install -r /tmp/test.apk | tee -a "$O/test.txt"
+          shot() { adb exec-out screencap -p > "$O/$1.png"; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\{2,90\}"' | sort -u | head -30 | sed "s/^/$1 /" >> "$O/test.txt"; adb shell dumpsys activity activities | grep -m2 -E 'ResumedActivity' | sed "s/^/$1 /" >> "$O/test.txt"; }
+          adb shell input keyevent HOME; adb logcat -c
+          adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 2; shot 1-start; sleep 28; shot 2-open
+          adb shell input keyevent HOME; sleep 2
+          adb shell pm set-app-links --package "$PKG" 2 pshr-franchise-manager.netlify.app || true
+          adb shell pm get-app-links "$PKG" >> "$O/test.txt" || true
+          adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "'$SITE/#join=thisisonlyatestcodeanditisnotreal1'" >> "$O/test.txt"; sleep 15; shot 3-link
+          adb shell input keyevent HOME; adb shell input swipe 540 1900 540 500 200; sleep 3; shot 4-icons
+          adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime|TWALauncher|TrustedWeb|OriginVerif' | tail -40 > "$O/logcat.txt" || true
+          adb emu kill || true
+      - name: Save to the android-build branch
+        if: always()
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd "$RUNNER_TEMP/out" && echo "${{ job.status }} ${GITHUB_SHA}" > status.txt
+          git init -q -b android-build && git config user.name "Android build" && git config user.email build@users.noreply.github.com
+          git add -A && git commit -qm "Android build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" android-build:android-build
