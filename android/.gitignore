@@ -1,0 +1,5 @@
+franchise-manager.apk
+*.p12
+*.jks
+*.keystore
+pass.txt
