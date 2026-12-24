@@ -11,12 +11,9 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
 
-## Staff logins by email
+## Staff logins
 
-An owner adds a person with an email address. The `join` service makes a Staff ID and a first password and emails them from one Gmail address (no domain needed). The person must choose their own password before anything opens.
+An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never saved. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `online/db/002-staff-id.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, then `003-copy-login.sql`.
 - Service: paste `online/functions/join/one-file.ts` into the `join` function in Supabase.
-- Secrets, kept only in Supabase under Edge Functions, Secrets: `GMAIL_ADDRESS`, and `GMAIL_APP_PASSWORD`, a Google app password for that address. Changing the Google password cancels the app password, so make a new one then.
-
-Never put either value in this repository.

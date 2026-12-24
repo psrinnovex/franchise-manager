@@ -3,3 +3,5 @@
 #net{position:fixed;left:0;right:0;top:0;z-index:30;background:#ffd21e;color:#170f22;font-weight:600;text-align:center;padding:max(8px,env(safe-area-inset-top)) 16px 8px}
 
 .mpw{display:flex;gap:8px}.mpw input{flex:1;min-width:0}.mpw button{min-width:84px;text-align:center;border-radius:11px;background:var(--panel);font-weight:600;font-size:16px}#o-id{font-weight:700;letter-spacing:.06em}
+
+.logins{display:grid;gap:10px;max-height:46vh;overflow:auto}.lgn{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:12px;padding:12px 14px}.lgn>div{flex:1;display:grid;gap:1px}.lgn strong{font:700 23px/1.25 ui-monospace,Consolas,monospace;letter-spacing:.06em;user-select:all}.lgn .btn{background:var(--bg)}

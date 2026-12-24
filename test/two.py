@@ -28,13 +28,12 @@ with sync_playwright() as pw:
     ok('saved copy is in, and all 81 staff records made by themselves',psql("select count(*) from shared where coll='feed'")=='81',f'{time.time()-t:.1f}s'); o.wait_for_timeout(800)
     ids=json.loads(o.evaluate("(async()=>{const m=await import('./js/data.js');const S=m.box.D.staff,f=(t,s,st,i=0)=>S.filter(x=>x.team===t&&x.shift===s&&x.storeId===st)[i];const a=f('packer','Morning','x1'),b=f('packer','Evening','x2',4);return JSON.stringify({a,b})})()"))
     A=ids['a']; B=ids['b']
-    def mails(q=''): return o.evaluate("fetch('/__mail"+q+"').then(r=>r.json())")
     def person(s): o.evaluate("location.hash='staff'"); o.wait_for_timeout(200); o.click('[data-v=list]'); o.click(f'[data-do=person][data-id="{s["id"]}"]')
-    def link(s):
-        n=len(mails()); person(s); o.click('.row [data-do=editstaff]'); o.fill('#f-email',f'{s["id"]}@mail.in'); o.click('#dlg .btn.main'); t=time.time()
-        while len(mails())==n and time.time()-t<8: time.sleep(.1)
-        m=mails()[-1]; assert m['to']==[f'{s["id"]}@mail.in'],m['to']; o.wait_for_selector('text=not opened yet',timeout=8000); o.screenshot(path='t_link.png'); return re.search(r'Staff ID: (FM\d{6})',m['text'])[1],re.search(r'First password: (\w{8})',m['text'])[1]
-    L=link(A); ok('adding an email makes a Staff ID and emails it',bool(L[0]),L[0])
+    def read(): x=o.inner_text('#dlg'); return re.search(r'FM\d{6}',x)[0],re.search(r'First password\s+(\w{8})',x)[1]
+    def link(s): person(s); o.click('.row [data-do=invite]'); o.wait_for_selector('#dlg .lgn',timeout=8000); return read()
+    L=link(A); o.wait_for_timeout(300); o.screenshot(path='t_link.png'); ok('Make login shows the Staff ID and first password',bool(L[0]),L[0])
+    o.click('#dlg [data-do=copylogin]'); o.wait_for_selector('#toast:has-text("Login copied")'); c=o.evaluate('navigator.clipboard.readText()'); ok('Copy holds the name, ID, password and link',A['name'] in c and L[0] in c and L[1] in c and '/staff' in c,c.split('\n')[:2])
+    o.click('#dlg [data-do=close]'); o.wait_for_selector('.row:has-text("not opened yet")'); o.click('[data-do=showlogin]'); ok('it can be shown again until they log in',read()==L); o.click('#dlg [data-do=close]')
     seen=[]
     def staff(L,s,own='my-own-pass-7'):
         shot.URL='about:blank'; p=page(b); p.on('response',lambda r:seen.append(r.text()) if '/rest/v1/' in r.url and r.request.method!='OPTIONS' and r.status<300 else None); p.on('websocket',lambda w:w.on('framereceived',lambda f:seen.append(str(f)))); p.goto(U+'staff'); p.wait_for_selector('#o-id'); p.screenshot(path='t_join.png')
@@ -66,21 +65,16 @@ with sync_playwright() as pw:
     o2=phone(U); o2.click('#o-in'); o2.fill('#o-mail','owner@test.in'); o2.fill('#o-pass','wrong-password'); o2.click('.mbtn'); waitf(o2,"/not right/.test(document.querySelector('#m-err').textContent)"); o2.fill('#o-pass','a-long-password-1'); o2.click('.mbtn'); o2.wait_for_selector('.bins,.bin',timeout=15000); ok('owner logs in on a second phone',True)
     n0=psql("select max(at) from shared where coll='feed'"); time.sleep(5); ok('two owner phones do not fight',psql("select max(at) from shared where coll='feed'")==n0)
     s.reload(); s.wait_for_selector('.mhero h1',timeout=10000); ok('stays logged in after closing',True)
-    # forgot password
-    shot.URL=U+'staff'; q=page(b); q.wait_for_selector('#o-forgot'); q.click('#o-forgot'); q.fill('#o-id','FM000001'); n=len(mails()); q.click('.mbtn'); q.wait_for_selector('text=an email is on its way'); a1=q.inner_text('body'); ok('unknown ID: same answer, no email',len(mails())==n)
-    q.click('#o-back'); q.click('#o-forgot'); q.fill('#o-id',L[0]); q.click('.mbtn'); q.wait_for_selector('text=an email is on its way'); q.screenshot(path='t_forgot.png'); m=mails()[-1]; K=re.search(r'http\S+#reset=\w+',m['text'])[0]; ok('forgot password emails a button',len(mails())==n+1 and q.inner_text('body')==a1)
-    q.click('#o-back'); q.click('#o-forgot'); q.fill('#o-id',L[0]); q.click('.mbtn'); q.wait_for_selector('text=an email is on its way'); ok('asking again at once sends nothing more',len(mails())==n+1)
-    s.reload(); s.wait_for_selector('.mhero h1',timeout=10000); ok('old password still works until a new one is chosen',True)
-    q.goto(K); q.wait_for_selector('text=Choose your own password'); q.fill('#o-pass','second-pass-8'); q.click('.mbtn'); q.wait_for_selector('.mhero h1',timeout=15000); ok('new password opens the app','reset' not in q.url)
-    q2=page(b); q2.goto(K); q2.wait_for_selector('#o-pass'); q2.fill('#o-pass','third-pass-99'); q2.click('.mbtn'); q2.wait_for_selector('text=too old'); ok('the button works only once',True)
-    # owner sends a new password: old phone goes out
-    person(A); o.click('[data-do=invite]'); n=len(mails()); o.click('#dlg .btn.main'); t=time.time()
-    while len(mails())==n and time.time()-t<8: time.sleep(.1)
-    m=mails()[-1]; N=re.search(r'First password: (\w{8})',m['text'])[1]; ok('new password emailed, same Staff ID',L[0] in m['text']); o.wait_for_selector('text=not opened yet',timeout=8000)
+    # owner makes a new password: old phone goes out
+    o.reload(); o.wait_for_selector('#nav:not([hidden])',timeout=15000); q=s; person(A); o.wait_for_selector('.row:has-text("using the app since")',timeout=8000); ok('after they log in, the password cannot be shown again',o.locator('[data-do=showlogin]').count()==0 and L[1] not in o.inner_text('body'))
+    o.click('.row [data-do=invite]'); o.click('#dlg .btn.main'); o.wait_for_selector('#dlg .lgn',timeout=8000); M=read(); ok('new password made, same Staff ID',M[0]==L[0] and M[1]!=L[1]); o.click('#dlg [data-do=close]')
     ok('old phone gets nothing more at once',psql("select must_change from members where login_id='%s'"%L[0])=='t'); q.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); q.wait_for_selector('#o-id',timeout=15000); ok('old phone is logged out',True)
-    q.fill('#o-id',L[0]); q.fill('#o-pass','second-pass-8'); q.click('.mbtn'); waitf(q,"document.querySelector('#m-err').textContent.length>5"); ok('old password is dead',True); q.fill('#o-pass',N); q.click('.mbtn'); q.wait_for_selector('text=Choose your own password'); q.fill('#o-pass','fourth-pass-10'); q.click('.mbtn'); q.wait_for_selector('.mhero h1',timeout=15000); ok('new password works',True)
-    # a failed email never locks anyone out, and the owner is told
-    mails('?refuse=full'); person(A); o.click('[data-do=invite]'); o.click('#dlg .btn.main'); o.wait_for_selector('.row:has-text("limit is used up")',timeout=8000); o.screenshot(path='t_fail.png'); q.reload(); q.wait_for_selector('.mhero h1',timeout=10000); ok('email refused: owner is told, staff can still log in',True); mails('?refuse=')
+    q.fill('#o-id',L[0]); q.fill('#o-pass','my-own-pass-7'); q.click('.mbtn'); waitf(q,"document.querySelector('#m-err').textContent.length>5"); ok('old password is dead',True); q.fill('#o-pass',M[1]); q.click('.mbtn'); q.wait_for_selector('text=Choose your own password'); q.fill('#o-pass','fourth-pass-10'); q.click('.mbtn'); q.wait_for_selector('.mhero h1',timeout=15000); ok('new password works',True)
+    # adding people makes their logins at once
+    o.evaluate("location.hash='staff'"); o.wait_for_timeout(200); o.click('[data-v=list]'); o.click('[data-do=addstaff]'); o.fill('#f-name','Suresh Babu'); ok('no email box any more',o.locator('#f-email').count()==0); o.click('#dlg .btn.main'); o.wait_for_selector('#dlg .lgn',timeout=8000); ok('adding one person shows their login','Suresh Babu' in o.inner_text('#dlg')); o.click('#dlg [data-do=close]')
+    o.click('[data-do=bulk]'); o.fill('#f-text','Asha Rani, packer, Morning, 16000, 98450 11111\nImran Khan, putaway, Evening, 15500, 98450 22222\nMeena Devi, packer, Morning, 15000'); o.click('#dlg .btn.main'); o.wait_for_selector('#dlg [data-do=copyall]',timeout=15000); x=o.inner_text('#dlg'); o.wait_for_timeout(300); o.screenshot(path='t_many.png'); o.click('#dlg [data-do=copyall]'); c=o.evaluate('navigator.clipboard.readText()'); I=re.findall(r'FM\d{6}',x); ok('adding a list shows and copies every login',len(set(I))==3 and all(i in c for i in I) and all(n in c for n in ('Asha Rani','Imran Khan','Meena Devi')))
+    o.click('#dlg [data-do=copylogin] >> nth=1'); c=o.evaluate('navigator.clipboard.readText()'); ok('one Copy holds one person only',len(re.findall(r'FM\d{6}',c))==1); o.click('#dlg [data-do=close]'); o.evaluate("location.hash='apps'"); o.wait_for_timeout(400); o.screenshot(path='t_apps.png'); ok('Staff app page offers the new logins again','4 new logins to give out' in o.inner_text('body') and o.locator('[data-do=makeall]').count()==1)
+    o.evaluate("fetch('/__down?1')"); o.wait_for_timeout(300); o.click('[data-do=makeall]'); o.click('#dlg .btn.main'); o.wait_for_selector('#toast.bad:not([hidden])',timeout=15000); ok('no internet: says so, makes nothing','No internet' in o.inner_text('#toast'),o.inner_text('#toast')); o.evaluate("fetch('/__down?0')"); o.wait_for_timeout(2500)
     # stop login
     person(A); o.click('[data-do=endlogin]'); o.click('#dlg .btn.main'); o.wait_for_selector('.row:has-text("No login yet")',timeout=8000); q.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); q.wait_for_selector('#o-id',timeout=15000); ok('stopped login: the phone is logged out',True)
     q.fill('#o-id',L[0]); q.fill('#o-pass','fourth-pass-10'); q.click('.mbtn'); q.wait_for_timeout(1200); ok('stopped login stays out',q.locator('.mhero h1:has-text("₹")').count()==0 and q.locator('.mnav').count()==0)
