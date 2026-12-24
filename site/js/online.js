@@ -4,6 +4,7 @@ import { connect } from './cloud.js';
 import { tr, LANGS } from './lang.js';
 import { esc, ic, toast, saveBlob, $ } from './ui.js';
 import { proofBox } from './proof.js';
+import * as nav from './nav.js';
 
 // The Owner app opens /owner and the Staff app opens /staff. Each keeps its own login, so both can be on one phone.
 const app = document.documentElement.dataset.app || '';
@@ -82,9 +83,10 @@ let fresh1 = false, last = 0; const seen = what => { if (what === 'open' && Date
 document.addEventListener('visibilitychange', () => { if (!document.hidden && last) seen('open'); });
 async function logout() { await Promise.race([seen('out'), new Promise(r => setTimeout(r, 1500))]); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); }
 
+let uid = '';
 async function enter() {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return welcome();
-  const who = () => sb.from('members').select('role,staff_id,must_change').eq('user_id', session.user.id).maybeSingle();
+  uid = session.user.id; const who = () => sb.from('members').select('role,staff_id,must_change').eq('user_id', session.user.id).maybeSingle();
   const { data: m, error } = await who();
   if (error) { door('team-other', t('jhead'), `<section><p class="mtip" style="margin-inline:0">${t('jnet')}</p><button class="mbtn" id="o-again">${t('jgo')}</button></section>`); $('#o-again').onclick = enter; return; }
   if (!m) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return welcome(); }
@@ -103,7 +105,7 @@ async function staff(id, who) {
   const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
   me.logout = logout; me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
-  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); repaint = refreshMe; } else refreshMe(); };
+  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; } else refreshMe(); };
   // At the start of a new week or month, or after an update of the app, the record is worked out again.
   let asked = 0; const stale = f => { return !f || !f.rules || !f.rules.prizes || !f.months[C.monthOf(C.iso(new Date()))] || (f.week[0] || {}).from !== C.weekStart(C.iso(new Date())); };
   const renew = () => { if (stale(me.feed) && Date.now() - asked > 6e5) { asked = Date.now(); call({ do: 'refresh' }); } };
@@ -154,7 +156,7 @@ async function owner(boss, who) {
     many: async ids => { const ok = []; let bad = ''; for (const [i, id] of ids.entries()) { toast(`Making login ${i + 1} of ${ids.length}`); const x = await make(id); if (x.ok) ok.push(id); else { bad = why(x.error); if (x.error === 'net' || x.error === 'owner') break; } } await load(); if (bad) toast(`${ok.length} of ${ids.length} made. ${bad}`, true); else $('#toast').hidden = true; showLogins(ok); } };
   A.endlogin = el => confirm('Stop their login? Their phone is logged out within a minute, and nothing more reaches it.', 'Stop login', async () => { const { error } = await sb.rpc('end_login', { person: el.dataset.id }); toast(error ? 'It did not work. Try again.' : 'Their login has stopped', !!error); if (!error) fresh.delete(el.dataset.id); load(); });
   window.STORE_DB = connect(sb, { colls: boss ? ['stores', 'staff', 'replies', 'ids', 'managers', 'settings', 'days'] : ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'policy', 'settings', 'handled', 'days'], days: daysFrom(today()), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = 'No internet. You are looking at the last saved numbers.'; } });
-  box.install = install; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
+  box.install = install; box.uid = uid; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
   const see = A.person; A.person = el => { see(el); load(); };
 }
 sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT' && document.body.dataset.in) location.reload(); });

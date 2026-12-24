@@ -13,7 +13,6 @@ button,a,label,summary{-webkit-tap-highlight-color:transparent}
 .btn:active,.mbtn:active,.tiles button:active,.mgrid button:active,.mact button:active,.mdo:active,.mmsg:active,.quick button:active,.tock:active{transform:scale(.965)}
 
 /* ---------- page, cards, spacing ---------- */
-#top{transition:box-shadow .2s;box-shadow:none}.down #top{box-shadow:0 6px 18px rgba(20,4,52,.28)}
 .band{border-radius:0 0 26px 26px;padding-bottom:22px}
 .sec{padding-top:26px}.sec>h2,.head{margin-bottom:12px}
 h1{font-size:clamp(29px,7.8vw,46px)}h1+.hq,h2 .hq,h1 .hq{vertical-align:middle}
@@ -36,7 +35,7 @@ label.f,.f{gap:7px;align-content:start}
 .empty{background:var(--bg);border-radius:var(--r);padding:26px 20px;text-align:center;box-shadow:var(--sh)}.empty img{margin:0 auto 14px;max-height:130px}.empty .acts{justify-content:center}.list .empty,.card .empty{background:none;box-shadow:none;padding:16px 0}
 .pic{margin-bottom:4px}.pic>img{height:92px}
 .seg,.tabs .seg{border-radius:14px;background:light-dark(#e8e1f3,#1f1530)}.seg button{border-radius:11px}
-.tabs{position:sticky;top:56px;z-index:12;padding:12px 0 8px;margin-bottom:-8px;background:linear-gradient(var(--page) 82%,transparent)}
+.tabs{position:sticky;top:0;z-index:12;padding:12px 0 8px;margin-bottom:-8px;background:linear-gradient(var(--page) 82%,transparent)}
 .tag{background:var(--panel)}
 table:not(.cal):not(.ctab){background:var(--bg);border-radius:var(--r);box-shadow:var(--sh);border-collapse:separate;border-spacing:0;padding:4px 16px}
 table:not(.cal):not(.ctab) tr:last-child td{border-bottom:0}.list table:not(.cal):not(.ctab),.card table:not(.cal):not(.ctab),.paper table,.mletter table{background:none!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
@@ -79,7 +78,6 @@ table:not(.cal):not(.ctab) tr:last-child td{border-bottom:0}.list table:not(.cal
 .kf b{font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kf.none b{color:var(--mut)}.kf svg{width:21px;height:21px;color:var(--btn);flex:none}
 .kw:focus-within .kf{outline:3px solid var(--btn);outline-offset:-1px}
 .g2 .kf{font-size:16px;padding:0 10px 0 12px}
-#pick .kw{width:auto;max-width:48vw}#pick .kw>svg{color:#fff}#pick select{background-image:none;width:100%;border-radius:11px;height:42px}
 .cnav .kf{justify-content:center;border:0;background:none;font-weight:700}.cnav .kf b{font-weight:700}
 
 /* the picker sheet */
@@ -154,7 +152,7 @@ body:has(.save) #totop,body:has(.msend) #totop{bottom:calc(152px + env(safe-area
 /* the mark under the open tab slides from one to the next */
 #nav,.mnav{box-shadow:0 -4px 18px rgba(33,8,79,.08);border-top:0}#nav svg,.mnav svg{transition:transform .25s var(--ease)}#nav [aria-current=page] svg,.mnav [aria-current=page] svg{transform:translateY(-1px) scale(1.1)}
 #nav [aria-current=page]::before{display:none}#nav::after,.mnav::after{content:"";position:absolute;top:0;left:0;width:calc(100%/var(--n,5));height:3px;background:linear-gradient(var(--btn),var(--btn)) 50% 0/46% 3px no-repeat;border-radius:0 0 3px 3px;transform:translateX(calc(100%*var(--i,0)));transition:transform .34s var(--ease)}
-@media(min-width:940px){#nav::after{display:none}#nav [aria-current=page]::before{display:block}.tabs{top:56px}#totop{bottom:28px}dialog{margin:auto!important;border-radius:22px!important}.swt{margin:0;padding-inline:2px}.swi{flex-basis:min(420px,46%)}.fit .swi{flex-basis:100%}.swn{margin-inline:0;padding-inline:0}.swn button{flex:none}.flips{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(min-width:940px){#nav::after{display:none}#nav [aria-current=page]::before{display:block}#totop{bottom:28px}dialog{margin:auto!important;border-radius:22px!important}.swt{margin:0;padding-inline:2px}.swi{flex-basis:min(420px,46%)}.fit .swi{flex-basis:100%}.swn{margin-inline:0;padding-inline:0}.swn button{flex:none}.flips{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(min-width:620px){#kp{margin:auto;border-radius:24px}}
 
 /* forms with shifts and headings */
@@ -222,3 +220,6 @@ summary>.row{gap:12px;padding-right:6px}.rk{padding:2px 0}.list>.rkd{padding:9px
 @media(max-width:380px){.g2 .kw>:is(select,.kt,input,span){font-size:15.5px;padding-left:12px;padding-right:32px}}
 .fbar .find input{padding-right:8px}.fbar .find input::placeholder{font-size:15px;letter-spacing:-.01em}
 .under{margin:0;font-size:14.5px;line-height:1.4;font-weight:400;color:var(--mut)}
+/* the store list at the top of a page, only for owners with more than one store */
+.pickbar{padding:12px 0 2px;max-width:420px}.band .pickbar{padding:0 0 14px;margin-left:0;max-width:300px}.band .pickbar select{background:rgba(255,255,255,.14);color:#fff;border-color:transparent;font-weight:600}.band .pickbar option{color:#170f22;background:#fff}.band .pickbar .kw>svg{color:#fff}
+#col>#view{padding-top:env(safe-area-inset-top)}.band{padding-top:24px}

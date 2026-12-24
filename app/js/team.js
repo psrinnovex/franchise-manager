@@ -8,6 +8,7 @@ import { lettersFields, letterHTML, letterDocx, missing, LETTER_DEFAULTS, JOBS, 
 const time24 = t => { const m = String(t).match(/^(\d{1,2})[:.](\d{2})\s*(am|pm)?$/i); if (!m) return '09:00'; const h = (Number(m[1]) % 12) + (/pm/i.test(m[3] || '') ? 12 : 0); return `${String(m[3] ? h : Number(m[1])).padStart(2, '0')}:${m[2]}`; };
 import { RULES, rulesOf } from './rules.js';
 import { me, openMe, refreshMe } from './me.js';
+import * as hist from './nav.js';
 
 const pic = (h, a, sub = '') => `<div class="pic"><div>${h}${sub ? `<p class="mut" style="margin-top:6px">${sub}</p>` : ''}</div><img src="art/${a}.webp" alt=""></div>`;
 const page = (h, body, to = 'more', name = 'More') => `<div class="wrap"><section style="padding-top:12px"><button class="link" data-do="nav" data-v="${to}">${ic('back')}${name}</button>${h}</section>${body}</div>`;
@@ -127,7 +128,7 @@ export function watchTick() { if (watching && document.body.classList.contains('
 A.seeapp = el => {
   watching = el.dataset.id; const s = C.staffOf(box.D, watching); feedMe();
   Object.assign(me, { preview: true, previewText: box.mode === 'sample' ? `Trying ${s.name}’s app (sample)` : `Looking at ${s.name}’s app`, send: async (kind, ref, data) => { if (box.mode !== 'sample') { toast(`Only ${s.name} can do this, from their own phone.`, true); return false; } return save(() => put('replies', newId(), { staffId: s.id, kind, ref, data, ts: Date.now() })); } });
-  document.body.classList.add('staff'); scrollTo(0, 0);
-  openMe($('#me'), { esc, toast, ic, exit: () => { document.body.classList.remove('staff'); watching = null; render(true); scrollTo(0, 0); } });
+  hist.open('me', () => { document.body.classList.add('staff'); scrollTo(0, 0);
+  openMe($('#me'), { esc, toast, ic, exit: () => { document.body.classList.remove('staff'); watching = null; } }); });
 };
 A.invite = el => box.cloud && box.cloud.invite(el.dataset.id);

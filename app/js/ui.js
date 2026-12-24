@@ -1,6 +1,7 @@
 // Shared pieces: state, escaping, dialogs, forms, saving, copying.
 import * as C from './core.js';
 import { box } from './data.js';
+import * as nav from './nav.js';
 import { dress, enter, hint, picking, pager, PAGE } from './kit.js';
 export { hint, flip, swipe, tabs, cheer, setPlace, clock12 } from './kit.js';
 
@@ -27,7 +28,7 @@ const P = {
   chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3v5M15.500 3v5"/>', letter: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>', phone: '<path d="M7 2.500h10v19H7zM11 18.500h2"/>', card: '<path d="M3 5.500h18v13H3zM3 10h18M7 15h4"/>', wallet: '<path d="M4 7h16v12H4zM4 7l11-3.500V7M15.500 13h4.500"/>', trophy: '<path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4.500a3.500 3.500 0 003.700 4.500M16 6h3.500a3.500 3.500 0 01-3.700 4.500M12 14v4M8.500 20.500h7"/>', target: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>', check: '<path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8.500 14l2.500 2.500 4.500-5"/>', down: '<path d="M12 4v11M7 10.500l5 5 5-5M4 20h16"/>', up: '<path d="M12 16V5M7 9.500l5-5 5 5M4 20h16"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>', badge: '<circle cx="12" cy="9" r="5.500"/><path d="M8.500 13.500L7 21l5-2.500L17 21l-1.500-7.500"/>', task: '<path d="M4 5h16v15H4zM8 12.500l3 3 5.500-6"/>', bell: '<path d="M6 16V10.500a6 6 0 0112 0V16l1.500 2h-15zM10 21h4"/>', store: '<path d="M4 9.500V20h16V9.500M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/>', dial: '<path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="9.500" cy="17" r="2.500"/>', lock: '<path d="M5 11h14v10H5zM8 11V8a4 4 0 018 0v3M12 15v2.500"/>', plan: '<path d="M5 20V11M12 20V4M19 20v-6"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
   ok: '<path d="M4 12.500l5.500 5.500L20 6.500"/>', next: '<path d="M9 5l7 7-7 7"/>', back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', photo: '<path d="M4 7h4l1.500-2.500h5L16 7h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>', paste: '<path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8.500 12h7M8.500 16h5"/>', send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
 };
-export const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+export const ic = k => `<svg class="i${k === 'back' ? ' bk' : ''}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 export const team = t => `<span class="sq ${esc(t)}"></span>`;
 export const stores = () => box.D.stores.filter(s => s.active !== false);
 export const scope = () => (ui.store === 'all' ? stores() : stores().filter(s => s.id === ui.store));
@@ -136,6 +137,9 @@ export function render(force) {
   wait = false; V.frame();
   const main = $('#view'), keep = document.activeElement && document.activeElement.id;
   main.innerHTML = ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)();
+  const pk = V.pick && V.pick(); if (pk) (main.querySelector('.band') || main.querySelector('.wrap') || main).insertAdjacentHTML('afterbegin', `<div class="pickbar">${pk}</div>`);
+  // The back button at the top of a page goes to the screen that was open before, and says which one.
+  const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); }
   for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
   dress(main); if (V.after[ui.view]) V.after[ui.view]();
   if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k)) k.focus({ preventScroll: true }); }
@@ -146,5 +150,18 @@ V.after = {};
 const openK = new Map(); document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.k; if (k && !k.includes('|') && $('#view').contains(e.target)) openK.set(k, e.target.open); }, true);
 for (const e of ['focusout', 'picked']) document.addEventListener(e, () => setTimeout(() => wait && !typing() && render(), 60));
 const DEEP = { today: 0, report: 0, staff: 0, money: 0, more: 0, compare: 1 };
-export function go(view, o = {}) { const back = (DEEP[view] ?? 1) < (DEEP[ui.view] ?? 1); shown.clear(); Object.assign(ui, o); ui.view = view; if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view); render(true); scrollTo(0, 0); enter($('#view'), back); }
+const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', bulkup: 'Many days', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving' };
+// how: nothing opens the screen on top of this one, 'tab' is the bottom bar, 'swap' takes the place of this screen.
+export function go(view, o = {}, how) {
+  const back = (DEEP[view] ?? 1) < (DEEP[ui.view] ?? 1), change = () => { shown.clear(); Object.assign(ui, o); ui.view = view; if (root(view)) ui.tab = view; render(true); scrollTo(0, 0); enter($('#view'), back); }, url = '#' + view;
+  if (how === 'tab') nav.tab(change, url, view === 'today'); else if (how === 'swap') nav.swap(change, url); else nav.open('owner', change, url);
+}
+A.goback = el => nav.back(() => go(el.dataset.v || 'today'));
+// Saves what this screen shows, and puts it back. A half-typed report or salary stays as it is.
+const HEAVY = ['rep', 'pays', 'fin', 'payFrom'];
+nav.on('owner', {
+  home: 'Today', again: () => render(true), name: () => { const p = ui.view === 'person' && C.staffOf(box.D, ui.person); return p ? p.name.split(' ')[0] : sayName[ui.view] || ''; },
+  snap: () => { const o = {}; for (const k in ui) { if (HEAVY.includes(k) || ui[k] === undefined) continue; const t = JSON.stringify(ui[k]); if (t && t.length < 4000) o[k] = JSON.parse(t); } const { storeId, date, shift } = ui.rep; o.rep = { storeId, date, shift }; return o; },
+  show: ({ rep, ...o }, y, back) => { for (const k in ui) if (!HEAVY.includes(k) && !(k in o)) delete ui[k]; Object.assign(ui, o); if (rep && !ui.rep.dirty && (rep.storeId !== ui.rep.storeId || rep.date !== ui.rep.date || rep.shift !== ui.rep.shift)) ui.rep = { ...rep }; shown.clear(); render(true); scrollTo(0, y || 0); enter($('#view'), back); },
+});
 export function snap() { try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => JSON.parse(JSON.stringify(ui))); } catch {} }

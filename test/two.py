@@ -64,7 +64,7 @@ with sync_playwright() as pw:
     # second owner phone
     o2=phone(U); o2.click('#o-in'); o2.fill('#o-mail','owner@test.in'); o2.fill('#o-pass','wrong-password'); o2.click('.mbtn'); waitf(o2,"/not right/.test(document.querySelector('#m-err').textContent)"); o2.fill('#o-pass','a-long-password-1'); o2.click('.mbtn'); o2.wait_for_selector('.bins,.bin',timeout=15000); ok('owner logs in on a second phone',True)
     n0=psql("select max(at) from shared where coll='feed'"); time.sleep(5); ok('two owner phones do not fight',psql("select max(at) from shared where coll='feed'")==n0)
-    s.reload(); s.wait_for_selector('.mhero h1',timeout=10000); ok('stays logged in after closing',True)
+    s.reload(); s.wait_for_selector('.mnav [data-v=home]',timeout=10000); s.click('.mnav [data-v=home]'); s.wait_for_selector('.mhero h1',timeout=10000); ok('stays logged in after closing',True)
     # owner makes a new password: old phone goes out
     o.reload(); o.wait_for_selector('#nav:not([hidden])',timeout=15000); q=s; person(A); o.wait_for_selector('.row:has-text("using the app since")',timeout=8000); ok('after they log in, the password cannot be shown again',o.locator('[data-do=showlogin]').count()==0 and L[1] not in o.inner_text('body'))
     o.click('.row [data-do=invite]'); o.click('#dlg .btn.main'); o.wait_for_selector('#dlg .lgn',timeout=8000); M=read(); ok('new password made, same Staff ID',M[0]==L[0] and M[1]!=L[1]); o.click('#dlg [data-do=close]')
