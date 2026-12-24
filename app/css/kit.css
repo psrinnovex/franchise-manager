@@ -221,3 +221,4 @@ summary>.row{gap:12px;padding-right:6px}.rk{padding:2px 0}.list>.rkd{padding:9px
 #me:not(:lang(en)) :is(h1,h2,h3,.mbtn){line-height:1.32}#me:not(:lang(en)) .mhero h1{font-size:clamp(29px,8.4vw,38px)!important;line-height:1.34}
 @media(max-width:380px){.g2 .kw>:is(select,.kt,input,span){font-size:15.5px;padding-left:12px;padding-right:32px}}
 .fbar .find input{padding-right:8px}.fbar .find input::placeholder{font-size:15px;letter-spacing:-.01em}
+.under{margin:0;font-size:14.5px;line-height:1.4;font-weight:400;color:var(--mut)}

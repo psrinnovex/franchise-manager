@@ -91,7 +91,8 @@ const field = (f, v) => {
   if (f.t === 'shifts') return `<div class="f${w} shs2" id="${id}">${name}${(val || []).map(shiftRow).join('')}<button type="button" class="link" data-do="shifton">${ic('plus')}Add a shift</button></div>`;
   if (f.t === 'toggle') return `<label class="sw${w}"><input type="checkbox" id="${id}"${val ? ' checked' : ''}><span class="fl" style="flex:1">${esc(f.l)}${hint(f.h)}</span></label>`;
   const box = f.t === 'select' ? `<select class="in" id="${id}">${f.o.map(([a, b]) => opt(a, b, String(val))).join('')}</select>` : f.t === 'textarea' ? `<textarea id="${id}" placeholder="${esc(f.p || '')}">${esc(val)}</textarea>`
-    : `<input id="${id}" type="${['date', 'time'].includes(f.t) ? f.t : 'text'}"${f.t === 'number' ? ' inputmode="decimal"' : ''}${['date', 'time'].includes(f.t) ? keep : ''}${f.max ? ` max="${f.max}"` : ''}${f.p && f.t === 'time' ? ` data-start="${f.p}"` : ''}${f.none ? ` data-empty="${esc(f.none)}"` : ''} value="${esc(val)}" placeholder="${f.t === 'time' ? '' : esc(f.p || '')}" autocomplete="off">`;
+    : `<input id="${id}" type="${['date', 'time'].includes(f.t) ? f.t : 'text'}"${f.t === 'number' ? ' inputmode="decimal"' : ''}${['date', 'time'].includes(f.t) ? keep : ''}${f.min ? ` min="${f.min}"` : ''}${f.max ? ` max="${f.max}"` : ''}${f.p && f.t === 'time' ? ` data-start="${f.p}"` : ''}${f.none ? ` data-empty="${esc(f.none)}"` : ''} value="${esc(val)}" placeholder="${f.t === 'time' ? '' : esc(f.p || '')}" autocomplete="off">`;
+  if (f.say) return `<div class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}><label class="f">${name}${box}</label><p class="under" id="fs-${f.k}" role="status">${esc(f.say(val))}</p></div>`;
   return `<label class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}>${name}${box}</label>`;
 };
 export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done }) {
@@ -103,7 +104,7 @@ export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done }) {
 }
 // Some fields show only for one choice of another field.
 const only = () => document.querySelectorAll('#dlg [data-on-k]').forEach(e => { const x = $(`#f-${e.dataset.onK}`); e.hidden = !!x && !e.dataset.onV.split('|').includes(x.value); });
-document.addEventListener('change', e => { if (e.target.closest('#dlg .g2')) only(); });
+document.addEventListener('change', e => { if (!e.target.closest('#dlg .g2')) return; only(); const f = fields.find(x => x.say && e.target.id === `f-${x.k}`); if (f) $(`#fs-${f.k}`).textContent = f.say(e.target.value); });
 // The button saves directly, so a dialog works the same in every viewer.
 let saving = false;
 A.formok = async () => {
