@@ -1,6 +1,8 @@
 // Shared pieces: state, escaping, dialogs, forms, saving, copying.
 import * as C from './core.js';
 import { box } from './data.js';
+import { dress, enter, hint, picking, pager, PAGE } from './kit.js';
+export { hint, flip, swipe, tabs, cheer, setPlace, clock12 } from './kit.js';
 
 export const V = {}, A = {};                     // views and actions, filled in by the view files
 export const now = () => new Date();
@@ -22,6 +24,7 @@ const P = {
   staff: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>', money: '<path d="M6 4h12M6 9h12M6 4h4.500a4.500 4.500 0 010 9H6l8.500 8"/>',
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>', alert: '<path d="M12 3L1.800 20.500h20.400zM12 10v5M12 17.800v.2"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.500l3.500 2"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.2"/>',
   eye: '<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff: '<path d="M4 4l16 16M9.500 5.800A9.800 9.800 0 0112 5.500c6.400 0 10 6.500 10 6.500a17 17 0 01-3 3.700M6.300 7.400A16.500 16.500 0 002 12s3.600 6.500 10 6.500a9.700 9.700 0 004.300-1M10 10a3 3 0 004 4"/>', compare: '<path d="M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z"/>',
+  chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3v5M15.500 3v5"/>', letter: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>', phone: '<path d="M7 2.500h10v19H7zM11 18.500h2"/>', card: '<path d="M3 5.500h18v13H3zM3 10h18M7 15h4"/>', wallet: '<path d="M4 7h16v12H4zM4 7l11-3.500V7M15.500 13h4.500"/>', trophy: '<path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4.500a3.500 3.500 0 003.700 4.500M16 6h3.500a3.500 3.500 0 01-3.700 4.500M12 14v4M8.500 20.500h7"/>', target: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>', check: '<path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8.500 14l2.500 2.500 4.500-5"/>', down: '<path d="M12 4v11M7 10.500l5 5 5-5M4 20h16"/>', up: '<path d="M12 16V5M7 9.500l5-5 5 5M4 20h16"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>', badge: '<circle cx="12" cy="9" r="5.500"/><path d="M8.500 13.500L7 21l5-2.500L17 21l-1.500-7.500"/>', task: '<path d="M4 5h16v15H4zM8 12.500l3 3 5.500-6"/>', bell: '<path d="M6 16V10.500a6 6 0 0112 0V16l1.500 2h-15zM10 21h4"/>', store: '<path d="M4 9.500V20h16V9.500M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/>', dial: '<path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="9.500" cy="17" r="2.500"/>', lock: '<path d="M5 11h14v10H5zM8 11V8a4 4 0 018 0v3M12 15v2.500"/>', plan: '<path d="M5 20V11M12 20V4M19 20v-6"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
   ok: '<path d="M4 12.500l5.500 5.500L20 6.500"/>', next: '<path d="M9 5l7 7-7 7"/>', back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', photo: '<path d="M4 7h4l1.500-2.500h5L16 7h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>', paste: '<path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8.500 12h7M8.500 16h5"/>', send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
 };
 export const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
@@ -33,8 +36,15 @@ export const oneStore = () => C.storeOf(box.D, ui.store) || stores()[0];
 const shown = new Set(); export const openEyes = shown;
 export const eye = (id, text, real) => `<span class="idv">${esc(shown.has(id) ? real : text)}</span><button type="button" class="eye" data-do="eye" data-id="${esc(id)}" aria-pressed="${shown.has(id)}" aria-label="${shown.has(id) ? 'Hide' : 'Show'}">${ic(shown.has(id) ? 'eyeoff' : 'eye')}</button>`;
 A.eye = (el, e) => { e.preventDefault(); e.stopPropagation(); const k = el.dataset.id; shown.has(k) ? shown.delete(k) : shown.add(k); render(true); };
+// A search box over a list. It keeps the cursor while the list changes under it.
+export const search = (id, act, value, p) => `<label class="find">${ic('find')}<input type="search" id="${id}" data-find="${act}" value="${esc(value || '')}" placeholder="${esc(p)}" aria-label="${esc(p)}" autocomplete="off"></label>`;
+let ft; document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.find; if (!k) return; clearTimeout(ft); const el = e.target; ft = setTimeout(() => { const at = el.selectionStart; A[k](el); const n = document.getElementById(el.id); if (n && document.activeElement !== n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(at, at); } catch {} } }, 220); });
 export const seg = (act, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-do="${act}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
 const EMPTY = [[/staff|people/i, 'team-other'], [/score|winner/i, 'trophy'], [/warning/i, 'medal'], [/payout|Zepto pay/i, 'crate'], [/task|clear|due/i, 'clipboard'], [/message|request|here/i, 'megaphone'], [/letter|added yet/i, 'letter']];
+// A long list, 25 at a time. Gives the rows of the open page and the buttons under them. `f` names the filter in use, so a new filter starts at page 1.
+const pg = {};
+export function paged(id, L, f = '') { const k = `${id}|${f}`; if (!pg[id] || pg[id].k !== k) pg[id] = { k, n: 0 }; const n = (pg[id].n = Math.max(0, Math.min(pg[id].n, Math.ceil(L.length / PAGE) - 1))); return { rows: L.slice(n * PAGE, (n + 1) * PAGE), nav: pager(L.length, n, i => `data-do="page" data-id="${esc(id)}" data-n="${i}"`) }; }
+A.page = el => { pg[el.dataset.id].n = Number(el.dataset.n); const y = $(`[data-list="${el.dataset.id}"]`); render(true); const e = $(`[data-list="${el.dataset.id}"]`); if (e || y) (e || y).scrollIntoView({ block: 'start' }); };
 export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img src="art/${a[1]}.webp" alt="">` : ''))(EMPTY.find(x => x[0].test(t)))}<b>${esc(t)}</b>${esc(s)}${btn ? `<div class="acts">${btn}</div>` : ''}</div>`;
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
@@ -42,7 +52,7 @@ export const monthSelect = () => { const t = C.monthOf(today()), L = []; const f
 
 /* ---------- feedback ---------- */
 let tt;
-export function toast(m, bad) { const t = $('#toast'); t.textContent = m; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), bad ? 5200 : 2800); }
+export function toast(m, bad) { const t = $('#toast'); t.innerHTML = `${ic(bad ? 'alert' : 'ok')}<span></span>`; t.lastChild.textContent = m; t.className = bad ? 'bad' : ''; t.hidden = true; void t.offsetWidth; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), bad ? 5200 : 2800); }
 const WHY = { invalid_argument: 'You can look at this but not change it. Ask the owner for Editor access.', quota_exceeded: 'Storage is full. Download your data, then delete old records.', resource_exhausted: 'Too many changes at once. Wait a moment and try again.', revoked: 'Your access has changed. Close the page and open it again.', offline: 'Open this in Claude while signed in to save.' };
 export async function save(fn, ok) { try { await fn(); if (ok) toast(box.mode === 'sample' ? `${ok} (sample only)` : ok); return true; } catch (e) { console.warn(e); toast(WHY[e && e.code] || 'It did not save. Check your internet and try again.', true); return false; } }
 export async function copy(text, ok = 'Copied') { try { await navigator.clipboard.writeText(text); toast(ok); } catch { const t = $('#dlg textarea'); if (t) { t.focus(); t.select(); } toast('Press and hold the text to copy it', true); } }
@@ -67,29 +77,40 @@ export const csv = rows => '\ufeff' + rows.map(r => r.map(c => { let s = String(
 /* ---------- dialogs ---------- */
 const dlg = () => $('#dlg');
 export const close = () => dlg().open && dlg().close();
-export function open(html) { const d = dlg(); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; }
+export function open(html) { const d = dlg(); d.innerHTML = html; dress(d); const h = $('#dlgt', d); if (h) { h.tabIndex = -1; h.autofocus = true; } if (!d.open) d.showModal(); d.scrollTop = 0; }
 let onSave = null, fields = [];
+// A shift is a name and two times. Shifts can be added and taken away.
+const shiftRow = (x, i) => `<div class="shr" data-shr><input data-sn id="sh-${i}-n" value="${esc(x.name)}" placeholder="Shift name" aria-label="Shift name" autocomplete="off"><button type="button" class="kx" data-do="shiftoff" aria-label="Remove this shift">×</button><label><span class="fl">From</span><input type="time" data-sa id="sh-${i}-a" value="${esc(x.start)}" data-start="09:00"></label><label><span class="fl">To</span><input type="time" data-sb id="sh-${i}-b" value="${esc(x.end)}" data-start="18:00"></label></div>`;
+A.shiftoff = el => { const all = el.closest('.shs2'); if (all.querySelectorAll('[data-shr]').length > 1) el.closest('[data-shr]').remove(); else toast('A store needs at least one shift.', true); };
+A.shifton = el => { const all = el.closest('.shs2'), n = Date.now().toString(36); el.insertAdjacentHTML('beforebegin', shiftRow({ name: '', start: '', end: '' }, n)); dress(all); $(`#sh-${n}-n`).focus(); };
+const readRows = id => [...document.querySelectorAll(`#${id} [data-shr]`)].map(r => ({ name: r.querySelector('[data-sn]').value.replace(/[^\p{L}\p{N} _-]/gu, '').trim(), start: r.querySelector('[data-sa]').value, end: r.querySelector('[data-sb]').value }));
 const field = (f, v) => {
-  const id = `f-${f.k}`, w = f.wide || ['textarea', 'toggle', 'note'].includes(f.t) ? ' w' : '', val = v ?? f.d ?? '';
+  const id = `f-${f.k}`, w = f.wide || ['textarea', 'toggle', 'note', 'shifts', 'head'].includes(f.t) ? ' w' : '', val = v ?? f.d ?? '', keep = f.req ? '' : ' data-clear', name = `<span class="fl">${esc(f.l)}${hint(f.h)}</span>`;
+  if (f.t === 'head') return `<h3 class="fh w">${esc(f.l)}${hint(f.h)}</h3>`;
   if (f.t === 'note') return `<p class="note${w}">${esc(f.l)}</p>`;
-  if (f.t === 'toggle') return `<label class="sw${w}"><input type="checkbox" id="${id}"${val ? ' checked' : ''}><span>${esc(f.l)}${f.h ? `<br><small class="mut sm" style="font-weight:400">${esc(f.h)}</small>` : ''}</span></label>`;
+  if (f.t === 'shifts') return `<div class="f${w} shs2" id="${id}">${name}${(val || []).map(shiftRow).join('')}<button type="button" class="link" data-do="shifton">${ic('plus')}Add a shift</button></div>`;
+  if (f.t === 'toggle') return `<label class="sw${w}"><input type="checkbox" id="${id}"${val ? ' checked' : ''}><span class="fl" style="flex:1">${esc(f.l)}${hint(f.h)}</span></label>`;
   const box = f.t === 'select' ? `<select class="in" id="${id}">${f.o.map(([a, b]) => opt(a, b, String(val))).join('')}</select>` : f.t === 'textarea' ? `<textarea id="${id}" placeholder="${esc(f.p || '')}">${esc(val)}</textarea>`
-    : `<input id="${id}" type="${f.t === 'date' ? 'date' : 'text'}"${f.t === 'number' ? ' inputmode="decimal"' : ''} value="${esc(val)}" placeholder="${esc(f.p || '')}" autocomplete="off">`;
-  return `<label class="f${w}">${esc(f.l)}${box}${f.h ? `<small>${esc(f.h)}</small>` : ''}</label>`;
+    : `<input id="${id}" type="${['date', 'time'].includes(f.t) ? f.t : 'text'}"${f.t === 'number' ? ' inputmode="decimal"' : ''}${['date', 'time'].includes(f.t) ? keep : ''}${f.max ? ` max="${f.max}"` : ''}${f.p && f.t === 'time' ? ` data-start="${f.p}"` : ''}${f.none ? ` data-empty="${esc(f.none)}"` : ''} value="${esc(val)}" placeholder="${f.t === 'time' ? '' : esc(f.p || '')}" autocomplete="off">`;
+  return `<label class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}>${name}${box}</label>`;
 };
-export function form({ title, intro, f, v = {}, ok = 'Save', del, done }) {
+export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done }) {
   fields = f; onSave = done;
-  open(`<div class="in2"><h2 id="dlgt">${esc(title)}</h2>${intro ? `<p class="mut">${esc(intro)}</p>` : ''}<div class="g2">${f.map(x => field(x, v[x.k])).join('')}</div><p class="fix b" id="ferr" role="alert" hidden></p>
+  open(`<div class="in2"><h2 id="dlgt">${esc(title)}${hint(tip)}</h2>${intro ? `<p class="mut">${esc(intro)}</p>` : ''}<div class="g2">${f.map(x => field(x, v[x.k])).join('')}</div><p class="fix b" id="ferr" role="alert" hidden></p>
     <div class="foot"><button class="btn main" data-do="formok">${esc(ok)}</button><button type="button" class="btn line" data-do="close">Cancel</button>${del ? `<button type="button" class="btn bad" data-do="formdel">${esc(del.label || 'Delete')}</button>` : ''}</div></div>`);
+  only();
   A.formdel = del ? () => confirm(del.ask, del.sure || 'Delete', del.run) : null;
 }
+// Some fields show only for one choice of another field.
+const only = () => document.querySelectorAll('#dlg [data-on-k]').forEach(e => { const x = $(`#f-${e.dataset.onK}`); e.hidden = !!x && !e.dataset.onV.split('|').includes(x.value); });
+document.addEventListener('change', e => { if (e.target.closest('#dlg .g2')) only(); });
 // The button saves directly, so a dialog works the same in every viewer.
 let saving = false;
 A.formok = async () => {
   if (!onSave || saving) return;
   const v = {}, err = $('#ferr');
   for (const f of fields) {
-    if (f.t === 'note') continue;
+    if (['note', 'head'].includes(f.t)) continue; if (f.t === 'shifts') { v[f.k] = readRows(`f-${f.k}`); continue; }
     const el = $(`#f-${f.k}`); v[f.k] = f.t === 'toggle' ? el.checked : f.t === 'number' ? (C.has(el.value) ? C.num(el.value) : null) : el.value.trim();
     const bad = f.req && (v[f.k] === '' || v[f.k] == null) ? `Fill in "${f.l}".` : f.t === 'number' && el.value.trim() && !C.has(el.value) ? `"${f.l}" must be a number.` : f.t === 'number' && v[f.k] < 0 && !f.neg ? `"${f.l}" cannot be below zero.` : '';
     if (bad) { err.textContent = bad; err.hidden = false; el.focus(); return; }
@@ -108,17 +129,21 @@ A.close = close; A.copymsg = () => copy($('#msg').value);
 
 /* ---------- drawing ---------- */
 let wait = false;
-const typing = () => { const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'checkbox'; };
+const typing = () => { if (picking()) return true; const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'checkbox'; };
 export function render(force) {
   if (!force && typing()) { wait = true; return; }
   wait = false; V.frame();
   const main = $('#view'), keep = document.activeElement && document.activeElement.id;
   main.innerHTML = ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)();
-  if (V.after[ui.view]) V.after[ui.view]();
+  for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
+  dress(main); if (V.after[ui.view]) V.after[ui.view]();
   if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k)) k.focus({ preventScroll: true }); }
   snap();
 }
 V.after = {};
-document.addEventListener('focusout', () => setTimeout(() => wait && !typing() && render(), 60));
-export function go(view, o = {}) { shown.clear(); Object.assign(ui, o); ui.view = view; if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view); render(true); scrollTo(0, 0); }
+// Cards that were opened stay open when new data arrives. The shift cards keep their own list.
+const openK = new Map(); document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.k; if (k && !k.includes('|') && $('#view').contains(e.target)) openK.set(k, e.target.open); }, true);
+for (const e of ['focusout', 'picked']) document.addEventListener(e, () => setTimeout(() => wait && !typing() && render(), 60));
+const DEEP = { today: 0, report: 0, staff: 0, money: 0, more: 0, compare: 1 };
+export function go(view, o = {}) { const back = (DEEP[view] ?? 1) < (DEEP[ui.view] ?? 1); shown.clear(); Object.assign(ui, o); ui.view = view; if (location.hash.slice(1) !== view) history.replaceState(null, '', '#' + view); render(true); scrollTo(0, 0); enter($('#view'), back); }
 export function snap() { try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => JSON.parse(JSON.stringify(ui))); } catch {} }

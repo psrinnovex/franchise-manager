@@ -4,7 +4,7 @@ import * as C from './core.js';
 import { box, saveDay } from './data.js';
 import { intake } from './intake.js';
 import { strip, fill, ACCEPT } from './proof.js';
-import { V, A, ui, esc, n0, n1, dayName, ic, stores, empty, message, open, close, form, confirm, go, render, save, toast, now, today, $, team, opt, plural } from './ui.js';
+import { V, A, ui, esc, n0, n1, dayName, ic, stores, empty, message, open, close, form, confirm, go, render, save, toast, now, today, $, team, opt, plural, hint } from './ui.js';
 
 const FIELDS = { packer: [['items', 'Items'], ['orders', 'Orders'], ['defects', 'Wrong']], putaway: [['units', 'Units'], ['binErrors', 'Wrong bin'], ['latePct', '% late']], si: [], other: [] };
 const NIGHT = [['units', 'Units put away'], ['binErrors', 'Wrong bin']];   // packers in a shift that goes on after the store closes
@@ -33,6 +33,12 @@ function ready() {
 }
 const asShift = () => ({ ...R().draft, done: 1 });
 const val = v => (v == null ? '' : v);
+// What is still to type. It shows once there is something in the report, and every missing box is marked.
+const LABEL = { ...Object.fromEntries(TOTAL), items: 'Items packed', units: 'Units', binErrors: 'Wrong bin' }, SHORT = { items: 'Items', orders: 'Orders', defects: 'Wrong', units: 'Units', binErrors: 'Wrong bin' };
+const begun = () => { const d = R().draft; return TOTAL.some(([k]) => val(d[k]) !== '') || Object.values(d.people).some(m => ['items', 'orders', 'units', 'defects'].some(k => val(m[k]) !== '')); };
+const gapList = () => (begun() ? C.gaps(box.D, st(), R().shift, asShift()) : []), boxId = ([a, k]) => (a === 't' ? `t-${k}` : `p-${a}-${k}`);
+const gapCard = L => (!L.length ? (begun() ? `<p class="gapok">${ic('ok')}Nothing is missing. Check the numbers, then save.</p>` : '') : `<div class="gap"><b>${plural(L.length, 'box').replace('boxs', 'boxes')} still empty</b><p>Type what the file or photo did not have. Write 0 if there was none.</p><div class="gapc">${L.slice(0, 8).map(g => `<button data-do="gapto" data-to="${esc(boxId(g))}">${g[0] === 't' ? LABEL[g[1]] : `${esc((C.staffOf(box.D, g[0]) || {}).name || '')}: ${SHORT[g[1]]}`}</button>`).join('')}${L.length > 8 ? `<span>and ${L.length - 8} more</span>` : ''}</div></div>`);
+A.gapto = el => { const e = document.getElementById(el.dataset.to); if (e) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); } };
 
 const person = id => {
   const p = C.staffOf(box.D, id), m = R().draft.people[id]; if (!p) return '';
@@ -52,13 +58,15 @@ V.report = () => {
   return `<div class="wrap"><section class="sec"><div class="head"><h1>Shift report</h1>${(s && s.done || r.base) && !r.dirty ? `<span class="tag good" id="savedtag">${ic('ok')} Saved</span>` : ''}</div>
   <div class="g2"><label class="f w">Store<select class="in" id="r-store" data-ch="rstore">${stores().map(x => opt(x.id, x.name, r.storeId)).join('')}</select></label><label class="f">Date<input type="date" id="r-date" data-ch="rdate" value="${r.date}" max="${today()}"></label><label class="f">Shift<select class="in" id="r-shift" data-ch="rshift">${C.shiftsOf(st()).map(x => opt(x.name, x.name, r.shift)).join('')}</select></label></div>
   ${s && s.done && s.by && s.by.k === 's' ? `<div class="note" style="margin-top:14px"><b>${esc(s.by.name)} sent this report</b> on ${new Date(s.done).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. ${s.ok ? 'You have checked it.' : 'It already counts for scores and pay.'}${(o => (!s.ok && o.length ? `<br><b class="fix">Looks odd:</b> ${esc(o.join(' '))}` : ''))(C.oddText(C.oddities(box.D, st(), r.shift, s)))}${s.ok || r.dirty ? '' : `<div class="acts"><button class="btn main" data-do="rok">Numbers are right</button></div>`}</div>` : ''}
-  <div class="acts" style="margin-top:14px"><label class="btn main" tabindex="0">${ic('report')}Upload Excel or CSV<input type="file" id="sheetfile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple data-ch="upload" hidden></label><label class="btn" tabindex="0">${ic('photo')}Photo or screenshot<input type="file" id="photo" accept="image/*" multiple data-ch="upload" hidden></label><button class="btn line" data-do="paste">${ic('paste')}Paste message</button><button class="btn line" data-do="getform">${ic('send')}Send blank form</button><button class="btn line" data-do="nav" data-v="bulkup">Many days at once${ic('next')}</button></div>
-  <p class="mut sm" id="reading" role="status" style="margin-top:8px">${r.said ? esc(r.said) : 'Upload the file from Zepto, or a photo of the screen, and the numbers fill themselves. You can also type them below.'}</p>${C.bothJobs(st(), r.shift) && !st().closes && box.admin ? `<p class="note" style="margin-top:10px">Tell the app when this store closes at night, so packing speed counts only packing time. <button class="link" data-do="editstore" data-s="${esc(st().id)}">Set the time</button></p>` : ''}</section>
-  ${box.cloud && box.cloud.proof ? `<section style="padding-top:18px"><h2>Proof</h2><p class="mut sm" style="margin-bottom:8px">${box.admin || box.D.cfg.proof === false ? 'Photos or files of the Zepto screen, if you want to keep them.' : 'Add at least one photo or file of the Zepto screen. The owners check it.'} Cover customer names and numbers.</p>${proofs().length ? strip(proofs(), where(), 'data-do') : ''}<div class="acts"><label class="btn${!box.admin && !proofs().length ? ' main' : ''}" tabindex="0">${ic('photo')}Add photo or file<input type="file" accept="${ACCEPT}" multiple data-ch="addproof" hidden></label></div></section>` : ''}
-  ${by.length ? `<p class="mut sm" style="margin-top:20px">P present, H half day, A absent, L paid leave, O weekly off</p>` : ''}
-  ${by.map(([t, x]) => `<section style="padding-top:20px"><h2>${team(t)}${C.TEAM_NAME[t]} <span class="mut" style="font-weight:400">${x.length}</span></h2>${t === 'si' ? '<p class="mut sm">Scored on the shift’s own numbers, so there is nothing to type here.</p>' : ''}<div class="people">${x.map(person).join('')}</div></section>`).join('') || empty('No staff in this shift yet', 'Add your staff once. After that they appear here by themselves.', '<button class="btn main" data-do="bulk">Add staff</button>')}
+  <div class="card" style="margin-top:16px"><h2 class="h2s">Upload the report${hint('Choose the Excel or CSV file from Zepto, or a photo or screenshot of the screen. The numbers go into the boxes below by themselves, and the same file is kept as proof. Cover customer names and numbers.')}</h2>
+  <div class="up2"><label tabindex="0"><span class="ic1 g">${ic('list')}</span><b>Excel or CSV</b><input type="file" id="sheetfile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple data-ch="upload" hidden></label><label tabindex="0"><span class="ic1 b">${ic('photo')}</span><b>Photo or screenshot</b><input type="file" id="photo" accept="image/*" multiple data-ch="upload" hidden></label></div>
+  <p class="mut sm" id="reading" role="status">${r.said ? esc(r.said) : 'The file is kept as proof, and the numbers fill in by themselves.'}</p><div id="gaps">${gapCard(gapList())}</div>
+  ${box.cloud && box.cloud.proof ? `<div class="pfrow"><h3>Proof${box.admin || box.D.cfg.proof === false ? '' : hint('At least one photo or file of the Zepto screen is needed. The owners check it.')}</h3><label class="link" tabindex="0">${ic('plus')}Add only as proof<input type="file" accept="${ACCEPT}" multiple data-ch="addproof" hidden></label></div>${proofs().length ? strip(proofs(), where(), 'data-do') : `<p class="mut sm">${box.admin || box.D.cfg.proof === false ? 'None yet.' : '<b class="watch">None yet.</b> One photo or file is needed.'}</p>`}` : ''}
+  <details class="more1"><summary>Other ways</summary><div class="acts"><button class="btn half" data-do="paste">${ic('paste')}Paste message</button><button class="btn" data-do="getform">${ic('send')}Send blank form</button><button class="btn" data-do="nav" data-v="bulkup">Many days in one file${ic('next')}</button></div></details></div>
+  ${C.bothJobs(st(), r.shift) && !st().closes && box.admin ? `<p class="note" style="margin-top:12px">Tell the app when this store closes at night, so packing speed counts only packing time. <button class="link" data-do="editstore" data-s="${esc(st().id)}">Set the time</button></p>` : ''}</section>
+  ${by.map(([t, x], i) => `<section class="sec"><h2>${team(t)}${C.TEAM_NAME[t]} <span class="mut" style="font-weight:400">${x.length}</span>${hint(`${i ? '' : 'P present, H half day, A absent, L paid leave, O weekly off.'}${t === 'si' ? ' Shift incharges are scored on the shift’s own numbers, so there is nothing to type here.' : ''}`.trim())}</h2><div class="people">${x.map(person).join('')}</div></section>`).join('') || empty('No staff in this shift yet', 'Add your staff once. After that they appear here by themselves.', '<button class="btn main" data-do="bulk">Add staff</button>')}
   ${extra.length ? `<label class="f" style="margin-top:14px;max-width:420px">Someone from another shift came<select class="in" id="r-add" data-ch="radd"><option value="">Choose a name</option>${extra.map(p => opt(p.id, `${p.name}, ${p.shift || ''} ${C.TEAM_ONE[p.team].toLowerCase()}`, '')).join('')}</select></label>` : ''}
-  <section class="sec"><h2>Whole shift</h2><p class="mut sm" style="margin:-6px 0 12px">Orders, items and wrong items add up from the packers. Type here only to correct them.</p><div class="g2">${TOTAL.filter(([k]) => k !== 'sales' || pct).map(([k, l]) => `<label class="f">${l}<input id="t-${k}" inputmode="decimal" data-t="${k}" value="${esc(val(d[k]))}" placeholder="0"${r.read.includes('t.' + k) ? ' class="read"' : ''}></label>`).join('')}</div></section><div class="pad"></div></div>
+  <section class="sec"><h2>Whole shift${hint('Orders, items and wrong items add up from the packers. Type here only to correct them, or when the file has only totals.')}</h2><div class="card"><div class="g2">${TOTAL.filter(([k]) => k !== 'sales' || pct).map(([k, l]) => `<label class="f">${l}<input id="t-${k}" inputmode="decimal" data-t="${k}" value="${esc(val(d[k]))}" placeholder="0"${r.read.includes('t.' + k) ? ' class="read"' : ''}></label>`).join('')}</div></div></section><div class="pad"></div></div>
   <div class="save"><div><p id="live"></p><button class="btn on" data-do="savereport">Save report</button></div></div>`;
 };
 V.after.report = () => { R().draft && live(); fill($('#view'), box.cloud && box.cloud.proof); };
@@ -69,12 +77,13 @@ A.addproof = async el => { const f = [...el.files]; el.value = ''; if (f.length)
 function live() {
   const t = C.totals(box.D, st(), R().shift, asShift()), h = C.health(st(), t), g = C.targets(st()), L = $('#live'); if (!L) return;
   for (const k of ['orders', 'items', 'defects']) { const e = $(`#t-${k}`), pk = C.totals(box.D, st(), R().shift, { ...asShift(), orders: '', items: '', defects: '' }); if (e) e.placeholder = pk[k] != null ? n0(pk[k]) : '0'; }
+  const G = gapList(), ids = new Set(G.map(boxId)), c = $('#gaps'); if (c && c.dataset.n !== String(G.map(boxId))) { c.innerHTML = gapCard(G); c.dataset.n = G.map(boxId); } document.querySelectorAll('#view input[data-t],#view input[data-in]').forEach(e => e.classList.toggle('miss', ids.has(e.id)));
   L.innerHTML = `<b>${t.orders != null ? `${n0(t.orders)} orders` : 'No orders yet'}</b><br>${[t.ipp != null ? `IPP ${Math.round(t.ipp)} of ${g.ipp}` : '', t.ontime != null ? `${n1(t.ontime)}% on time` : '', h != null && t.orders != null ? `score ${Math.round(h)}` : ''].filter(Boolean).join(', ') || 'Fill in the numbers'}`;
 }
 document.addEventListener('input', e => {
   const el = e.target, d = R().draft; if (!d || ui.view !== 'report') return;
   if (el.dataset.t) d[el.dataset.t] = el.value; else if (el.dataset.in) { const id = el.closest('.per').dataset.p, m = d.people[id]; m[el.dataset.in] = el.type === 'checkbox' ? el.checked : el.value; const b = $('.ipp b', el.closest('.per')); if (b) { const v = C.ippOf(m, st(), R().shift); b.textContent = v ? Math.round(v) : '–'; } } else return;
-  R().dirty = true; live(); const tag = $('#savedtag'); if (tag) tag.remove();
+  el.classList.remove('read'); R().dirty = true; live(); const tag = $('#savedtag'); if (tag) tag.remove();
 });
 A.att = el => { const p = el.closest('.per'); R().draft.people[p.dataset.p].a = p.dataset.a = el.dataset.a; p.querySelectorAll('.att button').forEach(b => b.setAttribute('aria-pressed', b === el)); R().dirty = true; live(); };
 A.unperson = el => { delete R().draft.people[el.closest('.per').dataset.p]; R().dirty = true; render(true); };
@@ -92,8 +101,9 @@ A.savereport = () => {
   const ppl = Object.entries(d.people);
   for (const [id, m] of ppl) for (const k of KEEP) if (!['a', 'breach'].includes(k) && val(m[k]) !== '' && (!C.has(m[k]) || C.num(m[k]) < 0)) return toast(`Check ${C.staffOf(box.D, id).name}: "${m[k]}" is not a number`, true);
   for (const [k, l] of TOTAL) if (val(d[k]) !== '' && (!C.has(d[k]) || C.num(d[k]) < 0)) return toast(`Check "${l}": it must be a number`, true);
-  const odd = C.oddText(C.oddities(box.D, st(), R().shift, asShift()));
-  if (odd.length) confirm(`These numbers look odd. ${odd.slice(0, 4).join(' ')} Save anyway?`, 'Save anyway', write); else write();
+  const odd = C.oddText(C.oddities(box.D, st(), R().shift, asShift())), G = gapList();
+  if (G.length) odd.push(`${plural(G.length, 'box').replace('boxs', 'boxes')} still empty: ${G.slice(0, 3).map(g => (g[0] === 't' ? LABEL[g[1]].toLowerCase() : `${C.staffOf(box.D, g[0]).name}, ${SHORT[g[1]].toLowerCase()}`)).join('; ')}${G.length > 3 ? ' and more' : ''}.`);
+  if (odd.length) confirm(`Please look again. ${odd.slice(0, 4).join(' ')} Save anyway?`, 'Save anyway', write); else write();
 };
 async function write() {
   const r = R(), d = r.draft, old = saved(), t = C.totals(box.D, st(), r.shift, asShift()), full = t.orders != null, people = {};
@@ -120,7 +130,7 @@ A.upload = async el => {
   const files = [...el.files]; el.value = ''; if (!files.length) return; const k = key(), say = m => { R().said = m; const e = $('#reading'); if (e) e.textContent = m; };
   if (box.cloud && box.cloud.proof) await sendProof(files);
   const x = await intake(files, { list: box.D.staff.filter(p => p.storeId === R().storeId && p.active !== false), both: C.bothJobs(st(), R().shift), step: say }); if (key() !== k) return;
-  if (x.error) return say(x.error); apply(x); R().said = `${x.said} Check the marked boxes, then save.`; render(true);
+  if (x.error) return say(`${x.error} It is kept as proof, so you can type the numbers.`.replace(box.cloud && box.cloud.proof ? '' : ' It is kept as proof, so you can type the numbers.', '')); apply(x); R().said = `${x.said} The yellow boxes came from it. Check them, then save.`; render(true); const g = $('.gap') || $('#reading'); if (g) g.scrollIntoView({ block: 'center', behavior: 'smooth' });
 };
 async function askClaude(text, images) {
   const say = m => { R().said = m; const e = $('#reading'); if (e) e.textContent = m; };

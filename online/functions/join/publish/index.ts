@@ -49,10 +49,10 @@ async function proof(admin, rpc, C, m, boss, b) {
   const d = await day(), list = ((d.proof || {})[slot]) || [], sh = ((d.shifts || {})[slot]) || {};
   if (b.do === 'look') { if (!list.length) return { ok: true, files: [] }; const { data, error } = await box.createSignedUrls(list.map(x => x.p), 900); if (error) { console.error('look', error.message); return { error: 'busy' }; } return { ok: true, files: list.map((x, i) => ({ ...x, url: data[i] && data[i].signedUrl })) }; }
   const path = String(b.path || ''); if (!path.startsWith(dir + '/') || path.includes('..')) return { error: 'file' };
-  if (b.do === 'put-done') { const { data, error } = await box.list(dir, { search: path.slice(dir.length + 1), limit: 5 }), f = !error && (data || []).find(x => `${dir}/${x.name}` === path); if (!f) return { error: 'file' }; return rpc('proof_save', { store, day: date, slot, remove: false, item: { p: path, n: String(b.name || '').replace(/[<>"]/g, '').slice(0, 80), t: (f.metadata && f.metadata.mimetype) || '', s: (f.metadata && f.metadata.size) || 0, by: owner ? 'Owner' : m.name || '', who: m.staff_id || 'owner', at: Date.now() } }); }
+  if (b.do === 'put-done') { const { data, error } = await box.list(dir, { search: path.slice(dir.length + 1), limit: 5 }), f = !error && (data || []).find(x => `${dir}/${x.name}` === path); if (!f) return { error: 'file' }; return rpc('proof_save', { store, day: date, slot, remove: false, item: { p: path, n: String(b.name || '').replace(/[<>"]/g, '').slice(0, 80), t: (f.metadata && f.metadata.mimetype) || '', s: (f.metadata && f.metadata.size) || 0, by: owner ? 'Owner' : m.name || '', who: m.staff_id || 'owner', ...(owner ? { uid: m.user_id } : {}), at: Date.now() } }); }
   // Removing: the owners, or the person who added it while the report has not been checked.
   const x = list.find(y => y.p === path); if (!x || (!owner && (x.who !== m.staff_id || sh.ok))) return { error: 'file' };
-  await box.remove([path]).catch(() => {}); return rpc('proof_save', { store, day: date, slot, remove: true, item: { p: path } });
+  await box.remove([path]).catch(() => {}); return rpc('proof_save', { store, day: date, slot, remove: true, item: { p: path, by: owner ? 'Owner' : m.name || '', who: m.staff_id || 'owner', ...(owner ? { uid: m.user_id } : {}) } });
 }
 const lately = new Map();   // one store is worked out at most once in 10 seconds when phones ask
 
@@ -71,6 +71,7 @@ async function handle(req, admin, visitor, C) {
     const password = pick(8, '23456789ABCDEFGHJKLMNPQRSTUVWXYZ');
     if (p.login_id && p.user_id) {
       const { error } = await admin.auth.admin.updateUserById(p.user_id, { password }), s = error ? { error: 'busy' } : await rpc('staff_save', { person: b.person, u: p.user_id, lid: p.login_id });
+      if (!s.error) await rpc('log_add', { u: me.id, k: 'login', a: 'reset', person: b.person, x: {} });
       return s.error ? J(s, 500) : J({ ok: true, id: p.login_id, password });
     }
     for (let i = 0; i < 5; i++) {
@@ -79,7 +80,7 @@ async function handle(req, admin, visitor, C) {
       if (error) { console.error('createUser', error.code); break; }
       const s = await rpc('staff_save', { person: b.person, u: data.user.id, lid: id }); if (s.error) { await admin.auth.admin.deleteUser(data.user.id); return J(s, 500); }
       if (s.old) await admin.auth.admin.deleteUser(s.old).catch(() => {});
-      return J({ ok: true, id, password });
+      await rpc('log_add', { u: me.id, k: 'login', a: 'made', person: b.person, x: {} }); return J({ ok: true, id, password });
     }
     return J({ error: 'busy' }, 500);
   }
@@ -96,7 +97,7 @@ async function handle(req, admin, visitor, C) {
   // The shift incharge opens or sends their own shift's report. Every check runs here, not on the phone.
   if (['sheet', 'report', 'refresh', 'checks', 'tick', 'put-url', 'put-done', 'put-del', 'look', 'proof-clean'].includes(b.do)) {
     const me = await user(); if (!me) return J({ error: 'login' }, 401);
-    const { data: m, error } = await admin.from('members').select('role,staff_id,store_id,must_change').eq('user_id', me.id).maybeSingle();
+    const { data: m, error } = await admin.from('members').select('user_id,role,staff_id,store_id,must_change').eq('user_id', me.id).maybeSingle();
     if (error) { console.error('members', error.message); return J({ error: 'busy' }, 500); } if (!m || m.must_change) return J({ error: 'login' }, 403);
     try {
       if (/^put-|^look$/.test(b.do)) { let boss = false; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); boss = !!data; } const x = await proof(admin, rpc, C, m, boss, b); return J(x, x.error ? (x.error === 'busy' ? 500 : 403) : 200); }
@@ -104,7 +105,8 @@ async function handle(req, admin, visitor, C) {
       if (b.do === 'proof-clean') {
         if (m.role !== 'owner' || !/^\d{4}-\d\d-\d\d$/.test(b.before || '') || b.before > C.addDays(C.iso(india()), -30)) return J({ error: 'shift' }, 403);
         const old = await all(() => admin.from('docs').select('id,data').eq('coll', 'days').eq('gone', false).lt('data->>date', b.before).not('data->proof', 'is', null).order('id')); let n = 0;
-        for (const r of old) for (const slot in r.data.proof) for (const x of r.data.proof[slot] || []) { const { error: e } = await admin.storage.from('proof').remove([x.p]); if (e) throw e; await rpc('proof_save', { store: r.data.storeId, day: r.data.date, slot, remove: true, item: { p: x.p } }); n++; }
+        for (const r of old) for (const slot in r.data.proof) for (const x of r.data.proof[slot] || []) { const { error: e } = await admin.storage.from('proof').remove([x.p]); if (e) throw e; await rpc('proof_save', { store: r.data.storeId, day: r.data.date, slot, remove: true, item: { p: x.p, quiet: '1' } }); n++; }
+        if (n) await rpc('log_add', { u: me.id, k: 'proof', a: 'cleared', person: null, x: { n, before: b.before } });
         return J({ ok: true, n });
       }
       if (b.do === 'refresh') {
@@ -117,7 +119,7 @@ async function handle(req, admin, visitor, C) {
       if (!p || !st || p.team !== 'si') return J({ error: 'shift' }, 403);
       const date = String(b.date || C.iso(now)), shift = String(b.shift || '');
       if (b.do === 'checks') return J({ ok: true, ...C.checkSheet(D, st, C.reportDays(C.iso(now)).slice(0, 2).includes(date) ? date : C.iso(now)) });
-      if (b.do === 'tick') { const c = C.cleanCheck(D, { item: String(b.item || ''), date, v: b.v ?? null }, C.iso(now)); if (c.error) return J(c, 400); const s = await rpc('check_save', { store: st.id, day: date, item: String(b.item), val: { v: c.v, t: Date.now(), who: p.name } }); return s.error ? J(s, 500) : J({ ok: true }); }
+      if (b.do === 'tick') { const c = C.cleanCheck(D, { item: String(b.item || ''), date, v: b.v ?? null }, C.iso(now)); if (c.error) return J(c, 400); const s = await rpc('check_save', { store: st.id, day: date, item: String(b.item), val: { v: c.v, t: Date.now(), who: p.name, by: p.id } }); return s.error ? J(s, 500) : J({ ok: true }); }
       if (b.do === 'sheet') return C.reportDays(C.iso(now)).includes(date) ? J({ ok: true, sheet: C.shiftSheet(D, st, p, date, shift, now) }) : J({ error: 'shift' }, 400);
       const x = C.cleanReport(D, st, p, { date, shift, totals: b.totals, people: b.people }, now); if (x.error) return J(x, 400);
       x.sh.done = Date.now(); const s = await rpc('report_save', { store: st.id, day: date, sh: shift, part: x.sh }); if (s.error) return J(s, s.error === 'busy' ? 500 : 409);

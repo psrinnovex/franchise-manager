@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     ok('saved copy is in, and all 81 staff records made by themselves',psql("select count(*) from shared where coll='feed'")=='81',f'{time.time()-t:.1f}s'); o.wait_for_timeout(800)
     ids=json.loads(o.evaluate("(async()=>{const m=await import('./js/data.js');const S=m.box.D.staff,f=(t,s,st,i=0)=>S.filter(x=>x.team===t&&x.shift===s&&x.storeId===st)[i];const a=f('packer','Morning','x1'),b=f('packer','Evening','x2',4);return JSON.stringify({a,b})})()"))
     A=ids['a']; B=ids['b']
-    def person(s): o.evaluate("location.hash='staff'"); o.wait_for_timeout(200); o.click('[data-v=list]'); o.click(f'[data-do=person][data-id="{s["id"]}"]')
+    def person(s): o.evaluate("location.hash='staff'"); o.wait_for_timeout(200); o.click('[data-v=list]'); find(o,s["id"])
     def read(): x=o.inner_text('#dlg'); return re.search(r'FM\d{6}',x)[0],re.search(r'First password\s+(\w{8})',x)[1]
     def link(s): person(s); o.click('.row [data-do=invite]'); o.wait_for_selector('#dlg .lgn',timeout=8000); return read()
     L=link(A); o.wait_for_timeout(300); o.screenshot(path='t_link.png'); ok('Make login shows the Staff ID and first password',bool(L[0]),L[0])
@@ -52,7 +52,7 @@ with sync_playwright() as pw:
     s.click('.mnav [data-v=pay]'); s.click('.mbig .eye'); p0=s.inner_text('.mbig strong'); t=time.time(); o.evaluate(f"(async()=>{{const m=await import('./js/data.js');await m.put('advances','adv1',{{staffId:'{A['id']}',amount:1000,date:'2026-12-24',month:'2026-12'}})}})()"); waitf(s,"x=>document.querySelector('.mbig strong').textContent!==x",arg=p0,timeout=10000); ok('salary updates on the staff phone',True,f"{p0} to {s.inner_text('.mbig strong')} in {time.time()-t:.2f}s")
     # letter
     s.click('.mnav [data-v=more]'); s.click('.mgrid button >> nth=0'); s.fill('#m-name',A['name']); s.locator('#m-pad').scroll_into_view_if_needed(); q=s.locator('#m-pad').bounding_box(); s.mouse.move(q['x']+30,q['y']+70); s.mouse.down(); [s.mouse.move(q['x']+30+i*12,q['y']+(40 if i%2 else 80)) for i in range(14)]; s.mouse.up(); s.locator('.mtick').click(); s.click('[data-m=accept]'); s.wait_for_selector('.mok',timeout=10000); s.wait_for_timeout(300); s.screenshot(path='t_signed.png'); ok('staff signs the offer letter',psql("select count(*) from shared where data->>'kind'='letter' and staff_id='%s'"%A['id'])=='1')
-    o.evaluate("location.hash='letters'"); o.wait_for_timeout(300); o.click(f'[data-id="{A["id"]}"]'); o.wait_for_selector('text=Accepted in the app',timeout=8000)
+    o.evaluate("location.hash='letters'"); o.wait_for_timeout(300); o.fill("#lfind",A["name"]); o.wait_for_timeout(450); o.click(f'[data-id="{A["id"]}"]'); o.wait_for_selector('text=Accepted in the app',timeout=8000)
     with o.expect_download() as dl: o.click('[data-do=wordletter]')
     dl.value.save_as('/tmp/letter.docx'); ok('signed Word letter downloads',True,dl.value.suggested_filename)
     # rules

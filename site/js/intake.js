@@ -3,6 +3,7 @@ import * as C from './core.js';
 import { fileTables, photoText, isPhoto } from './sheet.js';
 import { tr } from './lang.js';
 import { esc, $ } from './ui.js';
+import { dress } from './kit.js';
 
 const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || '{}'); const e = Object.entries(v).slice(-300); localStorage.setItem(k, JSON.stringify(Object.fromEntries(e))); } catch {} return {}; };
 const sig = h => h.map(x => String(x).trim().toLowerCase()).join('|').slice(0, 300), norm = s => String(s).toLowerCase().replace(/[^a-z0-9\u0900-\u097f\u0c00-\u0c7f ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -11,7 +12,7 @@ function ask(title, intro, rows, ok, no) {
   return new Promise(done => {
     const d = $('#dlg'); let out = null;
     d.innerHTML = `<div class="in2"><h2 id="dlgt">${esc(title)}</h2><p class="mut">${esc(intro)}</p><div class="g2">${rows.map(r => `<label class="f w">${esc(r.l)}<select class="in" data-k="${esc(r.k)}">${r.o.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(r.v ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`).join('')}</div><div class="foot"><button class="btn main" data-y>${esc(ok)}</button><button class="btn line" data-n>${esc(no)}</button></div></div>`;
-    d.querySelector('[data-y]').onclick = () => { out = Object.fromEntries([...d.querySelectorAll('select')].map(s => [s.dataset.k, s.value])); d.close(); }; d.querySelector('[data-n]').onclick = () => d.close();
+    dress(d); d.querySelector('[data-y]').onclick = () => { out = Object.fromEntries([...d.querySelectorAll('select')].map(s => [s.dataset.k, s.value])); d.close(); }; d.querySelector('[data-n]').onclick = () => d.close();
     d.addEventListener('close', () => done(out), { once: true }); if (!d.open) d.showModal(); d.scrollTop = 0;
   });
 }

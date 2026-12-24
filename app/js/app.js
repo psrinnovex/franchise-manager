@@ -9,19 +9,20 @@ import './bulk.js';
 import './staff.js';
 import './money.js';
 import './more.js';
+import './logs.js';
 import { waiting, watchTick } from './team.js';
 
 const MENU = [['today', 'Today', 'today'], ['report', 'Report', 'report'], ['staff', 'Staff', 'staff'], ['money', 'Money', 'money'], ['more', 'More', 'more']];
 const MANAGER = [MENU[0], MENU[1], ['compare', 'Compare', 'compare'], MENU[2], MENU[4]];
-const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff' };
+const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff' };
 
 const OUT = ['loading', 'error', 'locked', 'new'];
 V.frame = () => {
   $('#nav').hidden = box.mode === 'new';
   const list = box.admin ? MENU : MANAGER, cur = !box.admin && ui.view === 'compare' ? 'compare' : UNDER[ui.view] || ui.view, n = OUT.includes(box.mode) ? 0 : openCount();
-  $('#nav').innerHTML = list.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && box.admin && !OUT.includes(box.mode) && waiting() ? `<i aria-label="${waiting()} requests">${waiting()}</i>` : ''}</button>`).join('');
+  const html = list.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && box.admin && !OUT.includes(box.mode) && waiting() ? `<i aria-label="${waiting()} requests">${waiting()}</i>` : ''}</button>`).join(''), nav = $('#nav'); if (nav.dataset.was !== html) { nav.innerHTML = html; nav.dataset.was = html; } nav.style.setProperty('--n', list.length); nav.style.setProperty('--i', Math.max(0, list.findIndex(x => x[0] === cur)));
   const L = stores(); if (ui.store !== 'all' && !L.some(s => s.id === ui.store)) ui.store = 'all';
-  const one = ['store', 'checks', 'plan', 'person', 'letter', 'day', 'compare', 'pays', 'files', 'bulkup', 'prizes'].includes(ui.view) || (ui.view === 'staff' && ui.staffTab === 'attend') || (ui.view === 'money' && ui.moneyTab === 'salary');
+  const one = ['store', 'checks', 'plan', 'person', 'letter', 'day', 'compare', 'pays', 'files', 'bulkup', 'prizes', 'goals'].includes(ui.view) || (ui.view === 'staff' && ui.staffTab === 'attend') || (ui.view === 'money' && ui.moneyTab === 'salary');
   $('#pick').innerHTML = L.length > 1 && ui.view !== 'report' && !one ? `<select id="pickstore" aria-label="Store" data-ch="scope">${opt('all', 'All stores', ui.store)}${L.map(s => opt(s.id, s.name, ui.store)).join('')}</select>` : '';
   const note = $('#note'); note.hidden = box.mode !== 'sample';
   if (box.mode === 'sample') note.innerHTML = `<div><span><b>Sample stores.</b> ${box.canSave ? 'Made-up numbers to try. Nothing here is saved.' : 'Made-up numbers. Open this in Claude while signed in to use your own.'}</span>${box.canSave ? '<button data-do="begin">Add my store</button>' : ''}</div>`;

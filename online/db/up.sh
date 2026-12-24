@@ -3,4 +3,4 @@
 B=/usr/lib/postgresql/16/bin; D=/tmp/fmdb; cd /tmp
 su postgres -c "$B/pg_ctl -D $D stop -m immediate" >/dev/null 2>&1; rm -rf $D
 su postgres -c "$B/initdb -D $D -A trust -E UTF8 >/dev/null && $B/pg_ctl -D $D -o '-p 5544 -k /tmp' -l /tmp/fmdb.log -w start" >/dev/null
-psql -q -h /tmp -p 5544 -U postgres -v ON_ERROR_STOP=1 -f $1/local.sql -f $1/schema.sql -f $1/002-staff-id.sql -f $1/003-copy-login.sql -f $1/004-manager-details-reports.sql && echo loaded
+psql -q -h /tmp -p 5544 -U postgres -v ON_ERROR_STOP=1 -f $1/local.sql -f $1/schema.sql -f $1/002-staff-id.sql -f $1/003-copy-login.sql -f $1/004-manager-details-reports.sql -f $1/005-activity-log.sql && echo loaded

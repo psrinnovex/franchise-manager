@@ -41,7 +41,7 @@ function staffLogin() {
     const go = password => sb.auth.signInWithPassword({ email: mailOf(id), password });
     let { error } = await go(p); if (error && error.status === 400 && p.length === 8 && p !== p.toUpperCase()) ({ error } = await go(p.toUpperCase()));   // the first password is in capitals
     if (error) { busy(b, false); return say(t(error.status === 429 ? 'lmany' : error.status ? 'lbad' : 'jnet')); }
-    try { localStorage.setItem('staff-id', id); } catch {} enter();
+    try { localStorage.setItem('staff-id', id); } catch {} fresh1 = true; enter();
   };
 }
 function newPassword() {
@@ -61,7 +61,7 @@ function welcome() {
 function login() {
   door('crate', 'Owner login', `<form class="mform msec"><p>Owners use their email. Store managers use their Staff ID.</p><label>Email or Staff ID<input id="o-mail" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input id="o-pass" type="password" autocomplete="current-password" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Log in</button>${app ? '' : '<button type="button" class="mbtn ghost" id="o-back">Back</button>'}</form>`);
   if ($('#o-back')) $('#o-back').onclick = welcome;
-  root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const v = $('#o-mail').value.trim(), id = cleanId(v), isId = /^FM\d{6}$/.test(id), p = $('#o-pass').value, go = password => sb.auth.signInWithPassword({ email: isId ? mailOf(id) : v, password }); let { error } = await go(p); if (error && isId && error.status === 400 && p.trim().length === 8 && p !== p.toUpperCase()) ({ error } = await go(p.trim().toUpperCase())); if (error) { busy(b, false); return say(error.status === 429 ? 'Too many tries. Wait a few minutes.' : error.status ? 'The email, Staff ID or password is not right.' : 'No internet. Check it and try again.'); } enter(); };
+  root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const v = $('#o-mail').value.trim(), id = cleanId(v), isId = /^FM\d{6}$/.test(id), p = $('#o-pass').value, go = password => sb.auth.signInWithPassword({ email: isId ? mailOf(id) : v, password }); let { error } = await go(p); if (error && isId && error.status === 400 && p.trim().length === 8 && p !== p.toUpperCase()) ({ error } = await go(p.trim().toUpperCase())); if (error) { busy(b, false); return say(error.status === 429 ? 'Too many tries. Wait a few minutes.' : error.status ? 'The email, Staff ID or password is not right.' : 'No internet. Check it and try again.'); } fresh1 = true; enter(); };
 }
 async function joining() {
   door('letter', '…', ''); const r = await join({});
@@ -77,7 +77,10 @@ async function joining() {
 // The phone's own "install" offer. It becomes a button inside the app, and goes away once the app is installed.
 let offer = null, repaint = () => {}; const install = { can: () => !!offer, go: async () => { const o = offer; if (!o) return; offer = null; o.prompt(); await o.userChoice.catch(() => {}); repaint(); } };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; repaint(); }); addEventListener('appinstalled', () => { offer = null; repaint(); });
-async function logout() { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); }
+// The activity log notes when an app is opened, logged in to or logged out of.
+let fresh1 = false, last = 0; const seen = what => { if (what === 'open' && Date.now() - last < 18e5) return; last = Date.now(); return sb.rpc('seen', { a: document.body.classList.contains('staff') ? 'staff' : 'owner', what }).then(() => {}, () => {}); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && last) seen('open'); });
+async function logout() { await Promise.race([seen('out'), new Promise(r => setTimeout(r, 1500))]); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); }
 
 async function enter() {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return welcome();
@@ -95,6 +98,7 @@ async function enter() {
 
 /* ---------- one person's app: it can only ever fetch their own record ---------- */
 async function staff(id, who) {
+  staffMode(true); seen(fresh1 ? 'in' : 'open');
   const { me, openMe, refreshMe } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
   const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
@@ -113,7 +117,7 @@ async function staff(id, who) {
 
 /* ---------- the owner's app, and the same app for one store's manager ---------- */
 async function owner(boss, who) {
-  staffMode(false); root.innerHTML = '';
+  staffMode(false); seen(fresh1 ? 'in' : 'open'); root.innerHTML = '';
   const { box, daysFrom } = await import('./data.js'), { confirm, render, A, today, open, copy } = await import('./ui.js'), C = await import('./core.js');
   let list = {}; const load = async () => { const { data } = await sb.rpc('access_list'); if (data) { list = Object.fromEntries(data.map(x => [x.staff_id, x])); render(); } };
   const day = x => new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -132,6 +136,16 @@ async function owner(boss, who) {
   A.copylogin = el => copy(words(el.dataset.id), 'Login copied'); A.showlogin = el => showLogins([el.dataset.id]); A.showlogins = () => showLogins([...fresh.keys()].filter(waiting));
   const make = async id => { const x = await call({ do: 'make', person: id }); if (x.ok) fresh.set(id, { id: x.id, password: x.password }); return x; };
   box.cloud = { logout, has, waiting, proof, touch: () => box.touchLater && box.touchLater(), loginId: id => (list[id] || {}).login_id || '',
+    // The owners' activity log, one page at a time. The database gives it only to an owner.
+    logs: async f => {
+      const COL = { new: ['id', false], old: ['id', true], who: ['who_name', true], kind: ['kind', true] }, [c, up] = COL[f.sort] || COL.new, q = String(f.q || '').replace(/[^\p{L}\p{M}\p{N} .@-]/gu, '').trim();
+      let x = sb.from('logs').select('id,at,day,app,kind,act,status,who,who_name,role,about,about_name,store_id,d', { count: 'exact' }).gte('day', f.from).lte('day', f.to);
+      for (const [k, v] of [['kind', f.kind], ['status', f.status], ['app', f.app], ['store_id', f.store]]) if (v) x = x.eq(k, v);
+      if (f.who) x = x.or(`who.eq."${f.who}",about.eq."${f.who}"`); if (q) x = x.or(`who_name.ilike."*${q}*",about_name.ilike."*${q}*"`);
+      x = x.order(c, { ascending: up }); if (c !== 'id') x = x.order('id', { ascending: false }); const { data, error, count } = await x.range(f.page * f.size, (f.page + 1) * f.size - 1);
+      return error ? (error.code === 'PGRST103' ? { rows: [], total: 0 } : { error: 1 }) : { rows: data, total: count || 0 };
+    },
+    owners: async () => { const { data } = await sb.from('logs').select('who,who_name').eq('role', 'owner').order('id', { ascending: false }).limit(1000); return [...new Map((data || []).filter(r => r.who).map(r => [r.who, r.who_name])).entries()]; },
     total: async () => { const { data } = await sb.rpc('proof_total'); return data && data[0] ? { files: Number(data[0].files), bytes: Number(data[0].bytes) } : null; }, clean: async before => { const r = await call({ do: 'proof-clean', before }); return r.ok ? r.n : null; }, count: () => [...fresh.keys()].filter(waiting).length, status: id => { const x = list[id]; if (!x || !x.login_id) return 'No login yet';
       return `<b>${x.login_id}</b>, ${!x.temp_until ? `<span class="good b">using the app since ${day(x.joined_at)}</span>` : new Date(x.temp_until) < new Date() ? '<span class="watch b">did not log in within 7 days</span>' : 'not opened yet'}`; },
     // Makes the Staff ID and first password, and shows them once to copy.
