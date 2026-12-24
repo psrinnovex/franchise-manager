@@ -8,6 +8,7 @@ import { esc, ic, toast, $ } from './ui.js';
 const app = document.documentElement.dataset.app || '';
 const { url, key } = window.FM, sb = createClient(url, key, { auth: { storageKey: app === 'staff' ? 'fm-staff' : 'fm-login', detectSessionInUrl: false } }), root = $('#me');
 const code = (/[#&]join=([A-Za-z0-9_-]{32,64})/.exec(location.hash) || [])[1]; if (code) history.replaceState(null, '', location.pathname);
+addEventListener('hashchange', () => /[#&]join=/.test(location.hash) && location.reload());   // a joining link tapped while this page is already open
 let lang = 0; try { lang = Math.max(0, LANGS.findIndex(l => l[0] === localStorage.getItem('staff-lang'))); } catch {}
 const t = k => tr(lang, k), staffMode = on => document.body.classList.toggle('staff', on);
 const door = (art, h, body) => { staffMode(true); root.lang = LANGS[lang][0]; root.innerHTML = `<main class="mview"><header class="mhero t-other" style="--c:#097d70"><h1>${h}</h1><img src="art/${art}.webp" alt=""></header>${body}</main>`; };
