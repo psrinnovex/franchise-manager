@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
-// @ts-nocheck
+import nodemailer from 'npm:nodemailer@11.1.0';
 // Every login is made here. Owners join from a one-time link and choose their own email and password.
 // Staff get a Staff ID and a first password by email, and must choose their own password before anything opens.
 // Passwords are never stored or logged here, and never shown to the owner.
@@ -17,10 +17,10 @@ function letter(title, p, rows, button, link, small) {
   return { text, html };
 }
 async function send(cfg, to, subject, body) {
-  const r = await cfg.fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${cfg.key}`, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ from: cfg.from, to: [to], subject, ...body }) }).catch(() => null);
-  if (r && r.ok) return null;
-  const e = r ? await r.json().catch(() => ({})) : {}; console.error('mail', r && r.status, e.name);
-  return !r || r.status >= 500 ? 'mail-busy' : /quota/.test(e.name || '') ? 'mail-full' : r.status === 429 ? 'mail-busy' : r.status === 422 ? 'mail-address' : 'mail-setup';
+  try { await cfg.post({ to: [to], subject, ...body }); return null; } catch (e) {
+    const c = e.responseCode || 0; console.error('mail', e.code, c);   // never the text: it can hold the address
+    return /5\.4\.5|limit exceeded/i.test(e.response || '') ? 'mail-full' : c < 500 ? 'mail-busy' : e.code === 'EAUTH' ? 'mail-setup' : e.code === 'EENVELOPE' ? 'mail-address' : 'mail-busy';
+  }
 }
 
 async function handle(req, admin, visitor, cfg) {
@@ -34,7 +34,7 @@ async function handle(req, admin, visitor, cfg) {
   // The owner makes a login for one person, or sends a new password. It goes only to that person's own email.
   if (b.do === 'send') {
     const me = await user(); if (!me) return J({ error: 'owner' }, 401);
-    if (!cfg.key || !cfg.from) return J({ error: 'mail-setup' }, 503);
+    if (!cfg.post) return J({ error: 'mail-setup' }, 503);
     const p = await rpc('staff_start', { maker: me.id, person: String(b.person || '') }); if (p.error) return J(p, 403);
     const password = pick(8, '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'), old = p.login_id && p.user_id; let id = p.login_id, u = p.user_id;
     if (!old) for (let i = 0; i < 5; i++) {
@@ -53,7 +53,7 @@ async function handle(req, admin, visitor, cfg) {
 
   // "Forgot password". The answer is always the same, so nobody can find out which IDs exist.
   if (b.do === 'forgot') {
-    const id = String(b.id || '').toUpperCase(); if (!/^FM\d{6}$/.test(id) || !cfg.key || !cfg.from) return J({ ok: true });
+    const id = String(b.id || '').toUpperCase(); if (!/^FM\d{6}$/.test(id) || !cfg.post) return J({ ok: true });
     const job = (async () => {
       const code = pick(40, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'), p = await rpc('staff_forgot', { lid: id, h: await hash(code) }); if (!p || p.error) return;
       const why = await send(cfg, p.email, 'Choose a new password for your staff app', letter(`Hello ${p.name}`, `Someone asked for a new password for your ${p.store || 'store'} staff app.`, [['Staff ID', id]], 'Choose a new password', `${cfg.site}/staff#reset=${code}`, 'This button works once, for 1 hour. If you did not ask for this, do nothing. Your old password still works.'));
@@ -91,5 +91,8 @@ async function handle(req, admin, visitor, cfg) {
 const opt = { auth: { persistSession: false, autoRefreshToken: false } }, env = (k: string) => Deno.env.get(k) || '', url = env('SUPABASE_URL');
 const key = (now: string, old: string) => { try { const k = JSON.parse(env(now) || '{}'); if (k.default) return k.default; } catch { /* older projects */ } return env(old); };
 const secret = key('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'), open = key('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
-const cfg = { key: env('RESEND_API_KEY'), from: env('MAIL_FROM'), site: 'https://pshr-franchise-manager.netlify.app', fetch, later: (p: Promise<unknown>) => (globalThis as any).EdgeRuntime?.waitUntil(p) };
+// Emails go out through one Gmail address, with a Google app password that is kept only in Supabase's secrets.
+const box = env('GMAIL_ADDRESS').trim(), pass = env('GMAIL_APP_PASSWORD').replace(/\s/g, '');
+const gmail = box && pass ? nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: box, pass }, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000 }) : null;
+const cfg = { post: gmail && ((m: any) => gmail.sendMail({ from: { name: 'Store Staff App', address: box }, ...m })), site: 'https://pshr-franchise-manager.netlify.app', later: (p: Promise<unknown>) => (globalThis as any).EdgeRuntime?.waitUntil(p) };
 Deno.serve((req: Request) => handle(req, createClient(url, secret, opt), createClient(url, open, opt), cfg));

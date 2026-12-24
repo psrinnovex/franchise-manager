@@ -11,13 +11,14 @@ fs.writeFileSync('/tmp/pgrst.conf', `db-uri = "postgres://gate:gate@127.0.0.1:55
 const rest = spawn('/home/claude/online/postgrest', ['/tmp/pgrst.conf'], { stdio: 'inherit' }); process.on('exit', () => rest.kill()); process.on('SIGTERM', () => process.exit());
 const refresh = {}, session = u => { const r = crypto.randomUUID(); refresh[r] = u; return { access_token: sign({ sub: u.id, role: 'authenticated', aud: 'authenticated' }), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: r, user: { id: u.id, aud: 'authenticated', email: u.email } }; };
 const body = q => new Promise(r => { let s = ''; q.on('data', d => (s += d)); q.on('end', () => r(s)); });
-// A pretend Resend: keeps every email in memory, and can be told to refuse.
-const mails = []; let refuse = null; const CFG = { key: 're_test', from: 'Stores <staff@example.com>', site: URL0, fetch: async (u, o) => { if (refuse) return new Response(JSON.stringify({ name: refuse[1] || 'validation_error' }), { status: Number(refuse[0]) }); mails.push(JSON.parse(o.body)); return new Response('{"id":"x"}'); } };
+// A pretend Gmail: keeps every email in memory, and can be told to refuse. gmail.mjs tests the real sending code.
+const mails = []; let refuse = null; const NO = { full: { code: 'EMESSAGE', responseCode: 550, response: '550-5.4.5 Daily user sending limit exceeded.' }, address: { code: 'EENVELOPE', responseCode: 553, response: '553 5.1.3 not a valid address' }, login: { code: 'EAUTH', responseCode: 535, response: '535-5.7.8 Username and Password not accepted' }, busy: { code: 'ETIMEDOUT' } };
+const post = async m => { if (refuse) throw Object.assign(new Error('x'), NO[refuse]); mails.push(m); }, CFG = { post, site: URL0 };
 let down = false; export const state = { bytes: 0 };
 const srv = http.createServer(async (q, s) => {
   const u = new URL(q.url, URL0), C = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' }, J = (o, c = 200) => { s.writeHead(c, { 'content-type': 'application/json', ...C }); s.end(JSON.stringify(o)); };
   if (u.pathname === '/__down') { down = u.search === '?1'; return J({ down }); }
-  if (u.pathname === '/__mail') { const f = u.searchParams.get('refuse'); if (f !== null) refuse = f ? f.split(',') : null; if (u.searchParams.get('nokey') !== null) CFG.key = u.searchParams.get('nokey') ? '' : 're_test'; return J(mails); }
+  if (u.pathname === '/__mail') { const f = u.searchParams.get('refuse'); if (f !== null) refuse = f || null; if (u.searchParams.get('nokey') !== null) CFG.post = u.searchParams.get('nokey') ? null : post; return J(mails); }
   const api = /^\/(rest|auth|functions)\//.test(u.pathname); if (api && down) return q.destroy();
   if (q.method === 'OPTIONS') { s.writeHead(204, C); return s.end(); }
   const tok = (q.headers.authorization || '').replace('Bearer ', '');

@@ -13,10 +13,10 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 ## Staff logins by email
 
-An owner adds a person with an email address. The `join` service makes a Staff ID and a first password and emails them through Resend. The person must choose their own password before anything opens.
+An owner adds a person with an email address. The `join` service makes a Staff ID and a first password and emails them from one Gmail address (no domain needed). The person must choose their own password before anything opens.
 
 - Database: `online/db/schema.sql`, then `online/db/002-staff-id.sql`.
 - Service: paste `online/functions/join/one-file.ts` into the `join` function in Supabase.
-- Secrets, kept only in Supabase under Edge Functions, Secrets: `RESEND_API_KEY` (sending access only) and `MAIL_FROM`, for example `Store Staff <staff@your-domain>`.
+- Secrets, kept only in Supabase under Edge Functions, Secrets: `GMAIL_ADDRESS`, and `GMAIL_APP_PASSWORD`, a Google app password for that address. Changing the Google password cancels the app password, so make a new one then.
 
 Never put either value in this repository.
