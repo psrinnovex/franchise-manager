@@ -1,0 +1,12 @@
+// Stand-in for the page database: same rules on paths, merging, frozen snapshots and live updates.
+(() => { const docs = JSON.parse(sessionStorage.getItem('m') || '{}'), subs = []; window.__docs = docs; window.__writes = [];
+const seg = (p, even) => { const n = p.split('/'); if ((n.length % 2 === 0) !== even || n.some(x => !/^[A-Za-z0-9_\-.~:@+]+$/.test(x))) throw new TypeError('bad path ' + p); };
+const clone = o => JSON.parse(JSON.stringify(o)), S = (id, d) => ({ id, exists: !!d, data: () => d && Object.freeze(clone(d)), metadata: { fromCache: false } });
+const merge = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? a[k] : {}, b[k]) : b[k]; return a; };
+const chk = d => { const bad = (o, p) => { for (const k in o) { if (o[k] === undefined || (typeof o[k] === 'number' && !isFinite(o[k]))) throw { code: 'invalid_argument', message: p + k }; if (o[k] && typeof o[k] === 'object') bad(o[k], p + k + '.'); } }; bad(d, ''); };
+const fire = () => { sessionStorage.setItem('m', JSON.stringify(docs)); subs.forEach(f => setTimeout(f, 5)); };
+const doc = p => { seg(p, true); const id = p.split('/').pop(); return { id, path: p, get: async () => S(id, docs[p]), set: async d => { chk(d); docs[p] = clone(d); __writes.push(p); fire(); }, update: async d => { chk(d); if (!docs[p]) throw { code: 'invalid_argument', message: 'missing' }; merge(docs[p], clone(d)); __writes.push(p); fire(); }, delete: async () => { delete docs[p]; fire(); }, onSnapshot: f => { const g = () => f(S(id, docs[p])); subs.push(g); setTimeout(g, 20); } }; };
+const q = (p, w = []) => { const run = () => ({ docs: Object.keys(docs).filter(k => k.startsWith(p + '/') && k.split('/').length === p.split('/').length + 1 && w.every(([f, o, v]) => o === '>=' ? docs[k][f] >= v : docs[k][f] <= v)).map(k => S(k.split('/').pop(), docs[k])), metadata: { fromCache: false } }); return { where: (...a) => q(p, [...w, a]), get: async () => run(), onSnapshot: f => { const g = () => f(run()); subs.push(g); setTimeout(g, 20); } }; };
+const db = { doc, collection: p => { seg(p, false); return q(p); } };
+const sample = async () => ({ text: '' }); sample.limits = async () => ({ images: { maxCount: 4, mediaTypes: [] } }); sample.json = async (t, o) => { window.__prompt = t; return window.__answer; };
+window.claude = { use: async n => ({ db, sample, user: { canEdit: async () => !window.__viewer }, downloads: { save: async x => { window.__file = x; } } }[n] || null) }; })();

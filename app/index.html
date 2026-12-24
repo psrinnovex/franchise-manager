@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Franchise Manager</title>
+<meta name="claude:search" content="A control app for someone who runs several quick-commerce dark stores. A shelf of coloured bins shows how every shift went this week, with a list of what to fix first. Enter, paste or photograph a shift report and it works out scores, staff ranking, incentives, salary, profit, payout gaps, licences and daily checks. Each staff member gets an illustrated app with their score, pay, messages, offer letter and store rules. Opens with sample stores.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Devanagari:wght@400;600;700&family=Anek+Kannada:wght@400;600;700&family=Anek+Telugu:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/me.css">
+</head>
+<body>
+<nav id="nav" aria-label="Main"></nav>
+<div id="col">
+  <header id="top"><b id="appname">Franchise Manager</b><span id="pick"></span></header>
+  <div id="note" hidden></div>
+  <main id="view"><section class="band"><h1>Opening your stores</h1><p class="lead" id="wait">Fetching reports, staff and money.</p></section></main>
+</div>
+<div id="me"></div>
+<dialog id="dlg" aria-labelledby="dlgt"></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

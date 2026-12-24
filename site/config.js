@@ -1,0 +1,1 @@
+window.FM = {"url": "https://sqbuzoqezdxqefxnmmdh.supabase.co", "key": "sb_publishable_rLs9xpC-OWS4CybwW2TT_A_i3UY9C-w"};

@@ -1,0 +1,4 @@
+.msec{padding:22px 16px 0}.msec p{margin:0 0 6px}.merr{color:var(--fix);font-weight:600;min-height:26px;padding-top:8px}
+.mlangs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 12px}.mlangs button{min-height:46px;border-radius:10px;background:var(--panel);font-weight:600;text-align:center}.mlangs [aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+#me .mdig{font-size:34px;letter-spacing:.35em;text-align:center;font-weight:700;min-height:68px}
+#net{position:fixed;left:0;right:0;top:0;z-index:30;background:#ffd21e;color:#170f22;font-weight:600;text-align:center;padding:max(8px,env(safe-area-inset-top)) 16px 8px}

@@ -1,0 +1,129 @@
+// Loads and saves everything. In sample mode changes stay in memory and are never saved.
+import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds } from './core.js';
+import { sample } from './sample.js';
+
+const LISTS = ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies'];
+const PRIVATE = ['costs', 'payouts', 'advances', 'warnings'];          // owner and Editors only
+const MAPS = ['pay', 'money', 'closed', 'letters', 'feed'];  // owner and Editors only
+const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, policy: null, cfg: mergeCfg({}) });
+
+export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null };
+let db = null, emit = () => {}, live = empty(), days = {}, handled = {}, seen = {}, chain = {};
+export const onChange = fn => { emit = fn; };
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+const show = () => {
+  const real = live.stores.length > 0;
+  if (real) { live.days = Object.values(days); live.handled = Object.assign({}, ...Object.values(handled)); box.D = live; box.mode = 'live'; box.sync = ''; }
+  else if (seen.stores) { if (box.mode !== 'sample') { box.D = sample(new Date()); box.mode = 'sample'; } box.sync = ''; }
+  emit(); if (box.mode === 'live') syncFeeds();
+};
+const doc = d => ({ ...d.data(), id: d.id });
+
+export async function start(online) {
+  if (!online && (!window.claude || !window.claude.use)) return offline();
+  const slow = setTimeout(() => { if (box.mode === 'loading') { box.sync = 'slow'; emit(); } }, 10000);
+  db = online || (await window.claude.use('db').catch(() => null));
+  if (!db) { clearTimeout(slow); return offline(); }
+  if (!online) { const u = await window.claude.use('user').catch(() => null); if (u && (await u.canEdit().catch(() => null)) === false) { clearTimeout(slow); box.admin = false; box.mode = 'locked'; return emit(); } }
+  box.canSave = true;
+  const fail = name => e => { console.warn(name, e); if (name === 'stores' && box.mode === 'loading') { clearTimeout(slow); box.mode = 'error'; emit(); } };
+  for (const c of [...LISTS, ...PRIVATE]) db.collection(c).onSnapshot(s => {
+    live[c] = s.docs.map(doc); if (!s.metadata.fromCache) seen[c] = true;
+    if (c === 'stores') { live.stores.sort((a, b) => (a.ts || 0) - (b.ts || 0)); if (!s.metadata.fromCache) { seen.stores = true; clearTimeout(slow); } }
+    if (c === 'staff') live.staff.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    show();
+  }, fail(c));
+  for (const c of MAPS) db.collection(c).onSnapshot(s => { live[c] = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (!s.metadata.fromCache) seen[c] = true; show(); }, fail(c));
+  db.doc('policy/rules').onSnapshot(s => { live.policy = s.exists ? s.data() : null; if (!s.metadata.fromCache) seen.policy = true; show(); }, fail('policy'));
+  db.doc('settings/app').onSnapshot(s => { live.cfg = mergeCfg(s.exists ? s.data() : {}); if (!s.metadata.fromCache) seen.cfg = true; show(); }, fail('settings'));
+  db.collection('handled').onSnapshot(s => { handled = Object.fromEntries(s.docs.map(d => [d.id, d.data().items || {}])); show(); }, fail('handled'));
+  box.from = `${addMonths(monthOf(iso(new Date())), -1)}-01`;
+  db.collection('days').where('date', '>=', box.from).onSnapshot(s => {
+    for (const k in days) if (days[k].date >= box.from) delete days[k];
+    s.docs.forEach(d => { days[d.id] = doc(d); }); if (!s.metadata.fromCache) seen.days = true; show();
+  }, fail('days'));
+}
+function offline() { box.D = sample(new Date()); box.mode = 'sample'; box.canSave = false; emit(); }
+
+// Older months are fetched only when someone opens them.
+const asked = {};
+export async function needMonth(m) {
+  if (box.mode !== 'live' || !box.from || `${m}-01` >= box.from || asked[m]) return;
+  asked[m] = true;
+  try { const s = await db.collection('days').where('date', '>=', `${m}-01`).where('date', '<=', `${m}-${daysIn(m)}`).get(); s.docs.forEach(d => { days[d.id] = doc(d); }); show(); } catch (e) { asked[m] = false; console.warn(e); }
+}
+
+// Every report ever saved, for a full copy.
+export async function allDays() { if (box.mode !== 'live') return; const s = await db.collection('days').where('date', '>=', '2000-01-01').get(); s.docs.forEach(d => { days[d.id] = doc(d); }); show(); }
+
+// Puts a full copy into an empty online app. Staff answers stay out, because only staff can give those.
+export async function bringIn(D) {
+  const w = [], add = (c, id, d) => { d = clean(d); if (!MAPS.includes(c)) delete d.id; w.push([c, id, d]); };
+  for (const c of [...LISTS, ...PRIVATE, 'days']) if (c !== 'stores') for (const x of D[c] || []) if (c !== 'replies' || (x.kind === 'letter' && x.data && x.data.paper)) add(c, x.id, x);
+  for (const c of MAPS) if (c !== 'feed') for (const id in D[c] || {}) add(c, id, D[c][id]);
+  if (D.policy) add('policy', 'rules', D.policy); add('settings', 'app', D.cfg || {}); add('handled', monthOf(iso(new Date())), { items: D.handled || {} });
+  for (const x of D.stores) add('stores', x.id, x);
+  const by = {}; for (const [c, id, d] of w) (by[c] ||= []).push([id, d]); for (const c in by) await db.many(c, by[c]);
+}
+
+const merge = (a, b) => { const o = { ...(a || {}) }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? o[k] : {}, b[k]) : b[k]; return o; };
+const clean = o => JSON.parse(JSON.stringify(o));
+const queue = (path, fn) => (chain[path] = (chain[path] || Promise.resolve()).catch(() => {}).then(fn));
+const toSample = () => box.mode === 'sample';
+
+export async function put(c, id, data) {
+  data = clean(data); if (!MAPS.includes(c)) delete data.id;
+  if (toSample()) { if (c === 'policy') box.D.policy = data; else if (MAPS.includes(c)) box.D[c][id] = data; else { const L = box.D[c], i = L.findIndex(x => x.id === id); i < 0 ? L.push({ ...data, id }) : (L[i] = { ...data, id }); } return emit(); }
+  await queue(`${c}/${id}`, () => db.doc(`${c}/${id}`).set(data));
+}
+export async function remove(c, id) {
+  if (toSample()) { if (MAPS.includes(c)) delete box.D[c][id]; else box.D[c] = box.D[c].filter(x => x.id !== id); return emit(); }
+  await queue(`${c}/${id}`, () => db.doc(`${c}/${id}`).delete());
+}
+// Merges into the store's day, so two people saving different shifts do not wipe each other out.
+export async function saveDay(storeId, date, part) {
+  const id = `${storeId}_${date}`; part = clean({ storeId, date, ...part });
+  if (toSample()) { const L = box.D.days, i = L.findIndex(x => x.id === id); i < 0 ? L.push({ ...part, id }) : (L[i] = merge(L[i], part)); return emit(); }
+  await queue(`days/${id}`, async () => { const ref = db.doc(`days/${id}`), s = await ref.get(); return s.exists ? ref.update(part) : ref.set(part); });
+}
+export async function saveCfg(part) {
+  if (toSample()) { box.D.cfg = mergeCfg(merge(box.D.cfg, clean(part))); return emit(); }
+  await queue('settings/app', async () => { const ref = db.doc('settings/app'), s = await ref.get(); return s.exists ? ref.update(clean(part)) : ref.set(clean(part)); });
+}
+export async function handle(key, until) {
+  const m = monthOf(iso(new Date())), item = { at: Date.now(), ...(until ? { until } : {}) };
+  if (toSample()) { box.D.handled[key] = item; return emit(); }
+  await queue(`handled/${m}`, async () => { const ref = db.doc(`handled/${m}`), s = await ref.get(); return s.exists ? ref.update({ items: { [key]: item } }) : ref.set({ items: { [key]: item } }); });
+}
+// The first real store ends sample mode.
+export async function firstStore(id, store, money) {
+  if (!db) throw { code: 'offline' };
+  await db.doc(`money/${id}`).set(clean(money)).catch(e => console.warn(e));
+  await db.doc(`stores/${id}`).set(clean(store));
+}
+
+/* Keeps every staff app up to date. When anything changes, each person's private record is worked out again
+   and only the ones that really changed are written, so their phones update within a second or two. */
+const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
+const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+let feedTimer, writing = false, again = false; const wrote = {};
+export function syncFeeds() {
+  if (!box.admin || !db.many || ![...LISTS, ...PRIVATE, ...MAPS, 'policy', 'cfg', 'days'].every(c => seen[c])) return;
+  clearTimeout(feedTimer); feedTimer = setTimeout(async () => {
+    if (writing) { again = true; return; }
+    writing = true;
+    try {
+      const want = buildFeeds(live, iso(new Date())), jobs = [];
+      for (const id in want) if (!same(want[id], live.feed[id])) jobs.push([id, want[id]]);
+      for (const id in live.feed) if (!want[id]) jobs.push([id, null]);
+      // Two owner phones with different clocks could keep correcting each other. After 5 writes in 2 minutes a record waits.
+      const now = Date.now(), hold = jobs.filter(([id]) => (wrote[id] = (wrote[id] || []).filter(x => now - x < 12e4)).length >= 5).map(j => j[0]);
+      if (hold.length) { for (let i = jobs.length; i--;) if (hold.includes(jobs[i][0])) jobs.splice(i, 1); setTimeout(syncFeeds, 12e4); }
+      jobs.forEach(([id]) => wrote[id].push(now));
+      if (jobs.length) await db.many('feed', jobs);
+      if (jobs.length) box.fed = { at: Date.now(), n: jobs.length };
+    } catch (e) { console.warn('staff app update', e); clearTimeout(feedTimer); feedTimer = setTimeout(syncFeeds, 15000); }
+    writing = false; if (again) { again = false; syncFeeds(); }
+  }, 500);
+}

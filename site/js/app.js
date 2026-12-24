@@ -1,0 +1,42 @@
+// Starts the app: header, menu, routing and one listener for every button and field.
+import { box, onChange, start, needMonth } from './data.js';
+import { V, A, ui, $, esc, ic, opt, stores, render, go, confirm } from './ui.js';
+import { openCount } from './today.js';
+import './report.js';
+import './staff.js';
+import './money.js';
+import './more.js';
+import { waiting, watchTick } from './team.js';
+
+const MENU = [['today', 'Today', 'today'], ['report', 'Report', 'report'], ['staff', 'Staff', 'staff'], ['money', 'Money', 'money'], ['more', 'More', 'more']];
+const UNDER = { store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff' };
+
+V.frame = () => {
+  const cur = UNDER[ui.view] || ui.view, n = ['loading', 'error', 'locked'].includes(box.mode) ? 0 : openCount();
+  $('#nav').innerHTML = MENU.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && !['loading', 'error', 'locked'].includes(box.mode) && waiting() ? `<i aria-label="${waiting()} requests">${waiting()}</i>` : ''}</button>`).join('');
+  const L = stores(); if (ui.store !== 'all' && !L.some(s => s.id === ui.store)) ui.store = 'all';
+  const one = ['store', 'checks', 'plan', 'person', 'letter'].includes(ui.view) || (ui.view === 'staff' && ui.staffTab === 'attend') || (ui.view === 'money' && ui.moneyTab === 'salary');
+  $('#pick').innerHTML = L.length > 1 && ui.view !== 'report' && !one ? `<select id="pickstore" aria-label="Store" data-ch="scope">${opt('all', 'All stores', ui.store)}${L.map(s => opt(s.id, s.name, ui.store)).join('')}</select>` : '';
+  const note = $('#note'); note.hidden = box.mode !== 'sample';
+  if (box.mode === 'sample') note.innerHTML = `<div><span><b>Sample stores.</b> ${box.canSave ? 'Made-up numbers to try. Nothing here is saved.' : 'Made-up numbers. Open this in Claude while signed in to use your own.'}</span>${box.canSave ? '<button data-do="begin">Add my store</button>' : ''}</div>`;
+};
+V.wait = () => (box.mode === 'locked' ? '<section class="band"><h1>Only the owners can open this</h1><p class="lead">It holds salaries and staff details. Ask the owner if you need access.</p></section>' : box.mode === 'error' ? '<section class="band"><h1>Your stores did not load</h1><p class="lead">Check your internet, then close this page and open it again. Your data is safe.</p></section>' : `<section class="band"><h1>Opening your stores</h1><p class="lead">${box.sync === 'slow' ? 'This is taking longer than usual. Check your internet. It opens by itself once it connects.' : 'Fetching reports, staff and money.'}</p></section>`);
+
+A.nav = el => go(el.dataset.v);
+A.scope = el => { ui.store = el.value; ui.all = false; render(true); };
+A.month = el => { ui.month = el.value; needMonth(ui.month); render(true); };
+
+// A half-typed report is never thrown away silently
+const guard = fn => (el, e) => { const r = ui.rep; if (!r.dirty || (r.storeId === el.dataset.s && r.date === el.dataset.d && r.shift === el.dataset.n)) return fn(el, e); confirm('You have a shift report that is not saved. Leave it?', 'Leave it', () => { r.dirty = false; fn(el, e); }); };
+A.bin = guard(A.bin);
+
+document.addEventListener('click', e => { const el = e.target.closest('[data-do]'); if (!el || el.disabled) return; const f = A[el.dataset.do]; if (f) f(el, e); });
+document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (el && A[el.dataset.ch]) A[el.dataset.ch](el, e); });
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') { const r = e.target.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right) e.target.close(); } });
+const route = () => { const h = location.hash.slice(1); if (V[h] && !['frame', 'wait', 'after'].includes(h)) ui.view = h; };
+addEventListener('hashchange', () => { route(); render(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+const boot = d => { if (d && typeof d === 'object' && d.view) Object.assign(ui, d); route(); onChange(() => { render(); watchTick(); }); render(true); start(window.STORE_DB); };
+const hot = window.claude && window.claude.hot;
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);

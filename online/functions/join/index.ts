@@ -1,0 +1,6 @@
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { handle } from './handler.js';
+const opt = { auth: { persistSession: false, autoRefreshToken: false } }, url = Deno.env.get('SUPABASE_URL')!;
+const key = (now: string, old: string) => { try { const k = JSON.parse(Deno.env.get(now) || '{}'); if (k.default) return k.default; } catch { /* older projects */ } return Deno.env.get(old)!; };
+const secret = key('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'), open = key('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
+Deno.serve((req: Request) => handle(req, createClient(url, secret, opt), createClient(url, open, opt)));
