@@ -1,9 +1,9 @@
 // Opens the app quickly on weak internet. App files only: pay, scores and letters are never kept here.
-const C = 'app-1c00e4817bf2';
+const C = 'app-9cdd6d4e7234';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || (u.origin !== location.origin && !/^fonts\.(gstatic|googleapis)\.com$/.test(u.hostname))) return;
   const keep = r => { if (r.ok) { const x = r.clone(); caches.open(C).then(c => c.put(e.request, x)); } return r; };
-  e.respondWith(/\.(webp|png|woff2)$/.test(u.pathname) ? caches.match(e.request).then(r => r || fetch(e.request).then(keep)) : fetch(e.request).then(keep).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
+  e.respondWith(/\.(webp|png|woff2|ttf|gz)$|\/vendor\/ocr\//.test(u.pathname) ? caches.match(e.request).then(r => r || fetch(e.request).then(keep)) : fetch(e.request).then(keep).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
 });
