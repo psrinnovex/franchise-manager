@@ -8,7 +8,8 @@ const read = t => { try { const [h, p, s] = t.split('.'); return crypto.createHm
 export const SERVICE = sign({ role: 'service_role' }), ANON = 'test-key';
 // The very file that is published on Supabase, run here with a small stand-in for Deno.
 let service; globalThis.Deno = { env: { get: k => ({ SUPABASE_URL: `http://127.0.0.1:8790`, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SERVICE }), SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: ANON }) })[k] }, serve: f => { service = f; } };
-fs.writeFileSync(new URL('./one-file.test.mjs', import.meta.url), fs.readFileSync(new URL('../online/functions/join/one-file.ts', import.meta.url), 'utf8').replace(/npm:(@supabase\/supabase-js)@[\d.]+/, '$1')); await import('./one-file.test.mjs');
+const pub = new URL('../online/functions/join/publish/', import.meta.url); fs.mkdirSync(new URL('./published/', import.meta.url), { recursive: true });
+fs.copyFileSync(new URL('core.js', pub), new URL('./published/core.js', import.meta.url)); fs.writeFileSync(new URL('./published/index.mjs', import.meta.url), fs.readFileSync(new URL('index.ts', pub), 'utf8').replace(/npm:(@supabase\/supabase-js)@[\d.]+/, '$1').replace(/\((k|req): \w+\) =>/g, '($1) =>').replace('(now: string, old: string)', '(now, old)')); await import('./published/index.mjs');
 const db = new pg.Pool({ host: '/tmp', port: 5544, user: 'postgres' });
 fs.writeFileSync('/tmp/pgrst.conf', `db-uri = "postgres://gate:gate@127.0.0.1:5544/postgres"\ndb-schemas = "public"\ndb-anon-role = "anon"\njwt-secret = "${SECRET}"\nserver-port = 8791\ndb-max-rows = 1000\nlog-level = "crit"\n`);
 const rest = spawn('/home/claude/online/postgrest', ['/tmp/pgrst.conf'], { stdio: 'inherit' }); process.on('exit', () => rest.kill()); process.on('SIGTERM', () => process.exit());

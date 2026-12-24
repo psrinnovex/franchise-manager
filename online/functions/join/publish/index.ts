@@ -1,0 +1,147 @@
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { core } from './core.js'; const C = core();
+// Every login is made here. Owners join from a one-time link and choose their own email and password.
+// Staff get a Staff ID and a first password from the owner, and must choose their own password before anything opens.
+// Passwords are never stored or logged here.
+// It also takes the shift incharge's report, and keeps every staff app up to date when no owner has the app open.
+const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type', 'access-control-allow-methods': 'POST, OPTIONS' } });
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const hash = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+const pick = (n, abc) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => abc[x % abc.length]).join('');
+const mailbox = id => `${id.toLowerCase()}@id.pshr-franchise-manager.netlify.app`;   // only a name for the login; nothing is ever sent there
+const weak = (p, id) => p.length < 8 || p.length > 72 || /^(.)\1+$/.test(p) || /^(12345678|87654321|password|qwertyui)/i.test(p) || p.toUpperCase().includes(id.slice(2));
+
+/* ---------- keeping the staff apps up to date ---------- */
+const LISTS = ['stores', 'staff', 'advances', 'warnings'], MAPS = ['pay', 'money', 'closed', 'letters', 'wins'];
+async function all(make) { const out = []; for (let i = 0; ; i += 1000) { const { data, error } = await make().range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
+const india = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+// The same records the owner's app works from, for one store.
+async function load(admin, C, store) {
+  const now = india(), since = C.weekStart(`${C.addMonths(C.monthOf(C.iso(now)), -1)}-01`), D = { days: [], replies: [], cfg: {}, policy: null };
+  for (const c of LISTS) D[c] = []; for (const c of MAPS) D[c] = {};
+  const docs = f => all(() => f(admin.from('docs').select('coll,id,data').eq('gone', false)).order('coll').order('id'));
+  const [a, days, rep] = await Promise.all([docs(q => q.in('coll', [...LISTS, ...MAPS, 'settings'])), docs(q => q.eq('coll', 'days').eq('data->>storeId', store).gte('data->>date', since)), all(() => admin.from('shared').select('coll,id,data').eq('coll', 'replies').eq('gone', false).in('data->>kind', ['letter', 'request']).order('id'))]);
+  for (const r of a) { if (MAPS.includes(r.coll)) D[r.coll][r.id] = r.data; else if (r.coll === 'settings') { if (r.id === 'app') D.cfg = r.data; } else D[r.coll].push({ ...r.data, id: r.id }); }
+  D.days = days.map(r => ({ ...r.data, id: r.id })); D.replies = rep.map(r => ({ ...r.data, id: r.id })); D.cfg = C.mergeCfg(D.cfg);
+  D.stores = D.stores.filter(s => s.id === store); D.staff = D.staff.filter(s => s.storeId === store);
+  return { D, now, st: D.stores[0] };
+}
+const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v), same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+async function feeds(admin, C, store) {
+  const { D, now } = await load(admin, C, store), want = C.buildFeeds(D, C.iso(now)), ids = Object.keys(want), have = {};
+  for (let i = 0; i < ids.length; i += 100) { const { data, error } = await admin.from('shared').select('id,data').eq('coll', 'feed').eq('gone', false).in('id', ids.slice(i, i + 100)); if (error) throw error; data.forEach(r => { have[r.id] = r.data; }); }
+  const rows = ids.filter(id => !same(want[id], have[id])).map(id => ({ coll: 'feed', id, data: want[id], gone: false }));
+  for (let i = 0; i < rows.length; i += 50) { const { error } = await admin.from('shared').upsert(rows.slice(i, i + 50)); if (error) throw error; }
+  return rows.length;
+}
+// Proof files: who may add, see or remove them for one store, day and part of the day (a shift, or the checklist).
+const KINDS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'text/csv': 'csv', 'text/plain': 'txt', 'application/vnd.ms-excel': 'xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx' };
+async function proof(admin, rpc, C, m, boss, b) {
+  const owner = m.role === 'owner', store = owner || boss ? String(b.store || m.store_id || '') : m.store_id, date = String(b.date || ''), slot = String(b.slot || ''), today = C.iso(india()), box = admin.storage.from('proof');
+  if (!store || (!owner && store !== m.store_id) || !/^\d{4}-\d\d-\d\d$/.test(date) || date > today) return { error: 'shift' };
+  const { data: st } = await admin.from('docs').select('data').eq('coll', 'stores').eq('id', store).eq('gone', false).maybeSingle(), names = st ? C.shiftsOf(st.data).map(x => x.name) : []; if (slot !== 'checks' && !names.includes(slot)) return { error: 'shift' };
+  if (!owner && !boss) { const { data: p } = await admin.from('docs').select('data').eq('coll', 'staff').eq('id', m.staff_id).maybeSingle(), s = p && p.data; if (!s || s.team !== 'si' || !C.reportDays(today).includes(date) || (slot !== 'checks' && names.includes(s.shift) && s.shift !== slot)) return { error: 'shift' }; m.name = s.name; }
+  else if (boss) { const { data: p } = await admin.from('docs').select('data').eq('coll', 'staff').eq('id', m.staff_id).maybeSingle(); m.name = p && p.data.name; }
+  const day = async () => { const { data } = await admin.from('docs').select('data').eq('coll', 'days').eq('id', `${store}_${date}`).eq('gone', false).maybeSingle(); return (data && data.data) || {}; };
+  const dir = `${store}/${date}/${slot === 'checks' ? 'checks' : names.indexOf(slot)}`;
+  if (b.do === 'put-url') { const ext = KINDS[b.type]; if (!ext || !(b.size > 0) || b.size > 10485760) return { error: 'file' }; const path = `${dir}/${Date.now().toString(36)}${pick(6, 'abcdefghijkmnpqrstuvwxyz23456789')}.${ext}`, { data, error } = await box.createSignedUploadUrl(path); if (error) { console.error('put-url', error.message); return { error: 'busy' }; } return { ok: true, path, token: data.token }; }
+  const d = await day(), list = ((d.proof || {})[slot]) || [], sh = ((d.shifts || {})[slot]) || {};
+  if (b.do === 'look') { if (!list.length) return { ok: true, files: [] }; const { data, error } = await box.createSignedUrls(list.map(x => x.p), 900); if (error) { console.error('look', error.message); return { error: 'busy' }; } return { ok: true, files: list.map((x, i) => ({ ...x, url: data[i] && data[i].signedUrl })) }; }
+  const path = String(b.path || ''); if (!path.startsWith(dir + '/') || path.includes('..')) return { error: 'file' };
+  if (b.do === 'put-done') { const { data, error } = await box.list(dir, { search: path.slice(dir.length + 1), limit: 5 }), f = !error && (data || []).find(x => `${dir}/${x.name}` === path); if (!f) return { error: 'file' }; return rpc('proof_save', { store, day: date, slot, remove: false, item: { p: path, n: String(b.name || '').replace(/[<>"]/g, '').slice(0, 80), t: (f.metadata && f.metadata.mimetype) || '', s: (f.metadata && f.metadata.size) || 0, by: owner ? 'Owner' : m.name || '', who: m.staff_id || 'owner', at: Date.now() } }); }
+  // Removing: the owners, or the person who added it while the report has not been checked.
+  const x = list.find(y => y.p === path); if (!x || (!owner && (x.who !== m.staff_id || sh.ok))) return { error: 'file' };
+  await box.remove([path]).catch(() => {}); return rpc('proof_save', { store, day: date, slot, remove: true, item: { p: path } });
+}
+const lately = new Map();   // one store is worked out at most once in 10 seconds when phones ask
+
+async function handle(req, admin, visitor, C) {
+  if (req.method === 'OPTIONS') return J({});
+  if (req.method !== 'POST') return J({ error: 'method' }, 405);
+  let b; try { const t = await req.text(); if (t.length > 60000) throw 0; b = JSON.parse(t); } catch { return J({ error: 'bad' }, 400); }
+  const rpc = async (f, a) => { const { data, error } = await admin.rpc(f, a); if (error) { console.error(f, error.message); return { error: 'busy' }; } return data; };
+  const user = async () => { const t = (req.headers.get('authorization') || '').replace(/^Bearer /i, ''); if (!t) return null; const { data } = await admin.auth.getUser(t); return data && data.user; };
+  const enter = async (email, password) => { const { data: s, error } = await visitor.auth.signInWithPassword({ email, password }); if (error) { console.error('signIn', error.code); return J({ error: 'busy' }, 500); } return J({ ok: true, access_token: s.session.access_token, refresh_token: s.session.refresh_token }); };
+
+  // The owner makes a login for one person, or a new password. The owner sees the first password once, to copy and hand over.
+  if (b.do === 'make') {
+    const me = await user(); if (!me) return J({ error: 'owner' }, 401);
+    const p = await rpc('staff_start', { maker: me.id, person: String(b.person || '') }); if (p.error) return J(p, 403);
+    const password = pick(8, '23456789ABCDEFGHJKLMNPQRSTUVWXYZ');
+    if (p.login_id && p.user_id) {
+      const { error } = await admin.auth.admin.updateUserById(p.user_id, { password }), s = error ? { error: 'busy' } : await rpc('staff_save', { person: b.person, u: p.user_id, lid: p.login_id });
+      return s.error ? J(s, 500) : J({ ok: true, id: p.login_id, password });
+    }
+    for (let i = 0; i < 5; i++) {
+      const id = 'FM' + pick(6, '0123456789'), { data, error } = await admin.auth.admin.createUser({ email: mailbox(id), password, email_confirm: true });
+      if (error && error.code === 'email_exists') continue;
+      if (error) { console.error('createUser', error.code); break; }
+      const s = await rpc('staff_save', { person: b.person, u: data.user.id, lid: id }); if (s.error) { await admin.auth.admin.deleteUser(data.user.id); return J(s, 500); }
+      if (s.old) await admin.auth.admin.deleteUser(s.old).catch(() => {});
+      return J({ ok: true, id, password });
+    }
+    return J({ error: 'busy' }, 500);
+  }
+
+  // The person chooses their own password the first time. After that the owner cannot know it.
+  if (b.do === 'password') {
+    const password = String(b.password || ''), me = await user(); if (!me) return J({ error: 'old' }, 401);
+    const m = await rpc('staff_first', { u: me.id }); if (m.error) return J(m, 403); if (weak(password, m.login_id)) return J({ error: 'short' }, 400);
+    const { error } = await admin.auth.admin.updateUserById(m.user_id, { password }); if (error) { console.error('password', error.code); return J({ error: error.code === 'weak_password' || error.code === 'same_password' ? 'short' : 'busy' }, 400); }
+    const d = await rpc('staff_done', { u: m.user_id }); if (d && d.error) return J(d, 500);
+    return enter(mailbox(m.login_id), password);
+  }
+
+  // The shift incharge opens or sends their own shift's report. Every check runs here, not on the phone.
+  if (['sheet', 'report', 'refresh', 'checks', 'tick', 'put-url', 'put-done', 'put-del', 'look', 'proof-clean'].includes(b.do)) {
+    const me = await user(); if (!me) return J({ error: 'login' }, 401);
+    const { data: m, error } = await admin.from('members').select('role,staff_id,store_id,must_change').eq('user_id', me.id).maybeSingle();
+    if (error) { console.error('members', error.message); return J({ error: 'busy' }, 500); } if (!m || m.must_change) return J({ error: 'login' }, 403);
+    try {
+      if (/^put-|^look$/.test(b.do)) { let boss = false; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); boss = !!data; } const x = await proof(admin, rpc, C, m, boss, b); return J(x, x.error ? (x.error === 'busy' ? 500 : 403) : 200); }
+      // The owner frees space by removing proof older than a date. The numbers stay.
+      if (b.do === 'proof-clean') {
+        if (m.role !== 'owner' || !/^\d{4}-\d\d-\d\d$/.test(b.before || '') || b.before > C.addDays(C.iso(india()), -30)) return J({ error: 'shift' }, 403);
+        const old = await all(() => admin.from('docs').select('id,data').eq('coll', 'days').eq('gone', false).lt('data->>date', b.before).not('data->proof', 'is', null).order('id')); let n = 0;
+        for (const r of old) for (const slot in r.data.proof) for (const x of r.data.proof[slot] || []) { const { error: e } = await admin.storage.from('proof').remove([x.p]); if (e) throw e; await rpc('proof_save', { store: r.data.storeId, day: r.data.date, slot, remove: true, item: { p: x.p } }); n++; }
+        return J({ ok: true, n });
+      }
+      if (b.do === 'refresh') {
+        const store = m.role === 'owner' ? String(b.store || '') : m.store_id; if (!store) return J({ error: 'shift' }, 400);
+        if (m.role !== 'owner' && !b.now && Date.now() - (lately.get(store) || 0) < 10000) return J({ ok: true, n: 0 });
+        lately.set(store, Date.now()); return J({ ok: true, n: await feeds(admin, C, store) });
+      }
+      if (m.role !== 'staff') return J({ error: 'shift' }, 403);
+      const { D, now, st } = await load(admin, C, m.store_id), p = D.staff.find(s => s.id === m.staff_id && s.active !== false);
+      if (!p || !st || p.team !== 'si') return J({ error: 'shift' }, 403);
+      const date = String(b.date || C.iso(now)), shift = String(b.shift || '');
+      if (b.do === 'checks') return J({ ok: true, ...C.checkSheet(D, st, C.reportDays(C.iso(now)).slice(0, 2).includes(date) ? date : C.iso(now)) });
+      if (b.do === 'tick') { const c = C.cleanCheck(D, { item: String(b.item || ''), date, v: b.v ?? null }, C.iso(now)); if (c.error) return J(c, 400); const s = await rpc('check_save', { store: st.id, day: date, item: String(b.item), val: { v: c.v, t: Date.now(), who: p.name } }); return s.error ? J(s, 500) : J({ ok: true }); }
+      if (b.do === 'sheet') return C.reportDays(C.iso(now)).includes(date) ? J({ ok: true, sheet: C.shiftSheet(D, st, p, date, shift, now) }) : J({ error: 'shift' }, 400);
+      const x = C.cleanReport(D, st, p, { date, shift, totals: b.totals, people: b.people }, now); if (x.error) return J(x, 400);
+      x.sh.done = Date.now(); const s = await rpc('report_save', { store: st.id, day: date, sh: shift, part: x.sh }); if (s.error) return J(s, s.error === 'busy' ? 500 : 409);
+      // The report is saved. If working out the scores fails here, the next app that opens does it.
+      let fed = true; try { await feeds(admin, C, st.id); } catch (e) { fed = false; console.error('feeds', e.message); }
+      return J({ ok: true, at: x.sh.done, fed });
+    } catch (e) { console.error(b.do, e && e.message); return J({ error: 'busy' }, 500); }
+  }
+
+  // An owner's one-time joining link.
+  if (!/^[A-Za-z0-9_-]{32,64}$/.test(b.code || '')) return J({ error: 'old' }, 400);
+  const h = await hash(b.code), l = await rpc('check_link', { h, digits: null });
+  if (l.error) return J(l, l.error === 'busy' ? 500 : 403); if (l.role !== 'owner') return J({ error: 'old' }, 403);
+  if (!b.email) return J({ role: 'owner' });
+  const email = String(b.email).trim().toLowerCase(), password = String(b.password || '');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return J({ error: 'email' }, 400);
+  if (password.length < 10) return J({ error: 'short' }, 400);
+  const { data: made, error: e2 } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (e2) { console.error('createUser', e2.code); return J({ error: e2.code === 'email_exists' ? 'taken' : e2.code === 'weak_password' ? 'short' : 'busy' }, 400); }
+  const f = await rpc('finish_link', { h, u: made.user.id });
+  if (f.error) { await admin.auth.admin.deleteUser(made.user.id); return J(f, 403); }
+  return enter(email, password);
+}
+const opt = { auth: { persistSession: false, autoRefreshToken: false } }, env = (k: string) => Deno.env.get(k) || '', url = env('SUPABASE_URL');
+const key = (now: string, old: string) => { try { const k = JSON.parse(env(now) || '{}'); if (k.default) return k.default; } catch { /* older projects */ } return env(old); };
+const secret = key('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'), open = key('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
+Deno.serve((req: Request) => handle(req, createClient(url, secret, opt), createClient(url, open, opt), C));
+hash(core.toString()).then(h => console.log('core', h.slice(0, 12)));   // the fingerprint that make.sh prints
