@@ -1,4 +1,5 @@
-// Loads and saves everything. In sample mode changes stay in memory and are never saved.
+// Loads and saves everything. In sample mode (Claude version only) changes stay in memory and are never saved.
+// The online version never shows examples: until the first real store is saved its mode is 'new'.
 import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds } from './core.js';
 import { sample } from './sample.js';
 
@@ -8,20 +9,21 @@ const MAPS = ['pay', 'money', 'closed', 'letters', 'feed'];  // owner and Editor
 const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, policy: null, cfg: mergeCfg({}) });
 
 export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null };
-let db = null, emit = () => {}, live = empty(), days = {}, handled = {}, seen = {}, chain = {};
+let db = null, cloud = false, emit = () => {}, live = empty(), days = {}, handled = {}, seen = {}, chain = {};
 export const onChange = fn => { emit = fn; };
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 const show = () => {
   const real = live.stores.length > 0;
   if (real) { live.days = Object.values(days); live.handled = Object.assign({}, ...Object.values(handled)); box.D = live; box.mode = 'live'; box.sync = ''; }
+  else if (seen.stores && cloud) { box.D = live; box.mode = 'new'; box.sync = ''; }
   else if (seen.stores) { if (box.mode !== 'sample') { box.D = sample(new Date()); box.mode = 'sample'; } box.sync = ''; }
   emit(); if (box.mode === 'live') syncFeeds();
 };
 const doc = d => ({ ...d.data(), id: d.id });
 
 export async function start(online) {
-  if (!online && (!window.claude || !window.claude.use)) return offline();
+  cloud = !!online; if (!online && (!window.claude || !window.claude.use)) return offline();
   const slow = setTimeout(() => { if (box.mode === 'loading') { box.sync = 'slow'; emit(); } }, 10000);
   db = online || (await window.claude.use('db').catch(() => null));
   if (!db) { clearTimeout(slow); return offline(); }

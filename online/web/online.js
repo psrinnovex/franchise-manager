@@ -42,6 +42,9 @@ async function joining() {
     root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const x = await join({ digits: $('#o-dig').value }); if (x.ok) return enter(); busy(b, false); say(t(WHY[x.error] || 'jnet')); };
   }; form();
 }
+// The phone's own "install" offer. It becomes a button inside the app, and goes away once the app is installed.
+let offer = null, repaint = () => {}; const install = { can: () => !!offer, go: async () => { const o = offer; if (!o) return; offer = null; o.prompt(); await o.userChoice.catch(() => {}); repaint(); } };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; repaint(); }); addEventListener('appinstalled', () => { offer = null; repaint(); });
 async function logout() { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); }
 
 async function enter() {
@@ -59,8 +62,8 @@ async function staff(id, who) {
   const { me, openMe, refreshMe } = await import('./me.js'); staffMode(true);
   const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies'], filters: () => [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy'], onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
   const check = async () => { const { data, error } = await who(); if (!error && !data) logout(); };
-  me.logout = logout; me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
-  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); } else refreshMe(); };
+  me.logout = logout; me.install = install; me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
+  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); repaint = refreshMe; } else refreshMe(); };
   db.doc(`feed/${id}`).onSnapshot(s => { me.feed = s.exists ? s.data() : null; paint('feed'); });
   db.collection('notices').onSnapshot(s => { me.notices = s.docs.map(d => ({ ...d.data(), id: d.id })); paint('notices'); });
   db.doc('policy/rules').onSnapshot(s => { const p = s.exists ? s.data() : null; me.policy = p && p.v ? p : null; paint('policy'); });
@@ -87,7 +90,7 @@ async function owner() {
   A.copylink = () => { const x = $('#dlg textarea'); navigator.clipboard.writeText(x.value).then(() => toast('Copied'), () => { x.select(); toast('Press and hold the text to copy it', true); }); };
   A.endlogin = async el => { const { error } = await sb.rpc('end_login', { person: el.dataset.id }); toast(error ? 'It did not work. Try again.' : 'Their login has stopped', !!error); $('#dlg').close(); load(); };
   window.STORE_DB = connect(sb, { colls: ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'policy', 'settings', 'handled', 'days'], days: `${C.addMonths(C.monthOf(today()), -1)}-01`, onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = 'No internet. You are looking at the last saved numbers.'; } });
-  await import('./app.js'); load(); setInterval(() => document.hidden || load(), 60000);
+  box.install = install; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
   const see = A.person; A.person = el => { see(el); load(); };
 }
 sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT' && document.body.dataset.in) location.reload(); });

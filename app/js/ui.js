@@ -98,7 +98,7 @@ export function render(force) {
   if (!force && typing()) { wait = true; return; }
   wait = false; V.frame();
   const main = $('#view'), keep = document.activeElement && document.activeElement.id;
-  main.innerHTML = ['loading', 'error', 'locked'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)();
+  main.innerHTML = ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)();
   if (V.after[ui.view]) V.after[ui.view]();
   if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k)) k.focus({ preventScroll: true }); }
   snap();

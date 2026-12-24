@@ -1,5 +1,5 @@
 // Opens the app quickly on weak internet. App files only: pay, scores and letters are never kept here.
-const C = 'app-c23b5f7b79b3';
+const C = 'app-61883bed43ea';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

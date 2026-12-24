@@ -19,8 +19,10 @@ with sync_playwright() as pw:
         shot.URL=url; p=page(b); return p
     code=subprocess.run(['bash','ownerlink.sh'],capture_output=True,text=True).stdout.strip()
     o=phone(U+'#join='+code); o.wait_for_selector('#o-mail'); o.screenshot(path='t_setup.png'); ok('link removed from the address bar','join' not in o.url)
-    o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('text=Sample stores',timeout=15000); ok('owner is in, sample stores first',True)
-    o.evaluate("location.hash='data'"); o.set_input_files('input[data-ch=bringin]','/tmp/copy.json'); waitf(o,"!document.querySelector('#note')||document.querySelector('#note').hidden||!/Sample/.test(document.querySelector('#note').textContent)",timeout=30000)
+    o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('text=Add your first store',timeout=15000); o.wait_for_timeout(600); o.screenshot(path='t_first.png'); ok('owner is in, no made-up stores',not re.search('Sample|Lake Road|Station Road',o.inner_text('body')) and o.locator('#nav').is_hidden())
+    for h in ('staff','money','report','data','today'): o.evaluate(f"location.hash='{h}'"); o.wait_for_timeout(120); assert 'Add your first store' in o.inner_text('#view'),h
+    ok('no made-up code on the site',o.evaluate("fetch('js/sample.js').then(r=>r.text()).then(t=>t.length<120)"))
+    o.set_input_files('input[data-ch=bringin]','/tmp/copy.json'); o.wait_for_selector('#nav:not([hidden])',timeout=30000)
     t=time.time()
     while psql("select count(*) from shared where coll='feed' and not gone")!='81' and time.time()-t<30: time.sleep(.3)
     ok('saved copy is in, and all 81 staff records made by themselves',psql("select count(*) from shared where coll='feed'")=='81',f'{time.time()-t:.1f}s'); o.wait_for_timeout(800)

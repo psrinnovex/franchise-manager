@@ -192,3 +192,5 @@ dialog .foot .main{flex:1}
   .half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;align-items:start}
   .people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
 }
+#nav[hidden]{display:none}
+.first{list-style:none;margin:0 0 8px;padding:0;counter-reset:n}.first li{counter-increment:n;display:grid;grid-template-columns:44px 1fr;column-gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.first li::before{content:counter(n);grid-row:span 2;font-weight:800;font-size:30px;line-height:1.1;color:var(--btn)}.first b{font-size:18px}.first span{color:var(--mut)}

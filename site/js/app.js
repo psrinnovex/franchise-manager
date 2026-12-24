@@ -11,16 +11,18 @@ import { waiting, watchTick } from './team.js';
 const MENU = [['today', 'Today', 'today'], ['report', 'Report', 'report'], ['staff', 'Staff', 'staff'], ['money', 'Money', 'money'], ['more', 'More', 'more']];
 const UNDER = { store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff' };
 
+const OUT = ['loading', 'error', 'locked', 'new'];
 V.frame = () => {
-  const cur = UNDER[ui.view] || ui.view, n = ['loading', 'error', 'locked'].includes(box.mode) ? 0 : openCount();
-  $('#nav').innerHTML = MENU.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && !['loading', 'error', 'locked'].includes(box.mode) && waiting() ? `<i aria-label="${waiting()} requests">${waiting()}</i>` : ''}</button>`).join('');
+  $('#nav').hidden = box.mode === 'new';
+  const cur = UNDER[ui.view] || ui.view, n = OUT.includes(box.mode) ? 0 : openCount();
+  $('#nav').innerHTML = MENU.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && !OUT.includes(box.mode) && waiting() ? `<i aria-label="${waiting()} requests">${waiting()}</i>` : ''}</button>`).join('');
   const L = stores(); if (ui.store !== 'all' && !L.some(s => s.id === ui.store)) ui.store = 'all';
   const one = ['store', 'checks', 'plan', 'person', 'letter'].includes(ui.view) || (ui.view === 'staff' && ui.staffTab === 'attend') || (ui.view === 'money' && ui.moneyTab === 'salary');
   $('#pick').innerHTML = L.length > 1 && ui.view !== 'report' && !one ? `<select id="pickstore" aria-label="Store" data-ch="scope">${opt('all', 'All stores', ui.store)}${L.map(s => opt(s.id, s.name, ui.store)).join('')}</select>` : '';
   const note = $('#note'); note.hidden = box.mode !== 'sample';
   if (box.mode === 'sample') note.innerHTML = `<div><span><b>Sample stores.</b> ${box.canSave ? 'Made-up numbers to try. Nothing here is saved.' : 'Made-up numbers. Open this in Claude while signed in to use your own.'}</span>${box.canSave ? '<button data-do="begin">Add my store</button>' : ''}</div>`;
 };
-V.wait = () => (box.mode === 'locked' ? '<section class="band"><h1>Only the owners can open this</h1><p class="lead">It holds salaries and staff details. Ask the owner if you need access.</p></section>' : box.mode === 'error' ? '<section class="band"><h1>Your stores did not load</h1><p class="lead">Check your internet, then close this page and open it again. Your data is safe.</p></section>' : `<section class="band"><h1>Opening your stores</h1><p class="lead">${box.sync === 'slow' ? 'This is taking longer than usual. Check your internet. It opens by itself once it connects.' : 'Fetching reports, staff and money.'}</p></section>`);
+V.wait = () => (box.mode === 'new' ? V.first() : box.mode === 'locked' ? '<section class="band"><h1>Only the owners can open this</h1><p class="lead">It holds salaries and staff details. Ask the owner if you need access.</p></section>' : box.mode === 'error' ? '<section class="band"><h1>Your stores did not load</h1><p class="lead">Check your internet, then close this page and open it again. Your data is safe.</p></section>' : `<section class="band"><h1>Opening your stores</h1><p class="lead">${box.sync === 'slow' ? 'This is taking longer than usual. Check your internet. It opens by itself once it connects.' : 'Fetching reports, staff and money.'}</p></section>`);
 
 A.nav = el => go(el.dataset.v);
 A.scope = el => { ui.store = el.value; ui.all = false; render(true); };
