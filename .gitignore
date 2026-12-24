@@ -4,3 +4,4 @@ node_modules/
 online/dist/
 online/postgrest
 .wrangler/
+test/one-file.test.mjs
