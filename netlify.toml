@@ -1,0 +1,4 @@
+# The app is ready-made files in site/. Nothing is built, and nothing outside site/ is published.
+[build]
+  publish = "site"
+  command = ""
