@@ -4,7 +4,9 @@ import { connect } from './cloud.js';
 import { tr, LANGS } from './lang.js';
 import { esc, ic, toast, $ } from './ui.js';
 
-const { url, key } = window.FM, sb = createClient(url, key, { auth: { storageKey: 'fm-login', detectSessionInUrl: false } }), root = $('#me');
+// The Owner app opens /owner and the Staff app opens /staff. Each keeps its own login, so both can be on one phone.
+const app = document.documentElement.dataset.app || '';
+const { url, key } = window.FM, sb = createClient(url, key, { auth: { storageKey: app === 'staff' ? 'fm-staff' : 'fm-login', detectSessionInUrl: false } }), root = $('#me');
 const code = (/[#&]join=([A-Za-z0-9_-]{32,64})/.exec(location.hash) || [])[1]; if (code) history.replaceState(null, '', location.pathname);
 let lang = 0; try { lang = Math.max(0, LANGS.findIndex(l => l[0] === localStorage.getItem('staff-lang'))); } catch {}
 const t = k => tr(lang, k), staffMode = on => document.body.classList.toggle('staff', on);
@@ -22,15 +24,17 @@ async function join(body) {
 const WHY = { digits: 'jwrong', locked: 'jold', old: 'jold', net: 'jnet', busy: 'jnet' };
 
 function welcome() {
-  door('team-other', t('jhead'), `<section><p class="mlead" style="padding-inline:0">${t('jnone')}</p>${chips()}<button class="mbtn ghost" id="o-in">Owner login</button></section>`); pick(welcome); $('#o-in').onclick = login;
+  if (app === 'owner') return login();
+  door('team-other', t('jhead'), `<section><p class="mlead" style="padding-inline:0">${t('jnone')}</p>${chips()}${app === 'staff' ? '' : '<button class="mbtn ghost" id="o-in">Owner login</button>'}</section>`); pick(welcome); if ($('#o-in')) $('#o-in').onclick = login;
 }
 function login() {
-  door('crate', 'Owner login', `<form class="mform msec"><label>Email<input id="o-mail" type="email" autocomplete="username" required></label><label>Password<input id="o-pass" type="password" autocomplete="current-password" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Log in</button><button type="button" class="mbtn ghost" id="o-back">Back</button></form>`);
-  $('#o-back').onclick = welcome;
+  door('crate', 'Owner login', `<form class="mform msec"><label>Email<input id="o-mail" type="email" autocomplete="username" required></label><label>Password<input id="o-pass" type="password" autocomplete="current-password" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Log in</button>${app ? '' : '<button type="button" class="mbtn ghost" id="o-back">Back</button>'}</form>`);
+  if ($('#o-back')) $('#o-back').onclick = welcome;
   root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const { error } = await sb.auth.signInWithPassword({ email: $('#o-mail').value.trim(), password: $('#o-pass').value }); if (error) { busy(b, false); return say(error.status === 429 ? 'Too many tries. Wait a few minutes.' : error.status ? 'The email or password is not right.' : 'No internet. Check it and try again.'); } enter(); };
 }
 async function joining() {
   door('letter', '…', ''); const r = await join({});
+  if ((r.role === 'owner' && app === 'staff') || (r.role === 'staff' && app !== 'staff')) return location.replace(`/${r.role}#join=${code}`);
   if (r.role === 'owner') {
     door('crate', 'Set up your owner login', `<form class="mform msec"><p>Choose the email and password you will log in with. Do not use a password from another app.</p><label>Email<input id="o-mail" type="email" autocomplete="username" required></label><label>New password, 10 letters or more<input id="o-pass" type="password" autocomplete="new-password" minlength="10" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Create my login</button></form>`);
     root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const x = await join({ email: $('#o-mail').value, password: $('#o-pass').value }); if (x.ok) return enter(); busy(b, false); say({ email: 'Check the email address.', short: 'Use a longer or less common password.', taken: 'This email already has a login. Use another one.', old: 'This link has been used or is too old.', net: 'No internet. Check it and try again.' }[x.error] || 'It did not work. Try again in a minute.'); };
@@ -84,7 +88,7 @@ async function owner() {
       const s = C.staffOf(box.D, id), ph = String(s.phone || '').replace(/\D/g, ''); if (ph.length < 10) return toast('Add their mobile number first. Tap Edit.', true);
       const c = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_'), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(b => b.toString(16).padStart(2, '0')).join('');
       const { error } = await sb.rpc('make_link', { person: id, h }); if (error) return toast(error.message === 'Person not found' ? 'This person is marked as left.' : 'The link could not be made. Check your internet and try again.', true);
-      const link = `${location.origin}${location.pathname}#join=${c}`, text = `${s.name}, this is your staff app: score, salary, messages, offer letter and store rules. Open this link on your own phone: ${link}`, wa = `https://wa.me/${ph.length === 10 ? '91' + ph : ph}?text=${encodeURIComponent(text)}`;
+      const link = `${location.origin}/staff#join=${c}`, text = `${s.name}, this is your staff app: score, salary, messages, offer letter and store rules. Open this link on your own phone: ${link}`, wa = `https://wa.me/${ph.length === 10 ? '91' + ph : ph}?text=${encodeURIComponent(text)}`;
       open(`<div class="in2"><h2 id="dlgt">Login link for ${esc(s.name)}</h2><p class="mut">It works once, for 7 days, and asks for the last 4 digits of ${esc(s.phone)}. ${(list[id] || {}).joined_at ? 'Their old phone stops working when they use it.' : 'Send it only to them.'}</p><textarea readonly style="min-height:120px">${esc(text)}</textarea><div class="acts"><a class="btn main" href="${esc(wa)}" target="_blank" rel="noopener">Open WhatsApp</a><button class="btn" data-do="copylink">Copy</button><button class="btn line" data-do="close">Close</button></div>${(list[id] || {}).joined_at ? `<div class="acts"><button class="btn line" data-do="endlogin" data-id="${esc(id)}">Stop their login now</button></div>` : ''}</div>`); load();
     } };
   A.copylink = () => { const x = $('#dlg textarea'); navigator.clipboard.writeText(x.value).then(() => toast('Copied'), () => { x.select(); toast('Press and hold the text to copy it', true); }); };

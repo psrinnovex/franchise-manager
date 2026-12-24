@@ -1,1 +1,26 @@
-[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.pshrinnovex.franchisemanager","sha256_cert_fingerprints":["A0:FD:2A:E1:F5:FF:BD:18:AB:D1:E3:F6:0E:32:28:F3:11:1E:82:E9:CD:6D:79:82:C0:B7:8E:1C:75:20:29:DC"]}}]
+[
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "com.pshrinnovex.franchisemanager",
+   "sha256_cert_fingerprints": [
+    "A0:FD:2A:E1:F5:FF:BD:18:AB:D1:E3:F6:0E:32:28:F3:11:1E:82:E9:CD:6D:79:82:C0:B7:8E:1C:75:20:29:DC"
+   ]
+  }
+ },
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "com.pshrinnovex.franchisestaff",
+   "sha256_cert_fingerprints": [
+    "A0:FD:2A:E1:F5:FF:BD:18:AB:D1:E3:F6:0E:32:28:F3:11:1E:82:E9:CD:6D:79:82:C0:B7:8E:1C:75:20:29:DC"
+   ]
+  }
+ }
+]

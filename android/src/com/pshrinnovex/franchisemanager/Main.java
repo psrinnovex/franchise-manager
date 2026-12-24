@@ -26,6 +26,7 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
+ * The Owner app and the Staff app are both this class; only the name, icon, colour and first page differ (see staff/res).
  * Opens the live site full screen in the phone's Chrome (a "Trusted Web Activity"), so there is no address bar and
  * every update to the site is in the app at once. Chrome checks that this app and the site belong together through
  * /.well-known/assetlinks.json. If anything is missing, the site still opens, in an ordinary browser window.
@@ -57,7 +58,7 @@ public class Main extends Activity {
         if (saved != null && saved.getBoolean("opened")) { finish(); return; }   // the site was closed while the phone had put us away
         if (moveToOwnTask()) { finish(); return; }
         Uri u = getIntent().getData();
-        page = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + "/");
+        page = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + getString(R.string.start));
         showLogo();
         String browser = pickFullScreen();
         if (browser == null) { openPlain(); return; }
@@ -135,9 +136,9 @@ public class Main extends Activity {
         go(new Intent(Intent.ACTION_VIEW, page).setPackage(browser).putExtras(b));
     }
 
-    private static Bundle colours(String bottom) {
+    private Bundle colours(String bottom) {
         Bundle b = new Bundle();
-        b.putInt("android.support.customtabs.extra.TOOLBAR_COLOR", Color.parseColor("#4A16A5"));
+        b.putInt("android.support.customtabs.extra.TOOLBAR_COLOR", getResources().getColor(R.color.brand));
         b.putInt("androidx.browser.customtabs.extra.NAVIGATION_BAR_COLOR", Color.parseColor(bottom));
         return b;
     }

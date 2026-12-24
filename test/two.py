@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     n0=psql("select max(at) from shared where coll='feed'"); time.sleep(5); ok('two owner phones do not fight',psql("select max(at) from shared where coll='feed'")==n0)
     s.reload(); s.wait_for_selector('.mhero h1',timeout=10000); ok('stays logged in after closing',True)
     # stop login
-    o.evaluate("location.hash='staff'"); o.wait_for_timeout(200); o.click('[data-v=list]'); o.click(f'[data-do=person][data-id="{A["id"]}"]'); o.click('[data-do=invite]'); o.wait_for_selector('[data-do=endlogin]',timeout=8000); o.click('[data-do=endlogin]'); o.wait_for_timeout(500); s.click('.mnav [data-v=more]'); s.click('.mgrid [data-v=ask]'); s.click('.mchips button >> nth=3'); s.fill('#q-text','x y z'); s.click('[data-m=sendreq]'); s.wait_for_selector('#o-in',timeout=15000); ok('stopped login: the phone is logged out',True)
+    o.evaluate("location.hash='staff'"); o.wait_for_timeout(200); o.click('[data-v=list]'); o.click(f'[data-do=person][data-id="{A["id"]}"]'); o.click('[data-do=invite]'); o.wait_for_selector('[data-do=endlogin]',timeout=8000); o.click('[data-do=endlogin]'); o.wait_for_timeout(500); s.click('.mnav [data-v=more]'); s.click('.mgrid [data-v=ask]'); s.click('.mchips button >> nth=3'); s.fill('#q-text','x y z'); s.click('[data-m=sendreq]'); s.wait_for_selector('.mlangs',timeout=15000); ok('stopped login: the phone is logged out',True)
     s.goto(L); s.wait_for_timeout(1500); ok('old link is dead',s.locator('#o-dig').count()==0); s.screenshot(path='t_dead.png')
     for n,p in (('owner',o),('staff',s),('owner 2',o2)): e=[x for x in p.errs if 'ERR_' not in x and 'status of 4' not in x and 'WebSocket' not in x and 'frame-ancestors' not in x]; ok(f'no errors on {n} phone',not e,e[:3])
     b.close()

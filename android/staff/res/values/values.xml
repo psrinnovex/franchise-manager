@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is different in the Staff app. Everything else comes from ../res -->
+<resources>
+    <string name="app_name">Store Staff</string>
+    <string name="start" translatable="false">/staff</string>
+    <color name="brand">#097D70</color>
+</resources>
