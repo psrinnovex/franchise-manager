@@ -4,6 +4,7 @@ import { box, put, remove, newId } from './data.js';
 import { exitChip, onNotice } from './leave.js';
 import { supportForm } from './support.js';
 import { rosterNote } from './rosters.js';
+import { fillFrom, saveMore, PARENT, SEX } from './papers.js';
 import { V, A, ui, esc, inr, n0, n1, day, dayName, ic, stores, scope, oneStore, empty, message, form, open, close, confirm, go, render, save, toast, today, seg, team, monthSelect, monthName, plural, opt, hint, tabs, paged, search, cheer } from './ui.js';
 
 const TABS = [['rank', 'Ranking'], ['attend', 'Attendance'], ['list', 'People'], ['warn', 'Warnings']];
@@ -70,12 +71,14 @@ A.pfind = el => { ui.find = el.value; render(true); }; A.pteam = el => { ui.ft =
 const allShifts = () => [...new Set(stores().flatMap(s => C.shiftsOf(s).map(x => x.name)))];
 function staffForm(p) {
   if (p && C.isSupport(p)) return supportForm(p);
-  const id = p ? p.id : newId(), v = { ...(p || { storeId: (oneStore() || {}).id, team: 'packer', shift: (allShifts()[0]), joined: today() }), mode: 'monthly' }, own = !p && box.admin;
+  const id = p ? p.id : newId(); let more = {}; const v = { ...(p || { storeId: (oneStore() || {}).id, team: 'packer', shift: (allShifts()[0]), joined: today() }), mode: 'monthly' }, own = !p && box.admin;
   form({ title: p ? p.name : 'Add a person', tip: p ? '' : 'For housekeeping staff and security guards, use Housekeeping, security on the People page.', v, f: [
-    { k: 'name', l: 'Name', req: true, wide: true }, ...(box.admin ? [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), wide: true }] : []), { k: 'team', l: 'Team', t: 'select', o: C.TEAMS.filter(t => !C.SUPPORT.includes(t)).map(t => [t, C.TEAM_ONE[t]]) }, { k: 'shift', l: 'Usual shift', t: 'select', o: allShifts().map(s => [s, s]) }, { k: 'phone', l: 'Mobile number' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])] },
+    { k: 'name', l: 'Name', req: true, wide: true }, ...(box.admin ? [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), wide: true }] : []), { k: 'team', l: 'Team', t: 'select', o: C.TEAMS.filter(t => !C.SUPPORT.includes(t)).map(t => [t, C.TEAM_ONE[t]]) }, { k: 'shift', l: 'Usual shift', t: 'select', o: [...(p && !p.shift ? [['', 'Not chosen']] : []), ...allShifts().map(s => [s, s])] }, { k: 'phone', l: 'Mobile number' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])] },
     { k: 'joined', l: 'Joined on', t: 'date' }, { k: 'code', l: 'Zepto ID or name', h: 'As it shows in Zepto’s files, if different' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number', h: 'Bonus included. You can add more later' }] : []),
+    { k: 'hp', t: 'head', l: 'About the person', h: 'You can leave these empty and add them later. Photos of the Aadhaar and PAN fill them by themselves.' }, { k: 'parent', l: 'Father’s, mother’s or spouse’s name', wide: true }, { k: 'parentOf', l: 'Who is it', t: 'select', o: PARENT }, { k: 'gender', l: 'Gender', t: 'select', o: SEX }, { k: 'born', l: 'Date of birth', t: 'date', wide: true }, { k: 'address', l: 'Home address', t: 'textarea' }, { k: 'edu', l: 'Education', p: 'SSLC, PUC, degree' }, { k: 'skill', l: 'Skill level', t: 'select', o: [['', 'Not chosen'], ['US', 'Unskilled'], ['SS', 'Semi-skilled'], ['S', 'Skilled'], ['HS', 'Highly skilled']], h: 'For the employee register and the minimum wage. Ask your CA which one fits each job.' },
   ],
-  done: async v => { const { mode, amount, ...s } = v; if (await save(async () => { await put('staff', id, { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s }); if (own) await put('pay', id, { mode, amount: amount || 0, ot: null, pf: false, esi: false }); }, 'Saved')) { close(); if (!p && box.cloud) box.cloud.invite(id); } } });
+  done: async v => { const { mode, amount, ...s } = v; if (await save(async () => { const doc = { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s }; if (doc.todo && s.team !== 'other') delete doc.todo; await put('staff', id, doc); await saveMore({ ...doc, id }, more); if (own) await put('pay', id, { mode, amount: amount || 0, ot: null, pf: false, esi: false }); }, 'Saved')) { close(); render(true); if (!p && box.cloud) box.cloud.invite(id); } } });
+  fillFrom(p, more);
 }
 
 /* ---------- salary: each person has their own ---------- */
@@ -99,30 +102,7 @@ A.paymode = el => { (ui.pays ??= {})[el.dataset.id] = { ...(ui.pays[el.dataset.i
 A.savepays = async () => { const e = ui.pays || {}, from = ui.payFrom || monthFirst(), L = Object.keys(e).filter(id => C.staffOf(box.D, id)); if (await save(async () => { for (const id of L) { const old = box.D.pay[id] || {}, r = C.ratesOf(old).pop(), amount = e[id].amount !== undefined ? C.num(e[id].amount) : C.num(r.amount); await put('pay', id, C.newPay(old, { ...r, from: undefined, mode: e[id].mode || r.mode || 'monthly', amount, ...(amount < C.num(r.att) ? { att: null } : {}), pf: !!old.pf, esi: !!old.esi }, from)); } }, `Saved for ${plural(L.length, 'person').replace('persons', 'people')}`)) { ui.pays = null; render(true); } };
 A.addstaff = () => (stores().length ? staffForm(null) : toast('Add a store first', true));
 A.editstaff = el => staffForm(C.staffOf(box.D, el.dataset.id));
-A.bulk = () => {
-  if (!stores().length) return toast('Add a store first', true);
-  form({ title: 'Add many people', intro: `One person on each line: name, team, shift, ${box.admin ? 'monthly pay, ' : ''}mobile number. Paste it, or upload an Excel or CSV file.` + (box.cloud ? ' Then you get each person’s Staff ID and first password to copy.' : ''), f: [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), d: (oneStore() || {}).id, wide: true }, { k: 'text', l: 'List', t: 'textarea', req: true, p: box.admin ? 'Ravi Kumar, packer, Morning, 16000, 98450 00001\nAnjali Rao, putaway, Evening, 15500, 98450 00002' : 'Ravi Kumar, packer, Morning, 98450 00001\nAnjali Rao, putaway, Evening, 98450 00002' }], ok: 'Add them', done: async v => {
-    const st = C.storeOf(box.D, v.storeId), out = [], bad = [], made = [];
-    for (const raw of v.text.split(/\r?\n/)) { if (!raw.trim()) continue; const c = raw.split(/\t|,(?!\d{2,3}\b)/).map(x => x.trim()), T = String(c[1] || '').toLowerCase();
-      const tm = /pack|pick/.test(T) ? 'packer' : /put/.test(T) ? 'putaway' : /incharge|in-charge|\bsi\b|super|lead/.test(T) ? 'si' : /house|clean|sweep|keeping/.test(T) ? 'house' : /guard|security|watch/.test(T) ? 'guard' : T ? 'other' : null, sh = C.shiftsOf(st).find(s => s.name.toLowerCase() === String(c[2] || '').toLowerCase()) || C.shiftsOf(st).find(s => c[2] && s.name.toLowerCase().startsWith(String(c[2]).toLowerCase().slice(0, 3)));
-      const rest = c.slice(3).filter(x => !x.includes('@')), ph = rest.find(x => x.replace(/\D/g, '').length >= 10), pay = rest.find(x => x && x !== ph);
-      if (!c[0] || !tm || (!sh && !C.SUPPORT.includes(tm))) { bad.push(raw.trim()); continue; } out.push({ s: { name: c[0], team: tm, shift: C.SUPPORT.includes(tm) ? '' : sh.name, storeId: st.id, active: true, joined: '', ...(ph ? { phone: ph } : {}), ts: Date.now() + out.length }, amount: C.num(String(pay || '').replace(/[₹\s]|rs\.?/gi, '')) }); }
-    if (bad.length) return `Fix ${bad.length === 1 ? 'this line' : 'these lines'}: ${bad.slice(0, 3).join(' / ')}. Each needs a name, team and shift (${C.shiftsOf(st).map(s => s.name).join(', ')}).`;
-    if (await save(async () => { for (const x of out) { const id = newId(); await put('staff', id, x.s); if (box.admin && x.amount) await put('pay', id, { mode: 'monthly', amount: x.amount, ot: null, pf: false, esi: false }); if (!C.SUPPORT.includes(x.s.team)) made.push(id); } }, `${plural(out.length, 'person').replace('persons', 'people')} added`)) { ui.rep.draft = null; close(); if (made.length && box.cloud) box.cloud.many(made); }
-  } });
-};
-// "Add many" can also read a file: its rows become the lines above, to check before saving.
-const bulkForm = A.bulk;
-A.bulk = (...a) => {
-  bulkForm(...a); const t = document.getElementById('f-text'); if (!t) return; const l = document.createElement('label'); l.className = 'btn'; l.tabIndex = 0; l.style.justifySelf = 'start'; l.innerHTML = 'Upload Excel or CSV<input type="file" accept=".xlsx,.xls,.csv,.txt" hidden>'; t.closest('label').after(l);
-  l.querySelector('input').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return; let T; try { T = await (await import('./sheet.js')).fileTables(f); } catch (x) { return toast(x && x.kind === 'old' ? 'This is an old Excel file. Save it as .xlsx or CSV first.' : 'That file could not be opened.', true); }
-    const K = [['phone', /mobile|phone|contact/], ['pay', /salary|pay|wage|ctc/], ['shift', /shift/], ['team', /team|role|job|designation|department/], ['name', /name|employee|staff/]], low = c => String(c).toLowerCase(), rows = T.sort((a, b) => b.length - a.length)[0] || [], at = rows.slice(0, 15).findIndex(r => r.filter(c => K.some(([, re]) => re.test(low(c)))).length >= 2), col = {};
-    if (at >= 0) rows[at].forEach((c, i) => { const k = (K.find(([, re]) => re.test(low(c))) || [])[0]; if (k && col[k] === undefined) col[k] = i; });
-    const L = rows.slice(at + 1).filter(r => String(r[col.name ?? 0] ?? '').trim()).map(r => (at < 0 ? r : [r[col.name ?? 0], r[col.team], r[col.shift], ...(box.admin ? [r[col.pay]] : []), r[col.phone]]).map(c => String(c ?? '').replace(/,/g, '').trim()).join(', '));
-    if (!L.length) return toast('No names were found in that file.', true); t.value = L.join('\n'); toast(`${L.length} rows read. Check them, then tap Add them.`);
-  };
-};
+A.bulk = () => (stores().length ? go('many') : toast('Add a store first', true));
 
 /* ---------- warnings ---------- */
 const TYPES = ['Mobile use', 'Smoking or gutka', 'Dress code', 'Late or absent', 'False scan', 'Safety', 'Other'];

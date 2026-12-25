@@ -5,11 +5,11 @@ import { sample } from './sample.js';
 
 const LISTS = ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies'];
 const PRIVATE = ['costs', 'payouts', 'advances', 'warnings'];          // owner and Editors only
-const MAPS = ['pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'papers', 'final', 'rosters'];  // owner only, except a store manager's own store in `ids`
-const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, ids: {}, managers: {}, wins: {}, papers: {}, final: {}, rosters: {}, tickets: [], policy: null, cfg: mergeCfg({}) });
+const MAPS = ['pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'papers', 'final', 'rosters', 'bills', 'invoices', 'wages', 'biz'];  // owner only, except a store manager's own store in `ids`
+const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, ids: {}, managers: {}, wins: {}, papers: {}, final: {}, rosters: {}, bills: {}, invoices: {}, wages: {}, biz: {}, tickets: [], policy: null, cfg: mergeCfg({}) });
 
 // `admin` is true for an owner. A store manager gets one store, without pay, money, letters or settings.
-export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null, view: false };   // view: an owner who may look at everything and send messages, but not change anything
+export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null, view: false, main: true, only: null };   // main: the account that adds owners. only: the stores of an owner who is tied to some   // view: an owner who may look at everything and send messages, but not change anything
 const changed = () => { if (!box.admin && box.cloud && box.cloud.touch) box.cloud.touch(); };   // a manager's change also updates the staff apps
 let db = null, cloud = false, emit = () => {}, live = empty(), days = {}, handled = {}, seen = {}, chain = {};
 export const onChange = fn => { emit = fn; };
@@ -90,6 +90,11 @@ export async function put(c, id, data) {
   if (toSample()) { if (c === 'policy') box.D.policy = data; else if (MAPS.includes(c)) box.D[c][id] = data; else { const L = box.D[c], i = L.findIndex(x => x.id === id); i < 0 ? L.push({ ...data, id }) : (L[i] = { ...data, id }); } return emit(); }
   await queue(`${c}/${id}`, () => db.doc(`${c}/${id}`).set(data)); changed();
 }
+// Changes only some parts of a record, so two owners working at once do not wipe each other out. A list is replaced whole.
+export async function patch(c, id, part) {
+  part = clean(part); if (toSample()) { if (MAPS.includes(c)) box.D[c][id] = merge(box.D[c][id], part); else { const L = box.D[c], i = L.findIndex(x => x.id === id); i < 0 ? L.push({ ...part, id }) : (L[i] = merge(L[i], part)); } return emit(); }
+  await queue(`${c}/${id}`, async () => { const ref = db.doc(`${c}/${id}`), s = await ref.get(); return s.exists ? ref.update(part) : ref.set(part); }); changed();
+}
 export async function remove(c, id) {
   if (toSample()) { if (MAPS.includes(c)) delete box.D[c][id]; else box.D[c] = box.D[c].filter(x => x.id !== id); return emit(); }
   await queue(`${c}/${id}`, () => db.doc(`${c}/${id}`).delete());
@@ -131,9 +136,9 @@ export function syncFeeds() {
       const want = buildFeeds(live, iso(new Date())), jobs = [];
       for (const id in want) if (!same(want[id], live.feed[id])) jobs.push([id, want[id]]);
       for (const id in live.feed) if (!want[id]) jobs.push([id, null]);
-      // Two owner phones with different clocks could keep correcting each other. After 5 writes in 2 minutes a record waits.
-      const now = Date.now(), hold = jobs.filter(([id]) => (wrote[id] = (wrote[id] || []).filter(x => now - x < 12e4)).length >= 5).map(j => j[0]);
-      if (hold.length) { for (let i = jobs.length; i--;) if (hold.includes(jobs[i][0])) jobs.splice(i, 1); setTimeout(syncFeeds, 12e4); }
+      // Two owner phones with different clocks could keep correcting each other. After 12 writes in 2 minutes a record waits a little.
+      const now = Date.now(), hold = jobs.filter(([id]) => (wrote[id] = (wrote[id] || []).filter(x => now - x < 12e4)).length >= 12).map(j => j[0]);
+      if (hold.length) { for (let i = jobs.length; i--;) if (hold.includes(jobs[i][0])) jobs.splice(i, 1); setTimeout(syncFeeds, 2e4); }
       jobs.forEach(([id]) => wrote[id].push(now));
       if (jobs.length) await db.many('feed', jobs);
       if (jobs.length) box.fed = { at: Date.now(), n: jobs.length };
