@@ -11,7 +11,8 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   const s = C.scoreShift(D, D.stores[0], 'Morning', sh), t = C.totals(D, D.stores[0], 'Morning', sh);
   near(s.a.total, 100, .01); near(s.b.total, (40 - 5 * 2 / 720 * 1000) + 22.5 + 24, .01);
   assert.equal(t.items, 1680); assert.equal(t.orders, 90); near(t.ipp, 105, .01); near(t.ontime, 90, .01); near(t.per1000, 1.19, .01); near(t.mismatch, 2, .01);
-  near(s.c.total, (40 - 5 * 1.190476) + 0 + 24, .01); near(s.d.total, 30 + 25 + 30, .01); }
+  near(s.c.total, ((25 * (1 - 1.190476 / 8) + 15 + 20 * (0.5 + 0.8) / 2) / 60) * 100, .01);   // the incharge: defects 25, IPP 15, store 20 (on time 90 against 95, stock 2% off)
+  near(s.d.total, 30 + 25 + 30, .01); }
 
 // 2. Salary by hand: 18600 a month, 31-day month, 2 absent, 1 half day, 4 h overtime, PF and ESI on
 { const D = base(); D.staff = [{ id: 'a', name: 'A', team: 'other', storeId: 'x', shift: 'Morning' }]; D.pay.a = { mode: 'monthly', amount: 18600, pf: true, esi: true };

@@ -1,6 +1,7 @@
 // Calculations only. No page code here, so every rule can be tested on its own.
 // Data shape: D = {stores, staff, days, pay, money, costs, payouts, advances, warnings, licences, closed, cfg}
 //   days[]: {id: storeId_date, storeId, date, shifts: {name: shift}, checks: {itemId: {v, t}}}
+//   shifts['*']: the store report, once a day: {done, by, ok, n: {orders, upo, ...}}, see DAYNUMS
 //   shift:  {done, orders, items, late, defects, cancelled, sales, stockCounted, stockWrong, stockLoss, penalty, people: {staffId: mark}}
 //   mark:   {a: P|H|A|L|O, hrs, ot, items, orders, defects, units, binErrors, latePct, breach}
 
@@ -18,7 +19,7 @@ export const DEFAULT_SHIFTS = [
   { name: 'Evening', start: '14:00', end: '23:00' },
   { name: 'Night', start: '22:00', end: '07:00' },
 ];
-export const DEFAULT_TARGETS = { orders: 0, ipp: 100, ontime: 95, defects: 3, stockLoss: 500, chillerMax: 5, freezerMax: -18 };
+export const DEFAULT_TARGETS = { orders: 0, ipp: 100, ontime: 95, defects: 3, stockLoss: 500, put: 0, chillerMax: 5, freezerMax: -18 };
 
 export const DEFAULT_CHECKS = [
   { id: 'floor', name: 'Floor clean and dry, aisles clear' },
@@ -214,9 +215,10 @@ export function gaps(D, st, name, sh) {
 // Packers and putaway people of the report without a single number. `left`: teams whose report is not there at all yet (partsLeft), they are not named.
 export const noNumbers = (D, sh, left = []) => people(sh).filter(([id, m]) => worked(m) && !did(m) && ['packer', 'putaway'].includes((staffOf(D, id) || {}).team) && !left.includes(staffOf(D, id).team)).map(x => x[0]);
 // Reports sent by an incharge or manager that no owner has checked yet, newest first.
-export const toCheck = (D, st, today, days = 31) => eachShift(D, st.id, addDays(today, -days), today).filter(x => x.sh.done && x.sh.by && x.sh.by.k !== 'o' && !x.sh.ok).map(x => ({ ...x, odd: [...oddText(oddities(D, st, x.name, x.sh)), ...sameText(sameAs(D, st, x.date, x.name, x.sh.people))], proof: ((D.days.find(d => d.storeId === st.id && d.date === x.date) || {}).proof || {})[x.name] || [] })).sort((a, b) => b.date.localeCompare(a.date) || b.i - a.i);
+export const toCheck = (D, st, today, days = 31) => eachShift(D, st.id, addDays(today, -days), today).filter(x => x.sh.done && x.sh.by && x.sh.by.k !== 'o' && !x.sh.ok).map(x => ({ ...x, odd: [...oddText(oddities(D, st, x.name, x.sh)), ...sameText(sameAs(D, st, x.date, x.name, x.sh.people))], proof: ((D.days.find(d => d.storeId === st.id && d.date === x.date) || {}).proof || {})[x.name] || [] })).concat(D.days.filter(d => d.storeId === st.id && d.date >= addDays(today, -days) && d.date <= today).map(d => ({ st, date: d.date, name: STORE, sh: (d.shifts || {})[STORE] || {}, i: 99, proof: (d.proof || {})[STORE] || [] })).filter(x => x.sh.done && x.sh.by && x.sh.by.k !== 'o' && !x.sh.ok).map(x => ({ ...x, odd: oddText(dayOdd(x.sh.n || {})) }))).sort((a, b) => b.date.localeCompare(a.date) || b.i - a.i);
 export const sameText = x => (x ? [`${x.n} people have the very same numbers as in the ${x.shift} report of ${nice(x.date)}. It may be the same photo.`] : []);
-export const oddText = o => o.map(([k, a, b]) => ({ late: `${fmt(a)} late orders is more than the ${fmt(b)} orders packed.`, items: `${fmt(a)} items is less than ${fmt(b)} orders.`, defects: `${fmt(a)} wrong items is more than 5% of everything packed.`, stock: 'More stock did not match than was counted.', ipp: `${a} shows an IPP of ${b}.`, ot: `${a} has ${b} hours of overtime.` })[k]);
+export const oddText = o => o.map(([k, a, b]) => ({ late: `${fmt(a)} late orders is more than the ${fmt(b)} orders packed.`, items: `${fmt(a)} items is less than ${fmt(b)} orders.`, defects: `${fmt(a)} wrong items is more than 5% of everything packed.`, stock: 'More stock did not match than was counted.', ipp: `${a} shows an IPP of ${b}.`, ot: `${a} has ${b} hours of overtime.`, cancelled: `${fmt(a)} cancelled orders is more than the ${fmt(b)} orders of the day.`, upo: `${a} items in one order looks wrong.`, ontime: `${a}% on time does not fit the late orders, which give ${b}%.` })[k]);
+export const repName = n => (isStore(n) ? 'Store report' : `${n} report`);
 
 // 0 to 100 against the store's own targets. Only the parts that were reported count.
 export function health(st, t) {
@@ -236,7 +238,7 @@ export const grade = h => (h == null ? 'none' : h >= 85 ? 'good' : h >= 65 ? 'wa
 
 /* ---------- scores out of 100 (same scheme as the store posters) ---------- */
 // Each person gets a score for the job they did: {packer}, {putaway} or {si}. A night packer who also put stock away gets both.
-export function scoreShift(D, st, name, sh) {
+export function scoreShift(D, st, name, sh, date) {
   const t = totals(D, st, name, sh), by = { packer: [], putaway: [], si: [] }, both = bothJobs(st, name), split = splitOf(st, name);
   for (const [id, m] of people(sh)) {
     const s = staffOf(D, id); if (!s || !by[s.team] || !worked(m)) continue;
@@ -262,21 +264,82 @@ export function scoreShift(D, st, name, sh) {
     const [id, m] = x, r = (num(m.binErrors) / num(m.units)) * 1000;
     put(id, 'putaway', [...(bins ? [{ k: 'Right bin', val: clamp(40 - 5 * r, 0, 40), max: 40 }] : []), ...(lates ? [{ k: 'Putaway on time', val: clamp(30 - num(m.latePct), 0, 30), max: 30 }] : []), { k: 'Units put away', val: maxU ? (did(x) / maxU) * 30 : 0, max: 30 }], r, m);
   }
-  // A shift incharge is scored on the shift itself, so nobody types these numbers twice.
-  for (const [id, m] of by.si) {
-    const parts = [];
-    if (t.per1000 != null) parts.push({ k: 'Low shift defects', val: clamp(40 - 5 * t.per1000, 0, 40), max: 40 });
-    if (t.ontime != null) parts.push({ k: 'Orders on time', val: clamp(30 - 3 * (100 - t.ontime), 0, 30), max: 30 });
-    // From Zepto's packer report: defects of the team, its IPP against the store's target, and how many packers reached the least Shift %.
-    if (t.per1000 == null && t.defPct != null) parts.push({ k: 'Low shift defects', val: clamp(40 - 5 * t.defPct, 0, 40), max: 40 });
-    if (t.packers && t.ipp != null && targets(st).ipp > 0) parts.push({ k: 'IPP against target', val: clamp(t.ipp / targets(st).ipp, 0, 1) * 30, max: 30 });
-    if (t.used != null) parts.push({ k: 'Shift well used', val: t.used * 30, max: 30 });
-    if (t.mismatch != null) parts.push({ k: 'Stock match', val: clamp(30 - 3 * t.mismatch, 0, 30), max: 30 });
-    if (parts.length) put(id, 'si', parts, t.per1000 ?? t.defPct ?? 0, m);
+  // Zepto has no report about a shift incharge. The score comes from the people of their own shift, and from the store report of that day. See SI.
+  if (by.si.length) {
+    const parts = [], g = targets(st), r = t.per1000 ?? t.defPct, day = date ? dayOf(D, st, D.days.find(d => d.storeId === st.id && d.date === date)) : null, w = putPart(D, st, name, sh, date), add = (k, v, max) => { if (v != null) parts.push({ k, val: clamp(v, 0, 1) * max, max }); };
+    add('Low shift defects', r == null ? null : 1 - r / 8, SI.def); add('IPP against target', t.ipp != null && num(g.ipp) > 0 ? t.ipp / num(g.ipp) : null, SI.ipp); add('Shift well used', t.used, SI.used); add('Putaway of the shift', w, SI.put);
+    if (parts.length) { add('Whole store that day', storePart(st, day, t), SI.store); for (const [id, m] of by.si) put(id, 'si', parts, r ?? 0, m); }
   }
   // One number for the day: both jobs, by the time given to each.
   for (const id in out) { const { packer: a, putaway: b, si } = out[id].roles, w = split ?? 0.5, main = a || b || si; out[id].total = a && b ? a.total * w + b.total * (1 - w) : main.total; out[id].parts = main.parts; out[id].defRate = main.defRate; }
   return out;
+}
+
+// The 100 points of a shift incharge: the packers of the shift 50, its putaway 30, the whole store that day 20. A part without numbers is left out, and the rest counts as the whole.
+export const SI = { def: 25, ipp: 15, used: 10, put: 30, store: 20 };
+// Quantity put away for each full shift of putaway. A packer who helps at night counts for the part of the shift after the store closes.
+export function putRate(D, st, name, sh) {
+  const split = splitOf(st, name) ?? 0.5, both = bothJobs(st, name); let units = 0, work = 0;
+  for (const [id, m] of people(sh)) { const s = staffOf(D, id); if (!s || !worked(m) || !has(m.units) || (s.team !== 'putaway' && !num(m.units))) continue; units += num(m.units); work += (m.a === 'H' ? 0.5 : 1) * (s.team === 'packer' && both ? Math.max(0.1, 1 - split) : 1); }
+  return work ? units / work : null;
+}
+// Against the store's target for one person in one shift. Without a target, against the best shift of that day, once two shifts have a putaway report.
+function putPart(D, st, name, sh, date) {
+  const mine = putRate(D, st, name, sh), aim = num(targets(st).put); if (mine == null) return null; if (aim > 0) return mine / aim; if (!date) return null;
+  const all = eachShift(D, st.id, date, date).filter(x => x.name !== name && x.sh.done).map(x => putRate(D, st, x.name, x.sh)).filter(v => v != null); return all.length ? mine / Math.max(mine, ...all) : null;
+}
+// Orders on time against the target, and what was lost that day against the limit: full points inside the limit, none at twice the limit.
+function storePart(st, day, t) {
+  const g = targets(st), L = [], on = t.ontime ?? (day ? day.ontime : null), lim = num(g.stockLoss); if (on != null) L.push(clamp(1 - (num(g.ontime) - on) / 10, 0, 1));
+  if (day && day.loss != null) L.push(lim > 0 ? clamp(2 - day.loss / lim, 0, 1) : day.loss > 0 ? 0 : 1); if (t.mismatch != null) L.push(clamp(1 - t.mismatch / 10, 0, 1));
+  return L.length ? sum(L) / L.length : null;
+}
+
+/* ---------- the store report, once a day ----------
+   Zepto gives these numbers for the whole store after the day ends, never for one shift. They are kept as shifts['*'] of the day,
+   so sending, checking, proof and the activity log work like for any other report. Every number is optional.
+   [key, group, kind, name, more]. kind: n a count, d with decimals, rs rupees, pct percent, min minutes. */
+export const STORE = '*', isStore = n => n === STORE;
+export const DAYNUMS = [
+  ['orders', 'sale', 'n', 'OPD', 'Orders delivered in the day'], ['upo', 'sale', 'd', 'U2O', 'Average items in one order'], ['items', 'sale', 'n', 'Items sold', ''], ['sales', 'sale', 'rs', 'Sales', ''],
+  ['defLoss', 'loss', 'rs', 'Defect loss', 'Wrong, missing or damaged items in orders'], ['shrink', 'loss', 'rs', 'Shrinkage', 'Stock that is missing'], ['expired', 'loss', 'rs', 'Expired stock', ''], ['damaged', 'loss', 'rs', 'Damaged stock', ''],
+  ['late', 'speed', 'n', 'Late orders', ''], ['ontime', 'speed', 'pct', 'Orders on time', ''], ['cancelled', 'speed', 'n', 'Cancelled orders', ''], ['dtime', 'speed', 'min', 'Average delivery time', ''],
+  ['sipp', 'dash', 'n', 'Store Outbound IPP', ''], ['pipp', 'dash', 'n', 'Putaway IPP', ''], ['mutil', 'dash', 'pct', 'Manpower utilization', ''], ['adhere', 'dash', 'pct', 'Task adherence', ''], ['pat', 'dash', 'd', 'Avg. PAT', ''],
+  ['pend', 'dash', 'n', 'Pending inventory tasks', ''], ['pexp', 'dash', 'n', 'Expiry (ATA) tasks', ''], ['pcc', 'dash', 'n', 'CC (ATA) tasks', ''], ['psbc', 'dash', 'n', 'SBC (ATA) tasks', ''], ['pd2f', 'dash', 'n', 'D2F (ATA) tasks', ''],
+];
+export const LOSSES = ['defLoss', 'shrink', 'expired', 'damaged'], UNITS = { n: '', d: '', rs: '₹', pct: '%', min: 'min' };
+// The owner's own numbers come after these: cfg.dayMore = [{id, name, kind}].
+export const dayNums = cfg => [...DAYNUMS, ...((cfg || {}).dayMore || []).map(x => [x.id, 'own', x.kind || 'n', x.name, ''])];
+export const storeRep = (D, storeId, date) => ((D.days.find(d => d.storeId === storeId && d.date === date) || {}).shifts || {})[STORE] || null;
+/* The numbers of one day of one store: from the store report, or added up from shift reports where someone typed them. null means that nobody gave the number. */
+export function dayOf(D, st, d) {
+  if (!d) return null; const rep = (d.shifts || {})[STORE], done = !!(rep && rep.done), n = (done && rep.n) || {}, v = k => (has(n[k]) ? num(n[k]) : null), S = Object.entries(d.shifts || {}).filter(([k, sh]) => !isStore(k) && sh && sh.done), T = S.map(([k, sh]) => totals(D, st, k, sh));
+  const add = k => { const f = T.filter(t => t[k] != null); return f.length ? sum(f.map(t => t[k])) : null; }, raw = k => { const f = S.filter(([, sh]) => has(sh[k])); return f.length ? sum(f.map(([, sh]) => sh[k])) : null; };
+  const orders = v('orders') ?? add('orders'), items = v('items') ?? (v('orders') != null && v('upo') != null ? Math.round(v('orders') * v('upo')) : v('orders') == null ? add('items') : null), known = T.filter(t => t.late != null && t.orders), told = sum(known.map(t => t.orders));
+  const ontime = v('ontime') ?? (v('late') != null ? (orders > 0 ? clamp(100 - (v('late') / orders) * 100, 0, 100) : null) : told ? clamp(100 - (sum(known.map(t => t.late)) / told) * 100, 0, 100) : null), lost = LOSSES.filter(k => v(k) != null);
+  return { date: d.date, done, n, rep: done ? rep : null, orders, items, upo: v('upo') ?? (orders > 0 && items != null ? items / orders : null), sales: v('sales') ?? raw('sales'), late: v('late') ?? (v('ontime') != null && orders != null ? Math.round((orders * (100 - v('ontime'))) / 100) : add('late')), ontime, cancelled: v('cancelled') ?? raw('cancelled'), loss: lost.length ? sum(lost.map(v)) : raw('stockLoss'), penalty: raw('penalty') };
+}
+// The days of a store on which at least one of these numbers is known, oldest first.
+export const storeDays = (D, storeId, from, to) => { const st = storeOf(D, storeId); return st ? daysFor(D, storeId, from, to).map(d => dayOf(D, st, d)).filter(x => x.done || ['orders', 'sales', 'loss', 'cancelled', 'penalty'].some(k => x[k] != null)).sort((a, b) => a.date.localeCompare(b.date)) : []; };
+// Probably a typing mistake in a store report: [kind, values].
+export function dayOdd(n) {
+  const o = [], v = k => (has(n[k]) ? num(n[k]) : null); if (v('orders') != null && v('late') > v('orders')) o.push(['late', v('late'), v('orders')]); if (v('orders') != null && v('cancelled') > v('orders')) o.push(['cancelled', v('cancelled'), v('orders')]);
+  if (v('orders') && v('items') != null && v('items') < v('orders')) o.push(['items', v('items'), v('orders')]); if (v('upo') > 60 || (has(n.upo) && v('upo') > 0 && v('upo') < 1)) o.push(['upo', v('upo')]); if (v('late') != null && v('ontime') != null && v('orders') && Math.abs(100 - (v('late') / v('orders')) * 100 - v('ontime')) > 2) o.push(['ontime', v('ontime'), Math.round((100 - (v('late') / v('orders')) * 100) * 10) / 10]); return o;
+}
+// Which days can have a store report now: days that are over, and today from 8 in the evening.
+export const dayReady = (date, now) => date < iso(now) || (date === iso(now) && now.getHours() >= 20);
+// What a shift incharge sees of it, and what they may send. An owner's own report, or one that is checked, stays as it is.
+export function daySheet(D, st, date, now) {
+  const days = reportDays(iso(now)).filter(d => dayReady(d, now)), rep = x => storeRep(D, st.id, x) || {}; if (!days.includes(date)) date = days.find(d => !rep(d).done) || days[0]; const r = rep(date), rec = D.days.find(d => d.storeId === st.id && d.date === date);
+  return JSON.parse(JSON.stringify({ store: st.name, date, days, sent: days.map(d => [d, rep(d).done || 0]), done: !!r.done, locked: !!r.done && !(r.by && r.by.k === 's' && !r.ok), by: r.by || null, at: r.done || 0, ok: r.ok || 0, n: r.done ? r.n || {} : {}, more: (D.cfg.dayMore || []), proof: ((rec && rec.proof) || {})[STORE] || [], needProof: D.cfg.proof !== false }));
+}
+export function cleanNums(cfg, n) {
+  const out = {}; for (const [k, , kind, name] of dayNums(cfg)) { const x = (n || {})[k]; if (x === null || x === undefined || String(x).trim() === '') { out[k] = null; continue; } if (!has(x) || num(x) < 0 || num(x) > (kind === 'pct' ? 100 : 1e9)) return { error: 'number', name }; out[k] = Math.round(num(x) * 100) / 100; }
+  return Object.values(out).some(x => x !== null) ? { n: out } : { error: 'empty' };
+}
+export function cleanDay(D, st, person, b, now) {
+  const s = daySheet(D, st, b.date, now); if (s.date !== b.date) return { error: 'shift' }; if (s.locked) return { error: 'locked' }; if (s.needProof && !s.proof.length) return { error: 'proof' };
+  const x = cleanNums(D.cfg, b.n); return x.error ? { error: x.error } : { sh: { done: now.getTime(), ok: null, by: { k: 's', id: person.id, name: person.name }, n: x.n, orders: x.n.orders } };
 }
 
 const daysFor = (D, storeId, from, to) => D.days.filter(d => (!storeId || d.storeId === storeId) && d.date >= from && d.date <= to);
@@ -286,7 +349,7 @@ export function eachShift(D, storeId, from, to) {
     const st = storeOf(D, d.storeId);
     if (!st) continue;
     const order = shiftsOf(st).map(s => s.name);
-    for (const name of Object.keys(d.shifts || {})) if (d.shifts[name]) out.push({ st, date: d.date, name, sh: d.shifts[name], i: order.indexOf(name) });
+    for (const name of Object.keys(d.shifts || {})) if (d.shifts[name] && !isStore(name)) out.push({ st, date: d.date, name, sh: d.shifts[name], i: order.indexOf(name) });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.i - b.i);
 }
@@ -316,6 +379,10 @@ export function goalFor(D, st, shift, team, week) {
   const own = goalAt(((st && st.goals) || {})[team === 'si' ? 'si' : `${shift}|${team}`], week), g = own || goalAt((D.cfg.goals || {})[team], week);
   return g && GOALS[team].some(([k]) => has(g[k])) ? { ...g, own: !!own } : null;
 }
+/* The putaway report has only a quantity, so a very small one could win. From the week of 21 December 2026 nobody wins a putaway prize until a minimum quantity is set:
+   for the team, or for that shift. An owner who chose "No minimum" for one shift keeps that choice. */
+export const PUT_MIN_FROM = '2026-12-21';
+export function noMin(D, st, shift, week) { if (week < PUT_MIN_FROM || goalAt(((st && st.goals) || {})[`${shift}|putaway`], week)) return false; const g = goalAt((D.cfg.goals || {}).putaway, week); return !(g && has(g.units)); }
 // Puts a new target in place from a Monday on. Numbers for earlier weeks stay as they were.
 export function newGoal(old, next, from) { const keep = goalAt(old, addDays(from, -1)); return { ...next, from, old: keep ? { ...keep, old: null } : null }; }
 // What one person did in the week, set against the target: [[key, done, needed, reached, kind]].
@@ -337,14 +404,14 @@ const fmt1 = v => (Math.round(v * 10) / 10).toLocaleString('en-IN');
 export function rank(D, { storeId, from, to, today }) {
   const work0 = () => ({ days: 0, share: 0, n: 0, items: 0, orders: 0, defects: 0, hrs: 0, ipN: 0, ipD: 0, def: 0, dn: 0, z: 0, units: 0, bin: 0, binN: 0, late: 0, lateN: 0, stock: 0, counted: 0 });
   const cfg = D.cfg, per = {}, own = {}, homeOf = s => (own[s.id] ??= homeShift(D, s, from, to) || 'Any shift');
-  for (const { st, name, sh } of eachShift(D, storeId, from, to)) {
-    const sc = scoreShift(D, st, name, sh), tt = totals(D, st, name, sh), split = splitOf(st, name), both = bothJobs(st, name);
+  for (const { st, date, name, sh } of eachShift(D, storeId, from, to)) {
+    const sc = scoreShift(D, st, name, sh, date), tt = totals(D, st, name, sh), split = splitOf(st, name), both = bothJobs(st, name);
     for (const id in sc) for (const role in sc[id].roles) {
       const x = sc[id].roles[role], s = staffOf(D, id), shift = role === 'si' ? 'All shifts' : !cfgShift(D) ? 'All shifts' : role !== s.team ? name : homeOf(s);
       const p = (per[`${id}|${role}|${shift}`] ??= { id, s, role, shift, sum: 0, n: 0, def: 0, breach: false, parts: {}, work: work0() });
       const m = sh.people[id], w = p.work, d = m.a === 'H' ? 0.5 : 1; w.days += d; w.n++; w.share += d * (role === 'packer' ? split ?? 1 : role === 'putaway' && s.team === 'packer' && both ? 1 - (split ?? 0.5) : 1);
       if (role === 'packer') { w.items += num(m.items); w.orders += num(m.orders); w.defects += num(m.defects); const h = packHours(m, st, name); w.hrs += h; w.ipD += h; w.ipN += (ippOf(m, st, name) || 0) * h; if (direct(m)) { w.z++; if (has(m.defPct)) { w.def += num(m.defPct); w.dn++; } } } else if (role === 'putaway') { w.units += num(m.units); w.bin += num(m.binErrors); w.late += num(m.latePct); if (has(m.binErrors)) w.binN++; if (has(m.latePct)) w.lateN++; if (x.parts.length === 1) { w.z++; p.qty = (p.qty || 0) + 1; } }
-      else { if (tt.late != null) { w.orders += tt.orders || 0; w.late += tt.late; } if (tt.defects != null) { w.items += tt.items || 0; w.defects += tt.defects; } if (tt.mismatch != null) { w.stock += num(sh.stockWrong); w.counted += num(sh.stockCounted); } if (tt.ipp != null) { w.ipN += tt.ipp * tt.hrs; w.ipD += tt.hrs; } if (tt.packers) { w.z++; if (tt.defPct != null) { w.def += tt.defPct; w.dn++; } } }
+      else { if (tt.late != null) { w.orders += tt.orders || 0; w.late += tt.late; } else { const x = dayOf(D, st, D.days.find(d => d.storeId === st.id && d.date === date)), o = (x && x.orders) || 100; if (x && x.ontime != null) { w.orders += o; w.late += (o * (100 - x.ontime)) / 100; } } if (tt.defects != null) { w.items += tt.items || 0; w.defects += tt.defects; } if (tt.mismatch != null) { w.stock += num(sh.stockWrong); w.counted += num(sh.stockCounted); } if (tt.ipp != null) { w.ipN += tt.ipp * tt.hrs; w.ipD += tt.hrs; } if (tt.packers) { w.z++; if (tt.defPct != null) { w.def += tt.defPct; w.dn++; } } }
       p.sum += x.total; p.n++; p.def += x.defRate; if (sc[id].breach) p.breach = true;
       for (const y of x.parts) { const q = (p.parts[y.k] ??= { val: 0, max: 0 }); q.val += y.val; q.max += y.max; }
     }
@@ -357,7 +424,7 @@ export function rank(D, { storeId, from, to, today }) {
   for (const p of Object.values(per)) {
     const g = (groups[`${p.s.storeId}|${p.shift}|${p.role}`] ??= { storeId: p.s.storeId, shift: p.shift, team: p.role, rows: [] }), avg = p.n ? p.sum / p.n : 0;
     const goal = goalRows(D, storeOf(D, p.s.storeId), p, from), wk = (goalFor(D, storeOf(D, p.s.storeId), p.shift, p.role, from) || {}).by !== 'shift', miss = (goal || []).find(x => !x[3] && !(past < 1 && x[4] === 'sum' && wk && x[1] >= x[2] * past));
-    const why = p.breach ? 'Safety breach or false scan' : p.n < need ? (p.low ? `Shift % was under ${num(cfg.minUtil)} in ${p.low} shift${p.low > 1 ? 's' : ''}` : `Needs ${need - p.n} more shift${need - p.n > 1 ? 's' : ''}`) : miss ? goalWhy(miss) : avg < cfg.minScore && !(p.role === 'putaway' && p.qty === p.n) ? `Needs ${cfg.minScore} points` : '';   // a list by quantity alone has its own minimum target, in units
+    const why = p.breach ? 'Safety breach or false scan' : p.n < need ? (p.low ? `Shift % was under ${num(cfg.minUtil)} in ${p.low} shift${p.low > 1 ? 's' : ''}` : `Needs ${need - p.n} more shift${need - p.n > 1 ? 's' : ''}`) : p.role === 'putaway' && noMin(D, storeOf(D, p.s.storeId), p.shift, from) ? 'No minimum quantity set yet' : miss ? goalWhy(miss) : avg < cfg.minScore && !(p.role === 'putaway' && p.qty === p.n) ? `Needs ${cfg.minScore} points` : '';   // a list by quantity alone has its own minimum target, in units
     g.rows.push({ id: p.id, name: p.s.name, own: p.s.team === p.role, avg, shifts: p.n, def: p.n ? p.def / p.n : 0, ...(p.low ? { low: p.low } : {}), breach: p.breach, work: p.work, why, goal, miss: !p.breach && p.n >= need && !!miss, parts: p.parts, amount: 0, wins: false });
   }
   const list = Object.values(groups), skip = new Set();
@@ -623,19 +690,21 @@ export const invoiceFor = (D, storeId, month) => Object.entries(D.invoices || {}
 export function profit(D, storeId, month, today) {
   const st = storeOf(D, storeId), dim = daysIn(month), { from, to } = monthRange(month);
   const list = eachShift(D, storeId, from, to).filter(x => x.sh.done);
-  const lastDay = list.length ? list[list.length - 1].date : null;
+  // Orders, sales and losses come from the store report of each day. The month so far ends on the last day that has them, so income and salary cover the same days.
+  const SD = storeDays(D, storeId, from, to), known = SD.filter(x => x.orders != null || x.sales != null);
+  const lastDay = known.length ? known[known.length - 1].date : list.length ? list[list.length - 1].date : null;
   const current = month === monthOf(today);
   const asOf = current ? lastDay || today : to;
   // A store that starts part way through a month is counted from its first day here, not from the 1st.
   const begin = st.since && st.since > from && st.since <= to ? st.since : from;
   const frac = current && !lastDay ? 0 : clamp((diffDays(begin, asOf) + 1) / dim, 0, 1);
   let orders = 0, sales = 0, loss = 0, penalty = 0, cancelled = 0;
-  for (const x of list) { const t = totals(D, st, x.name, x.sh); orders += t.orders || 0; sales += t.sales; loss += t.stockLoss; penalty += t.penalty; cancelled += t.cancelled; }
+  for (const x of SD) { orders += num(x.orders); sales += num(x.sales); loss += num(x.loss); penalty += num(x.penalty); cancelled += num(x.cancelled); }
   const m = D.money[storeId] || {};
   const vary = num(m.perOrder) * orders + (num(m.pct) / 100) * sales;
   const plain = vary + num(m.fixed) * frac, floor = num(m.minimum) * frac;
   // Zepto's own bill, once it is uploaded, is the real income. Stock loss and penalties are already taken off in it.
-  const bill = billOf(D, storeId, month), // Paid by the order, but the shift reports have no order count: without Zepto's bill the income is not known, so no profit or loss is claimed.
+  const bill = billOf(D, storeId, month), // Paid by the order, but there is no store report with the orders yet: without Zepto's bill the income is not known, so no profit or loss is claimed.
     blind = list.length > 0 && !orders && !sales && !num(m.fixed) && !num(m.minimum), terms = !blind && (num(m.perOrder) > 0 || num(m.pct) > 0 || num(m.fixed) > 0 || num(m.minimum) > 0), was = bill || terms ? null : lastBill(D, storeId, month);
   const income = bill ? num(bill.net) : was ? num(was.net) * frac : Math.max(plain, floor), tax = bill ? billGst(D, storeId, bill.net) : null;
   // While the month runs, salaries are counted for the days of this month so far. When it is over, or Zepto's bill is in, it is the salary list of the same month.
@@ -646,7 +715,7 @@ export function profit(D, storeId, month, today) {
   const share = has(m.lossShare) ? num(m.lossShare) / 100 : 1;
   const lossPaid = bill || was ? 0 : loss * share; if (bill || was) penalty = 0;
   const costs = salary + sum(fixed.map(c => c.amount)) + sum(extra.map(c => c.amount)) + lossPaid + penalty;
-  const result = income - costs, days = new Set(list.map(x => x.date)).size;
+  const result = income - costs, days = known.length || new Set(list.map(x => x.date)).size;
   if (bill && num(bill.orders)) orders = num(bill.orders);
   const perOrderIn = bill || was ? (orders ? income / orders : 0) : orders ? vary / orders : num(m.perOrder), perOrderLoss = orders ? (lossPaid + penalty) / orders : 0;
   const steady = (frac ? salary / frac : 0) + sum(fixed.map(c => c.full)) + sum(extra.map(c => c.amount)) - (bill || was ? 0 : num(m.fixed));
@@ -668,7 +737,7 @@ function cashOf(D, storeId, month, pay, tax, bill, other) {
 // Where money is lost, turned into rupees a month, from the last `n` days with reports.
 export function leaks(D, storeId, today, n = 28) {
   const st = storeOf(D, storeId), g = targets(st), from = addDays(today, 1 - n);
-  const list = eachShift(D, storeId, from, today).filter(x => x.sh.done), days = new Set(list.map(x => x.date)).size;
+  const list = eachShift(D, storeId, from, today).filter(x => x.sh.done), SD = storeDays(D, storeId, from, today), days = new Set(list.map(x => x.date)).size || SD.length;
   if (!days) return { days: 0, rows: [], total: 0 };
   const pk = D.staff.filter(s => s.storeId === storeId && s.team === 'packer' && s.active !== false && num((D.pay[s.id] || {}).amount));
   const hourly = pk.length ? sum(pk.map(s => { const p = D.pay[s.id]; return p.mode === 'daily' ? num(p.amount) / 8 : num(p.amount) / 26 / 8; })) / pk.length : 0;
@@ -677,16 +746,16 @@ export function leaks(D, storeId, today, n = 28) {
   for (const x of list) {
     const t = totals(D, st, x.name, x.sh);
     if (t.ipp != null && g.ipp > 0) { const e = Math.max(0, t.hrs - (t.ipp * t.hrs) / g.ipp); extraHrs += e; byShift[x.name] = (byShift[x.name] || 0) + e; }
-    loss += t.stockLoss * share; pen += t.penalty; cancelled += t.cancelled; orders += t.orders || 0; sales += t.sales;
     for (const [id, mk] of people(x.sh)) { const s = staffOf(D, id), p = s && D.pay[id]; if (p && num(mk.ot)) ot += num(mk.ot) * (has(p.ot) && num(p.ot) > 0 ? num(p.ot) : (p.mode === 'daily' ? num(p.amount) / 8 : num(p.amount) / 26 / 8) * num(D.cfg.otTimes)); }
   }
-  const k = 30 / days, each = orders ? (num(m.perOrder) * orders + (num(m.pct) / 100) * sales) / orders : num(m.perOrder);
+  for (const x of SD) { loss += num(x.loss) * share; pen += num(x.penalty); cancelled += num(x.cancelled); orders += num(x.orders); sales += num(x.sales); }
+  const k = 30 / days, dn = k0 => Math.max(1, SD.filter(x => x[k0] != null).length), each = orders ? (num(m.perOrder) * orders + (num(m.pct) / 100) * sales) / orders : num(m.perOrder);
   const worst = Object.entries(byShift).sort((a, b) => b[1] - a[1])[0];
   const rows = [
     { id: 'speed', name: 'Packing slower than target', amount: extraHrs * hourly * k, note: worst && worst[1] > 0 ? `${Math.round(extraHrs / days)} extra packer hours a day, most in ${worst[0]}` : '' },
-    { id: 'loss', name: 'Lost, expired or damaged stock', amount: loss * k, note: `₹${Math.round(loss / days).toLocaleString('en-IN')} a day` },
-    { id: 'penalty', name: 'Penalties from Zepto', amount: pen * k, note: '' },
-    { id: 'cancel', name: 'Cancelled orders', amount: cancelled * each * k, note: `${Math.round((cancelled / days) * 10) / 10} orders a day` },
+    { id: 'loss', name: 'Lost, expired or damaged stock', amount: (loss * 30) / dn('loss'), note: `₹${Math.round(loss / dn('loss')).toLocaleString('en-IN')} a day` },
+    { id: 'penalty', name: 'Penalties from Zepto', amount: (pen * 30) / dn('penalty'), note: '' },
+    { id: 'cancel', name: 'Cancelled orders', amount: (cancelled * each * 30) / dn('cancelled'), note: `${Math.round((cancelled / dn('cancelled')) * 10) / 10} orders a day` },
     { id: 'ot', name: 'Overtime', amount: ot * k, note: '' },
   ].filter(r => r.amount >= 50).sort((a, b) => b.amount - a.amount);
   return { days, rows, total: sum(rows.map(r => r.amount)) };
@@ -695,7 +764,7 @@ export function leaks(D, storeId, today, n = 28) {
 export function payoutCheck(D, p) {
   const st = storeOf(D, p.storeId), m = D.money[p.storeId] || {};
   let orders = 0, sales = 0, n = new Set();
-  for (const x of eachShift(D, p.storeId, p.from, p.to)) if (x.sh.done) { const t = totals(D, st, x.name, x.sh); orders += t.orders || 0; sales += t.sales; n.add(x.date); }
+  for (const x of storeDays(D, p.storeId, p.from, p.to)) if (x.orders != null || x.sales != null) { orders += num(x.orders); sales += num(x.sales); n.add(x.date); }
   const len = diffDays(p.from, p.to) + 1; let fixed = 0, floor = 0;
   for (let i = 0; i < len; i++) { const dm = daysIn(monthOf(addDays(p.from, i))); fixed += num(m.fixed) / dm; floor += num(m.minimum) / dm; }
   const expected = Math.max(num(m.perOrder) * orders + (num(m.pct) / 100) * sales + fixed, floor);
@@ -743,6 +812,10 @@ export function signals(D, now) {
         });
       }
     }
+    // The store report comes once a day. It is asked for from 10 in the morning after.
+    const SD = storeDays(D, st.id, addDays(today, -14), today), told = SD.filter(x => x.done).pop();
+    if (R.report.on && begun) for (let i = 1; i <= 2; i++) { const date = addDays(today, -i), x = SD.find(y => y.date === date); if (date < begun || (x && (x.done || x.orders != null)) || (now - toDate(addDays(date, 1))) / 36e5 < 10 || !recent.some(y => y.date === date && y.sh.done)) continue; add({ key: `day-${st.id}-${date}`, rule: 'report', sev: 2, storeId: st.id, title: `Store report of ${nice(date)} is missing`, why: `${S}. OPD, items per order, sales, losses and late orders of the whole day. The profit and the incharge scores need it.`, act: { label: 'Add it', go: 'report', storeId: st.id, date, shift: STORE }, msg: `${S}: please send the store report for ${nice(date)}, with OPD, U2O, sales, defect loss, shrinkage and late orders.` }); }
+    if (R.ontime.on && told && told.ontime != null && told.ontime < g.ontime && diffDays(told.date, today) <= 3) add({ key: `ontime-${st.id}-day-${told.date}`, rule: 'ontime', sev: told.ontime < g.ontime - 5 ? 3 : 2, storeId: st.id, title: told.late != null ? `${fmt(told.late)} late orders on ${nice(told.date)}` : `Only ${told.ontime.toFixed(1)}% of orders were on time`, why: `${S}, ${nice(told.date)}. ${told.ontime.toFixed(1)}% went out on time, target ${g.ontime}%.`, act: { label: 'See the day', go: 'report', storeId: st.id, date: told.date, shift: STORE }, msg: `${S}, ${nice(told.date)}: ${told.ontime.toFixed(1)}% of orders were on time, target ${g.ontime}%. Please tell me the reason and the plan for today.` });
     // Speed: below target several shifts in a row, looked at shift by shift
     for (const sh of names) {
       const own = recent.filter(x => x.sh.done && x.name === sh.name).map(x => ({ ...x, t: totals(D, st, x.name, x.sh) }));
@@ -766,9 +839,9 @@ export function signals(D, now) {
       if (R.defects.on && L.t.per1000 != null && L.t.per1000 > g.defects) add({ key: `defects-${st.id}-${sh.name}-${L.date}`, rule: 'defects', sev: L.t.per1000 > g.defects * 1.5 ? 3 : 2, storeId: st.id, title: `Too many wrong items in ${sh.name}`, why: `${S}, ${nice(L.date)}. ${L.t.per1000.toFixed(1)} per 1,000 items, limit ${g.defects}.`, act: { label: 'See the shift', go: 'report', storeId: st.id, date: L.date, shift: sh.name }, msg: `${S}, ${sh.name} shift, ${nice(L.date)}: ${fmt(L.t.defects)} wrong, missing or damaged items (${L.t.per1000.toFixed(1)} per 1,000, limit ${g.defects}). Please scan every item and check each bag before sealing.` });
       if (R.short.on && L.t.attendance != null && L.t.attendance < num(R.short.v)) add({ key: `short-${st.id}-${sh.name}-${L.date}`, rule: 'short', sev: 2, storeId: st.id, title: `${sh.name} was short of staff`, why: `${S}, ${nice(L.date)}. ${L.t.here} of ${L.t.rostered} came (${Math.round(L.t.attendance)}%).`, act: { label: 'See attendance', go: 'staff', tab: 'attend', storeId: st.id }, msg: `${S}, ${sh.name} shift: only ${L.t.here} of ${L.t.rostered} came on ${nice(L.date)}. Please confirm who is coming next shift.` });
     }
-    const lastDate = recent.filter(x => x.sh.done).map(x => x.date).pop();
-    if (R.stock.on && lastDate) {
-      const v = sum(recent.filter(x => x.date === lastDate).map(x => x.sh.stockLoss));
+    const lastLoss = SD.filter(x => x.loss != null).pop();
+    if (R.stock.on && lastLoss && diffDays(lastLoss.date, today) <= 3) {
+      const lastDate = lastLoss.date, v = lastLoss.loss;
       if (v > g.stockLoss) add({ key: `stock-${st.id}-${lastDate}`, rule: 'stock', sev: v > g.stockLoss * 2 ? 3 : 2, storeId: st.id, title: `₹${fmt(v)} of stock lost in a day`, why: `${S}, ${nice(lastDate)}. Your limit is ₹${fmt(g.stockLoss)}.`, act: { label: 'See the store', go: 'store', storeId: st.id }, msg: `${S}: stock worth ₹${fmt(v)} was lost, expired or damaged on ${nice(lastDate)}. Limit is ₹${fmt(g.stockLoss)}. Please send the item list and check CCTV for the missing items.` });
     }
     // People
@@ -783,7 +856,7 @@ export function signals(D, now) {
         if (n >= num(D.cfg.warnLimit)) add({ key: `warn-${s.id}-${n}`, rule: 'warnings', sev: 3, storeId: st.id, staffId: s.id, title: `${s.name} has ${n} warnings`, why: `${S}. Your rule says termination after ${D.cfg.warnLimit}. Hear their side and write it down before you decide.`, act: { label: 'See warnings', go: 'staff', tab: 'warn', storeId: st.id } });
       }
       if (R.drop.on && RANKED.includes(s.team)) {
-        const sc = recent.filter(x => x.sh.people && x.sh.people[s.id]).map(x => ({ d: x.date, v: (scoreShift(D, st, x.name, x.sh)[s.id] || {}).total })).filter(x => x.v != null);
+        const sc = recent.filter(x => x.sh.people && x.sh.people[s.id]).map(x => ({ d: x.date, v: (scoreShift(D, st, x.name, x.sh, x.date)[s.id] || {}).total })).filter(x => x.v != null);
         if (sc.length >= 8) {
           const a = sum(sc.slice(-3).map(x => x.v)) / 3, b = sum(sc.slice(0, -3).map(x => x.v)) / (sc.length - 3);
           if (b - a >= num(R.drop.v)) add({ key: `drop-${s.id}-${sc[sc.length - 1].d}`, rule: 'drop', sev: 1, storeId: st.id, staffId: s.id, title: `${s.name}'s score fell by ${Math.round(b - a)} points`, why: `${S}. Last 3 shifts ${Math.round(a)}, usually ${Math.round(b)}. Ask what changed.`, act: { label: 'See scores', go: 'staff', tab: 'rank', storeId: st.id } });
@@ -835,10 +908,10 @@ export function signals(D, now) {
     const from = addDays(weekStart(today), -7), { rows, fixed } = weekWins(D, st.id, from, today);
     if (rows.length && !fixed) add({ key: `win-${st.id}-${from}`, rule: 'winners', sev: 2, storeId: st.id, title: `${rows.length} winners last week, ₹${fmt(sum(rows.map(r => r.amount)))}`, why: `${st.name}. Check the names, then confirm them so everyone is told.`, act: { label: 'See winners', go: 'staff', tab: 'rank', kind: 'week', week: from, storeId: st.id } });
   }
-  if (R.goals && R.goals.on && !D.noMoney && D.staff.length && !Object.keys(D.cfg.goals || {}).length && !D.stores.some(s => Object.keys(s.goals || {}).length)) { const st = D.stores.find(s => s.active !== false); if (st) add({ key: 'goals-none', rule: 'goals', sev: 2, storeId: st.id, title: 'Set the minimum targets for prizes', why: 'Until you do, anyone with enough points and shifts can win. After that, only people who reach the target can.', act: { label: 'Set targets', go: 'goals', storeId: st.id } }); }
+  if (R.goals && R.goals.on && !D.noMoney && D.staff.length && !Object.keys(D.cfg.goals || {}).length && !D.stores.some(s => Object.keys(s.goals || {}).length)) { const st = D.stores.find(s => s.active !== false); if (st) add({ key: 'goals-none', rule: 'goals', sev: 2, storeId: st.id, title: 'Set the minimum targets for prizes', why: 'Until you do, nobody wins the putaway prize, and any packer with enough points and shifts can win. After that, only people who reach the target can.', act: { label: 'Set targets', go: 'goals', storeId: st.id } }); }
   // Zepto's putaway report has only the quantity, so without a minimum someone who put away very little can win when few people came.
   if (R.goals && R.goals.on && !D.noMoney) { const all = [D.cfg.goals || {}, ...D.stores.map(s => s.goals || {})], some = all.some(g => Object.keys(g).length), put = D.staff.some(s => s.active !== false && s.team === 'putaway') && !all.some(g => Object.entries(g).some(([k, v]) => /putaway$/.test(k) && v && !v.off && has(v.units))), G = D.cfg.goals || {}, old = ['packer', 'si'].filter(t => G[t] && !G[t].off && NOT_IN.some(k => has(G[t][k])) && !GOALS[t].some(([k]) => !NOT_IN.includes(k) && has(G[t][k]))), st = D.stores.find(s => s.active !== false), z = st && eachShift(D, st.id, addDays(today, -14), today).some(x => people(x.sh).some(([, m]) => direct(m)));
-    if (st && z && some && put) add({ key: 'goals-put', rule: 'goals', sev: 2, storeId: st.id, title: 'Set the minimum quantity for putaway', why: 'Zepto’s putaway report has only the quantity. Until you set a minimum, someone who put away very little can win a prize.', act: { label: 'Set it', go: 'goals', storeId: st.id } });
+    if (st && z && some && put) add({ key: 'goals-put', rule: 'goals', sev: 3, storeId: st.id, title: 'Set the minimum quantity for putaway', why: 'Nobody wins the putaway prize until you set it. After that, only people who reach it can win.', act: { label: 'Set it', go: 'goals', storeId: st.id } });
     if (st && z && old.length) add({ key: `goals-old-${old.join('')}`, rule: 'goals', sev: 3, storeId: st.id, title: `Change the minimum target of ${old.includes('packer') ? 'packers' : 'the incharges'}`, why: 'It asks for numbers that Zepto’s two reports do not have, so it does not stop anyone now. Use IPP and defects instead.', act: { label: 'Change it', go: 'goals', storeId: st.id } }); }
   const live = D.staff.filter(s => s.active !== false), sName = s => (storeOf(D, s.storeId) || {}).name || '';
   if (R.requests.on) for (const q of (D.replies || []).filter(q => q.kind === 'request' && !q.status)) { const s = staffOf(D, q.staffId); if (s) add({ key: `req-${q.id}`, rule: 'requests', sev: 3, storeId: s.storeId, staffId: s.id, title: `${s.name} asks for ${REQ[q.data.type] || 'help'}`, why: `${sName(s)}. ${reqLine(q)}`, act: { label: 'Answer', go: 'requests', storeId: s.storeId } }); }
@@ -1094,19 +1167,22 @@ export function dailyMessage(D, date, now) {
   for (const st of D.stores.filter(s => s.active !== false)) {
     const xs = eachShift(D, st.id, date, date).filter(x => x.sh.done).map(x => totals(D, st, x.name, x.sh)), g = targets(st);
     L.push('', `*${st.name}*`);
-    if (!xs.length) { L.push('No report yet'); continue; }
-    const T = k => sum(xs.map(t => t[k])), o = T('orders'), it = T('items');
-    const lateKnown = xs.some(t => t.late != null);
+    const x = dayOf(D, st, D.days.find(d => d.storeId === st.id && d.date === date)); if (!xs.length && !(x && x.done)) { L.push('No report yet'); continue; }
+    const T = k => sum(xs.map(t => t[k])), o = x && x.orders, it = T('items'), rs = v => `₹${fmt(v)}`;
     const Z = xs.filter(t => t.ipp != null), zh = sum(Z.map(t => t.hrs)), ipp = zh ? sum(Z.map(t => t.ipp * t.hrs)) / zh : null, df = xs.filter(t => t.defPct != null), ut = xs.filter(t => t.util != null), un = T('units'), wa = (L, k) => sum(L.map(t => t[k] * t.packers)) / Math.max(1, sum(L.map(t => t.packers)));
     if (o) L.push(`Orders: ${fmt(o)}${g.orders ? ` (target ${fmt(g.orders)})` : ''}`);
-    if (lateKnown && o) L.push(`On time: ${(100 - (T('late') / o) * 100).toFixed(1)}%`);
+    if (x && x.done && x.upo != null) L.push(`Items in one order: ${fmt1(x.upo)}`);
+    if (x && x.sales) L.push(`Sales: ${rs(x.sales)}`);
+    if (x && x.ontime != null) L.push(`On time: ${x.ontime.toFixed(1)}%`);
+    if (x && x.done && x.cancelled) L.push(`Cancelled: ${fmt(x.cancelled)}`);
     if (ipp != null) L.push(`IPP: ${Math.round(ipp)} (target ${g.ipp})`);
     if (ut.length) L.push(`Shift used: ${Math.round(wa(ut, 'util'))}%`);
     if (df.length) L.push(`Defects: ${fmt1(wa(df, 'defPct'))}%`);
     if (un) L.push(`Put away: ${fmt(un)}`);
     if (it) L.push(`Wrong items: ${fmt(T('defects'))} (${((T('defects') / it) * 1000).toFixed(1)} per 1,000)`);
-    L.push(`Staff present: ${T('here')} of ${T('rostered')}`);
-    if (T('stockLoss')) L.push(`Stock loss: ₹${fmt(T('stockLoss'))}`);
+    if (xs.length) L.push(`Staff present: ${T('here')} of ${T('rostered')}`);
+    if (x && x.loss) L.push(`Stock loss: ${rs(x.loss)}${x.done ? ` (${LOSSES.filter(k => num(x.n[k])).map(k => `${DAYNUMS.find(q => q[0] === k)[3].toLowerCase()} ${rs(x.n[k])}`).join(', ')})` : ''}`);
+    if (x && !x.done && x.orders == null) L.push('Store report not added yet');
     if (xs.length < shiftsOf(st).length) L.push(`${xs.length} of ${shiftsOf(st).length} shifts reported`);
   }
   const top = signals(D, now).filter(s => s.sev === 3).slice(0, 5);
@@ -1257,13 +1333,13 @@ export function buildFeeds(D, today) {
     const W = [w0, addDays(w0, -7)].map(w => [w, rank(D, { storeId: st.id, from: w, to: addDays(w, 6), today }), (D.wins || {})[`${st.id}_${w}`]]);
     const P = months.map((m, i) => { const c = D.closed[`${st.id}_${m}`]; return c && c.rows ? { rows: c.rows, shut: c } : { rows: payroll(D, st.id, m, i ? null : today).rows }; });
     const marks = {};
-    for (const { date, name, sh } of eachShift(D, st.id, start, today)) { const sc = scoreShift(D, st, name, sh); for (const [id, m] of people(sh)) if (m.a) (marks[id] ??= {})[date] = ownDay(st, name, m, staffOf(D, id), sc[id]); }
+    for (const { date, name, sh } of eachShift(D, st.id, start, today)) { const sc = scoreShift(D, st, name, sh, date); for (const [id, m] of people(sh)) if (m.a) (marks[id] ??= {})[date] = ownDay(st, name, m, staffOf(D, id), sc[id]); }
     // Zepto's attendance report decides the mark of a day. The hours behind it are shown to the person.
     const hrs = {}; for (const d of daysFor(D, st.id, start, today)) for (const id in d.att || {}) { const a = attMark(D, d, id), h = d.att[id].h; if (!a) continue; const x = ((marks[id] ??= {})[d.date] ??= [a, null, 0]); x[0] = a; if (has(h)) (hrs[id] ??= {})[d.date] = num(h); }
     // Days that the uploaded roster decides, and leave.
     for (const s of D.staff.filter(s => s.storeId === st.id && s.active !== false && !isSupport(s))) { const at = attendance(D, s.id, start, today).days, R = rosMarks(D, s.id, start, today); for (const d in at) if ((at[d] === 'L' || at[d] === 'U' || (R[d] && at[d] === rosDay(D, s.id, d, R[d].a))) && ((marks[s.id] || {})[d] || [])[0] !== at[d]) (marks[s.id] ??= {})[d] = [at[d], null, 0]; }
     // A shift incharge also gets every shift's numbers to compare, and their own team's scores and attendance. Never anyone's pay.
-    const lead = D.staff.some(s => s.storeId === st.id && s.active !== false && s.team === 'si') ? { names: shiftsOf(st).map(x => x.name), days: shiftDays(D, st, weekStart(start), today) } : null;
+    const lead = D.staff.some(s => s.storeId === st.id && s.active !== false && s.team === 'si') ? { names: shiftsOf(st).map(x => x.name), days: shiftDays(D, st, weekStart(start), today), sd: storeDays(D, st.id, addDays(today, -8), today).filter(x => x.done).map(x => x.date) } : null;
     const crewOf = name => D.staff.filter(p => p.storeId === st.id && p.active !== false && p.team !== 'si' && !isSupport(p) && (n => !n || n === name)(shiftOn(D, p, today).shift)).sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name)).map(p => [p.name, p.team, marks[p.id] || {}]);
     for (const s of D.staff.filter(s => s.storeId === st.id && s.active !== false && !isSupport(s))) {
       const hn = homeShift(D, s, w0, addDays(w0, 6)), shift = shiftsOf(st).find(x => x.name === hn) || (hn ? shiftsOf(st)[0] : { name: '', start: '', end: '' }), day0 = shiftOn(D, s, today), now0 = shiftsOf(st).find(x => x.name === day0.shift) || shift, ros = [w0, addDays(w0, 7)].map(w => [w, rosterOf(D, st.id, w)]).filter(([, r]) => r && r.p && r.p[s.id]).map(([w, r]) => ({ w, at: (r.t || {})[s.id] || r.at, c: Array.from({ length: 7 }, (_, i) => r.p[s.id][addDays(w, i)] || '') })), L = (D.letters || {})[s.id], got = L && replyFor(D, s.id, 'letter', L.id);

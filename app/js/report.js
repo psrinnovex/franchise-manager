@@ -5,6 +5,7 @@ import { box, saveDay } from './data.js';
 import { intake } from './intake.js';
 import { tr } from './lang.js';
 import { strip, fill, ACCEPT } from './proof.js';
+import { dayView, dayAfter, kindTabs } from './storeday.js';
 import { V, A, ui, esc, n0, n1, dayName, ic, stores, empty, message, open, close, form, confirm, go, render, save, toast, now, today, $, team, opt, plural, hint } from './ui.js';
 
 const FIELDS = { packer: [['util', 'Shift %'], ['ipp', 'IPP'], ['defPct', 'Defect %']], putaway: [['units', 'Quantity put away']], si: [], other: [] }, PUT = ['units', 'Put away'], PACK = FIELDS.packer;
@@ -21,6 +22,7 @@ function ready() {
   const r = R();
   if (!st() || st().active === false) { r.storeId = (ui.store !== 'all' && C.storeOf(box.D, ui.store) ? ui.store : (stores()[0] || {}).id) || ''; r.shift = ''; }
   if (!st()) return;
+  if (r.date && r.date > today()) r.date = today();
   if (!C.shiftsOf(st()).some(s => s.name === r.shift)) {      // start on the latest shift that has ended without a report
     const L = [0, -1].flatMap(i => C.shiftsOf(st()).map(s => ({ date: C.addDays(today(), i), n: s.name, end: C.shiftEnds(s, C.addDays(today(), i)) }))).filter(x => x.end <= now()).sort((a, b) => b.end - a.end);
     const miss = L.find(x => { const d = box.D.days.find(d => d.storeId === r.storeId && d.date === x.date); return !(d && d.shifts && d.shifts[x.n] && d.shifts[x.n].done); }) || L[0];
@@ -36,6 +38,7 @@ function ready() {
   for (const [k] of TOTAL) d[k] = s && C.has(s[k]) ? s[k] : '';
   Object.assign(r, { draft: d, key: key(), read: [], odd: [], out: [], warn: [], dirty: false, base: (s && s.done) || 0 });
 }
+const oldTotals = () => TOTAL.some(([k]) => val(R().draft[k]) !== '') || gapList().some(g => g[0] === 't');
 const known = id => { const p = C.staffOf(box.D, id); return p ? C.knownMark(box.D, p, R().date) : ''; };
 const here = id => { const m = R().draft.people[id]; return C.worked(m) || C.did(m); };   // has a card with boxes
 const AWAY = { O: 'weekly off', L: 'on leave', A: 'absent' };
@@ -73,12 +76,13 @@ const person = id => {
 
 V.report = () => {
   if (!stores().length) return V.today();
+  if (C.isStore(R().shift)) return dayView();
   ready();
   const r = R(), s = saved(), d = r.draft, ids = Object.keys(d.people).filter(id => C.staffOf(box.D, id) && here(id)), away = Object.keys(d.people).filter(id => C.staffOf(box.D, id) && !here(id)).sort((a, b) => C.staffOf(box.D, a).name.localeCompare(C.staffOf(box.D, b).name)), pct = C.num((box.D.money[r.storeId] || {}).pct) > 0;
   const by = C.TEAMS.map(t => [t, ids.filter(id => C.staffOf(box.D, id).team === t).sort((a, b) => C.staffOf(box.D, a).name.localeCompare(C.staffOf(box.D, b).name))]).filter(x => x[1].length);
   const extra = box.D.staff.filter(p => p.storeId === r.storeId && p.active !== false && !C.isSupport(p) && !ids.includes(p.id)), free = s && s.done ? [] : C.noShift(box.D, st(), r.date).filter(p => !d.people[p.id]);
-  return `<div class="wrap"><section class="sec"><div class="head"><h1>Shift report</h1>${(s && s.done || r.base) && !r.dirty ? `<span class="tag good" id="savedtag">${ic('ok')} Saved</span>` : ''}</div>
-  <div class="g2"><label class="f w">Store<select class="in" id="r-store" data-ch="rstore">${stores().map(x => opt(x.id, x.name, r.storeId)).join('')}</select></label><label class="f">Date<input type="date" id="r-date" data-ch="rdate" value="${r.date}" max="${today()}"></label><label class="f">Shift<select class="in" id="r-shift" data-ch="rshift">${C.shiftsOf(st()).map(x => opt(x.name, x.name, r.shift)).join('')}</select></label></div>
+  return `<div class="wrap"><section class="sec"><div class="head"><h1>Shift report</h1>${(s && s.done || r.base) && !r.dirty ? `<span class="tag good" id="savedtag">${ic('ok')} Saved</span>` : ''}</div>${kindTabs()}
+  <div class="g2" style="margin-top:16px"><label class="f w">Store<select class="in" id="r-store" data-ch="rstore">${stores().map(x => opt(x.id, x.name, r.storeId)).join('')}</select></label><label class="f">Date<input type="date" id="r-date" data-ch="rdate" value="${r.date}" max="${today()}"></label><label class="f">Shift<select class="in" id="r-shift" data-ch="rshift">${C.shiftsOf(st()).map(x => opt(x.name, x.name, r.shift)).join('')}</select></label></div>
   ${s && s.done && s.by && s.by.k === 's' ? `<div class="note" style="margin-top:14px"><b>${esc(s.by.name)} sent this report</b> on ${new Date(s.done).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. ${s.ok ? 'You have checked it.' : 'It already counts for scores and pay.'}${(o => (!s.ok && o.length ? `<br><b class="fix">Looks odd:</b> ${esc(o.join(' '))}` : ''))(C.oddText(C.oddities(box.D, st(), r.shift, s)))}${s.ok || r.dirty ? '' : `<div class="acts"><button class="btn main" data-do="rok">Numbers are right</button></div>`}</div>` : ''}
   <div class="card" style="margin-top:16px"><h2 class="h2s">Upload both Zepto reports${hint('The packer report has Packer, Shift, IPP and Defect. The putaway report has user and Sum of transactionQty. Add both photos together, or one after the other. A screenshot is best. The numbers go into the boxes below by themselves, and the photos are kept as proof.')}</h2>${parts()}
   <div class="up2"><label tabindex="0"><span class="ic1 g">${ic('list')}</span><b>Excel or CSV</b><input type="file" id="sheetfile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple data-ch="upload" hidden></label><label tabindex="0"><span class="ic1 b">${ic('photo')}</span><b>Photo or screenshot</b><input type="file" id="photo" accept="image/*" multiple data-ch="upload" hidden></label></div>
@@ -90,10 +94,10 @@ V.report = () => {
   ${away.length ? `<p class="mut sm" id="away" style="margin-top:14px"><b>Not here, from Attendance:</b> ${away.map(id => `${esc(C.staffOf(box.D, id).name)} (${AWAY[d.people[id].a] || 'absent'})`).join(', ')}. <button class="link" data-do="toatt">Open Attendance</button></p>` : ''}
   ${free.length ? `<div class="note" style="margin-top:14px"><b>${free.length === 1 ? '1 person has' : `${free.length} people have`} no shift for this day:</b> ${esc(free.slice(0, 6).map(p => p.name).join(', '))}${free.length > 6 ? ` and ${free.length - 6} more` : ''}. Shifts come from the roster. If someone came, add them below.<div class="acts"><button class="btn" data-do="nav" data-v="roster">Open roster</button></div></div>` : ''}
   ${extra.length ? `<label class="f" style="margin-top:14px;max-width:420px">Someone else came<select class="in" id="r-add" data-ch="radd"><option value="">Choose a name</option>${extra.map(p => opt(p.id, `${p.name}, ${away.includes(p.id) ? AWAY[d.people[p.id].a] || 'absent' : [C.shiftOn(box.D, p, r.date).shift, C.TEAM_ONE[p.team].toLowerCase()].filter(Boolean).join(' ')}`, '')).join('')}</select></label>` : ''}
-  <section class="sec"><details class="more1"${TOTAL.some(([k]) => val(d[k]) !== '') || gapList().some(g => g[0] === 't') ? ' open' : ''}><summary>Other numbers of the shift, if you have them</summary><p class="mut sm" style="margin:8px 0">Zepto’s two reports do not have these, and the prizes do not need them. Orders count for the profit, stock loss and penalty for what is being lost.</p><div class="card"><div class="g2">${TOTAL.filter(([k]) => k !== 'sales' || pct).map(([k, l]) => `<label class="f">${l}<input id="t-${k}" inputmode="decimal" data-t="${k}" value="${esc(val(d[k]))}" placeholder="0"${r.odd.includes('t.' + k) ? ' class="read odd"' : r.read.includes('t.' + k) ? ' class="read"' : ''}></label>`).join('')}</div></div></details></section><div class="pad"></div></div>
+  ${oldTotals() ? `<section class="sec"><details class="more1" open><summary>Older numbers of this shift</summary><p class="mut sm" style="margin:8px 0">These were typed for one shift. From now on they come once a day, in the store report.</p><div class="card"><div class="g2">${TOTAL.filter(([k]) => k !== 'sales' || pct).map(([k, l]) => `<label class="f">${l}<input id="t-${k}" inputmode="decimal" data-t="${k}" value="${esc(val(d[k]))}" placeholder="0"${r.odd.includes('t.' + k) ? ' class="read odd"' : r.read.includes('t.' + k) ? ' class="read"' : ''}></label>`).join('')}</div></div></details></section>` : `<p class="mut sm" style="margin-top:22px">Orders, sales, losses and late orders come once a day for the whole store. <button class="link" data-do="repkind" data-v="1">Open the store report</button></p>`}<div class="pad"></div></div>
   <div class="save"><div><p id="live"></p><button class="btn on" data-do="savereport">Save report</button></div></div>`;
 };
-V.after.report = () => { R().draft && live(); fill($('#view'), box.cloud && box.cloud.proof); };
+V.after.report = () => { if (C.isStore(R().shift)) return dayAfter(); R().draft && live(); fill($('#view'), box.cloud && box.cloud.proof); };
 const where = () => ({ store: R().storeId, date: R().date, slot: R().shift });
 const proofs = () => ((box.D.days.find(d => d.storeId === R().storeId && d.date === R().date) || {}).proof || {})[R().shift] || [];
 async function sendProof(files) { const r = await box.cloud.proof.add(files, where(), (i, n) => toast(`Sending proof ${i} of ${n}`)); if (r.error) toast({ file: 'That kind of file cannot be added. Use a photo, PDF, Excel or CSV.', big: 'That file is too big.', many: 'There are already 12 files here.', image: 'That photo could not be opened.' }[r.error] || 'The proof did not send. Check your internet and add it again.', true); else toast('Proof added'); return r; }

@@ -50,11 +50,13 @@ const theirs = (m, store) => m.role !== 'owner' || !m.stores || m.stores.include
 async function proof(admin, rpc, C, m, boss, b) {
   const owner = m.role === 'owner', store = owner || boss ? String(b.store || m.store_id || '') : m.store_id, date = String(b.date || ''), slot = String(b.slot || ''), today = C.iso(india()), box = admin.storage.from('proof');
   if (!store || !theirs(m, store) || (!owner && store !== m.store_id) || !/^\d{4}-\d\d-\d\d$/.test(date) || date > today) return { error: 'shift' };
-  const { data: st } = await admin.from('docs').select('data').eq('coll', 'stores').eq('id', store).eq('gone', false).maybeSingle(), names = st ? C.shiftsOf(st.data).map(x => x.name) : []; if (slot !== 'checks' && !names.includes(slot)) return { error: 'shift' };
-  if (!owner && !boss) { const { data: p } = await admin.from('docs').select('data').eq('coll', 'staff').eq('id', m.staff_id).maybeSingle(), s = p && p.data; if (!s || s.team !== 'si' || !C.reportDays(today).includes(date) || (slot !== 'checks' && names.includes(s.shift) && s.shift !== slot && !(await rostered(admin, C, store, { ...s, id: m.staff_id }, st.data, date, slot)))) return { error: 'shift' }; m.name = s.name; }
+  const { data: st } = await admin.from('docs').select('data').eq('coll', 'stores').eq('id', store).eq('gone', false).maybeSingle(), names = st ? C.shiftsOf(st.data).map(x => x.name) : []; if (slot !== 'checks' && slot !== '*' && !names.includes(slot)) return { error: 'shift' };
+  // '*' is the store report, once a day after the day ends. Any shift incharge of the store may send it.
+  if (slot === '*' && !C.dayReady(date, india())) return { error: 'early' };
+  if (!owner && !boss) { const { data: p } = await admin.from('docs').select('data').eq('coll', 'staff').eq('id', m.staff_id).maybeSingle(), s = p && p.data; if (!s || s.team !== 'si' || !C.reportDays(today).includes(date) || (slot !== 'checks' && slot !== '*' && names.includes(s.shift) && s.shift !== slot && !(await rostered(admin, C, store, { ...s, id: m.staff_id }, st.data, date, slot)))) return { error: 'shift' }; m.name = s.name; }
   else if (boss) { const { data: p } = await admin.from('docs').select('data').eq('coll', 'staff').eq('id', m.staff_id).maybeSingle(); m.name = p && p.data.name; }
   const day = async () => { const { data } = await admin.from('docs').select('data').eq('coll', 'days').eq('id', `${store}_${date}`).eq('gone', false).maybeSingle(); return (data && data.data) || {}; };
-  const dir = `${store}/${date}/${slot === 'checks' ? 'checks' : names.indexOf(slot)}`;
+  const dir = `${store}/${date}/${slot === 'checks' ? 'checks' : slot === '*' ? 'store' : names.indexOf(slot)}`;
   if (b.do === 'put-url') { const ext = KINDS[b.type]; if (!ext || !(b.size > 0) || b.size > 10485760) return { error: 'file' }; const path = `${dir}/${Date.now().toString(36)}${pick(6, 'abcdefghijkmnpqrstuvwxyz23456789')}.${ext}`, { data, error } = await box.createSignedUploadUrl(path); if (error) { console.error('put-url', error.message); return { error: 'busy' }; } return { ok: true, path, token: data.token }; }
   const d = await day(), list = ((d.proof || {})[slot]) || [], sh = ((d.shifts || {})[slot]) || {};
   if (b.do === 'look') { if (!list.length) return { ok: true, files: [] }; const { data, error } = await box.createSignedUrls(list.map(x => x.p), 900); if (error) { console.error('look', error.message); return { error: 'busy' }; } return { ok: true, files: list.map((x, i) => ({ ...x, url: data[i] && data[i].signedUrl })) }; }
@@ -142,7 +144,7 @@ async function handle(req, admin, visitor, C) {
   }
 
   // The shift incharge opens or sends their own shift's report. Every check runs here, not on the phone.
-  if (['sheet', 'report', 'refresh', 'checks', 'tick', 'put-url', 'put-done', 'put-del', 'look', 'proof-clean', 'help-del', 'roster', 'roster-save'].includes(b.do)) {
+  if (['sheet', 'report', 'day', 'day-save', 'refresh', 'checks', 'tick', 'put-url', 'put-done', 'put-del', 'look', 'proof-clean', 'help-del', 'roster', 'roster-save'].includes(b.do)) {
     const me = await user(); if (!me) return J({ error: 'login' }, 401);
     const { data: m, error } = await admin.from('members').select('user_id,role,staff_id,store_id,must_change,level,stores').eq('user_id', me.id).maybeSingle();
     if (error) { console.error('members', error.message); return J({ error: 'busy' }, 500); } if (!m || m.must_change) return J({ error: 'login' }, 403);
@@ -184,6 +186,13 @@ async function handle(req, admin, visitor, C) {
       const date = String(b.date || C.iso(now)), shift = String(b.shift || '');
       if (b.do === 'checks') return J({ ok: true, ...C.checkSheet(D, st, C.reportDays(C.iso(now)).slice(0, 2).includes(date) ? date : C.iso(now)) });
       if (b.do === 'tick') { const c = C.cleanCheck(D, { item: String(b.item || ''), date, v: b.v ?? null }, C.iso(now)); if (c.error) return J(c, 400); const s = await rpc('check_save', { store: st.id, day: date, item: String(b.item), val: { v: c.v, t: Date.now(), who: p.name, by: p.id } }); return s.error ? J(s, 500) : J({ ok: true }); }
+      // The store report. The day is chosen here: only days that are over, and today from the evening on.
+      if (b.do === 'day') return J({ ok: true, sheet: C.daySheet(D, st, String(b.date || ''), now) });
+      if (b.do === 'day-save') {
+        const x = C.cleanDay(D, st, p, { date: String(b.date || ''), n: b.n && typeof b.n === 'object' ? b.n : {} }, now); if (x.error) return J(x, 400);
+        x.sh.done = Date.now(); const s = await rpc('report_save', { store: st.id, day: String(b.date), sh: '*', part: x.sh }); if (s.error) return J(s, s.error === 'busy' ? 500 : 409);
+        let fed = true; try { await feeds(admin, C, st.id); } catch (e) { fed = false; console.error('feeds', e.message); } return J({ ok: true, at: x.sh.done, fed });
+      }
       if (b.do === 'sheet') return C.reportDays(C.iso(now)).includes(date) ? J({ ok: true, sheet: C.shiftSheet(D, st, p, date, shift, now) }) : J({ error: 'shift' }, 400);
       const x = C.cleanReport(D, st, p, { date, shift, totals: b.totals, people: b.people, sure: b.sure === true }, now); if (x.error) return J(x, 400);
       x.sh.done = Date.now(); const s = await rpc('report_save', { store: st.id, day: date, sh: shift, part: x.sh }); if (s.error) return J(s, s.error === 'busy' ? 500 : 409);
