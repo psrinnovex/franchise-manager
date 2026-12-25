@@ -16,7 +16,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql` and `011-alerts.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql` and `012-alerts.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text. Before **Deploy updates**, press Ctrl+End and Ctrl+G: the position must be the length of `publish/core.js`. Then open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -41,7 +41,9 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 - `table.js` reads the coloured bill in a screenshot cell by cell. `bill.js` finds each line by its name and checks two sums, so a wrong reading is noticed. `billing.js` is the screen.
 - Profit of a month comes from the bill once it is there. GST is added on top and shown apart, because it goes to the government.
-- `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled.
+- `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled or deleted.
+- Delete, on the invoice and in Business details, takes the invoice alone or with Zepto's bill and everything written on that bill: the money received, the GST and the salary total typed by hand. Both go in one step, or nothing does (`removeAll` in `data.js`). Delete the bill takes its invoice along. Salaries, payments to staff and costs stay, and the activity log keeps the number, month and amount.
+- For a sent or cancelled invoice the app first asks if Zepto has it. If so, its number is never given again (`closeNo` in `bill.js`). The database lets a sent one go only when the deletion names its number (`011-delete-invoices.sql`). Until that file is run once, sent invoices stay and the app says why.
 - The business name, GSTIN, addresses and the signature are never in this code. The owner adds them in the app, from an old invoice PDF. The signature is printed only after the owner switches it on.
 - `test/core4.test.mjs`, `test/new6.py` and `test/attack6.mjs` check all of this with made-up data.
 
@@ -131,7 +133,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 ## Alerts on the phone
 
 - No Firebase and nothing to pay. The service sends with the open Web Push standard (`online/functions/alerts/push.js`). The phone's own browser maker carries the message (Google for Chrome, Apple for iPhone), locked so that only that phone can read it.
-- `011-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN.
+- `012-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN.
 - `private.remind()` runs every 10 minutes with `pg_cron`: a shift that starts in an hour, a shift report or roster that is missing, licences, tasks, salary day, and one line in the morning. It works inside the database, so it uses none of the free calls. It also sends again what did not reach a phone, and removes alerts after 60 days.
 - The words are in `app/js/alert-text.js`, in four languages. After a change there, run `online/functions/alerts/make.sh` and put `publish/index.ts` into the `alerts` function in Supabase. It is apart from `join`, so publishing one never changes the other.
 - The service makes its own pair of sending keys the first time, and the database keeps them. If they are lost, everyone has to turn alerts on again.
