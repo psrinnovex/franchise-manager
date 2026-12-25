@@ -11,7 +11,7 @@ export const today = () => C.iso(now());
 export const ui = { view: 'today', store: 'all', month: C.monthOf(today()), staffTab: 'rank', moneyTab: 'profit', kind: 'week', week: C.weekStart(today()), all: false, rep: { storeId: '', date: today(), shift: '' }, checkDate: today(), plan: null };
 /* The salary month on the salary screens. Until one is picked it is the one to pay next: the finished one until its pay day, then the running one.
    Attendance opens on the running salary month. */
-const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
+const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { if ((s.payFrom || '') > sp.to) return false; const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
 Object.defineProperty(ui, 'sal', { get: () => ui.pm || payNext(), set: v => { ui.pm = v; } }); Object.defineProperty(ui, 'attm', { get: () => ui.am || C.payMonth(box.D.cfg, today()), set: v => { ui.am = v; } });
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,9 +42,9 @@ export const oneStore = () => C.storeOf(box.D, ui.store) || stores()[0];
 const shown = new Set(); export const openEyes = shown;
 export const eye = (id, text, real) => `<span class="idv">${esc(shown.has(id) ? real : text)}</span><button type="button" class="eye" data-do="eye" data-id="${esc(id)}" aria-pressed="${shown.has(id)}" aria-label="${shown.has(id) ? 'Hide' : 'Show'}">${ic(shown.has(id) ? 'eyeoff' : 'eye')}</button>`;
 A.eye = (el, e) => { e.preventDefault(); e.stopPropagation(); const k = el.dataset.id; shown.has(k) ? shown.delete(k) : shown.add(k); render(true); };
-// A search box over a list. It keeps the cursor while the list changes under it.
+// A search box over a list. Its action only keeps the words, at once. The list is drawn after a short pause, and never under a finger, so no tap is lost.
 export const search = (id, act, value, p) => `<label class="find">${ic('find')}<input type="search" id="${id}" data-find="${act}" value="${esc(value || '')}" placeholder="${esc(p)}" aria-label="${esc(p)}" autocomplete="off"></label>`;
-let ft; document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.find; if (!k) return; clearTimeout(ft); const el = e.target; ft = setTimeout(() => { const at = el.selectionStart; A[k](el); const n = document.getElementById(el.id); if (n && document.activeElement !== n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(at, at); } catch {} } }, 220); });
+let ft; document.addEventListener('input', e => { const el = e.target, k = el.dataset && el.dataset.find; if (!k) return; A[k](el); clearTimeout(ft); const draw = () => { if (pressing()) ft = setTimeout(draw, 120); else if (el.isConnected) render(true); }; ft = setTimeout(draw, 220); });
 export const seg = (act, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-do="${act}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
 const EMPTY = [[/staff|people/i, 'team-other'], [/score|winner/i, 'trophy'], [/warning/i, 'medal'], [/payout|Zepto pay/i, 'crate'], [/task|clear|due/i, 'clipboard'], [/message|request|here/i, 'megaphone'], [/letter|added yet/i, 'letter']];
 // A long list, 25 at a time. Gives the rows of the open page and the buttons under them. `f` names the filter in use, so a new filter starts at page 1.
@@ -54,10 +54,14 @@ A.page = el => { pg[el.dataset.id].n = Number(el.dataset.n); const y = $(`[data-
 export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img src="art/${a[1]}.webp" alt="">` : ''))(EMPTY.find(x => x[0].test(t)))}<b>${esc(t)}</b>${esc(s)}${btn ? `<div class="acts">${btn}</div>` : ''}</div>`;
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
+// The rule for paid leave, in words.
+export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
 // '21 Nov to 20 Dec 2026'
 // One day of salary is the base ÷ this: the real number of days from the 21st to the 20th, or a fixed number if an owner chose one.
 export const payDays = (m = C.payMonth(box.D.cfg, today())) => (box.D.cfg.divisor === 'month' ? C.datesIn(C.paySpan(box.D.cfg, m)).length : C.num(box.D.cfg.divisor) || 30);
 export const payDaysText = m => (box.D.cfg.divisor !== 'month' ? String(box.D.cfg.divisor) : m ? `${payDays(m)}, the days from ${spanText(m)}` : C.payEnd(box.D.cfg) ? `the days of the salary month, ${C.ordinal(C.payEnd(box.D.cfg) + 1)} to ${C.ordinal(C.payEnd(box.D.cfg))}` : 'the days in the month');
+// The days that wait for the muster payable, with the way to fill them in. Empty when there are none.
+export const noPayText = (id, m, link = true) => { const L = C.noPayable(box.D, id, C.paySpan(box.D.cfg, m)); return L.length ? `<p class="note" style="margin-top:14px"><b class="watch">No muster payable for ${plural(L.length, 'day')}:</b> ${C.spans(L).slice(0, 4).map(([a, b]) => (a === b ? day(a) : `${day(a)} to ${day(b)}`)).join(', ')}. Until you upload Zepto’s report for them again, they follow Zepto’s status: present is a full day, HD is half a day.${link ? ' <button class="link" data-do="nav" data-v="attup">Upload it now</button>' : ''}</p>` : ''; };
 export const spanText = m => { const { from, to } = C.paySpan(box.D.cfg, m); return `${day(from)} to ${day(to)} ${to.slice(0, 4)}`; };
 const spanned = () => C.payEnd(box.D.cfg) > 0;
 // `salName` is for headings and files: 'December 2026 (21 Nov to 20 Dec 2026)'.
@@ -149,18 +153,32 @@ A.close = close; A.copymsg = () => copy($('#msg').value);
 /* ---------- drawing ---------- */
 let wait = false;
 const typing = () => { if (picking() || pressing()) return true; const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'checkbox'; };
+// Where the cursor is in a box, or null when the box has no cursor.
+const cursor = el => { try { return el && el.selectionStart != null ? [el.selectionStart, el.selectionEnd, el.selectionDirection] : null; } catch { return null; } };
+// Shows a screen. A search box someone is typing in stays where it is and the new screen goes in around it. A new box would start
+// with the cursor before the first letter, and the phone's keyboard would lose the word it is in the middle of.
+function show(main, html) {
+  const el = document.activeElement, act = el && main.contains(el) && el.dataset.find; if (!act) { main.innerHTML = html; return; }
+  const next = document.createElement('div'); next.innerHTML = html; const twin = next.querySelector(`[data-find="${act}"]`), path = (e, top) => { const L = []; for (; e !== top; e = e.parentNode) L.unshift(e); return L; };
+  const old = path(el, main), to = twin ? path(twin, next) : []; if (old.length !== to.length || old.some((e, i) => e.tagName !== to[i].tagName)) { main.innerHTML = html; return; }
+  old.forEach((e, i) => {
+    const n = to[i], L = [...n.parentNode.childNodes], j = L.indexOf(n); for (const x of [...e.parentNode.childNodes]) if (x !== e) x.remove(); e.before(...L.slice(0, j)); e.after(...L.slice(j + 1)); if (e === el) return;
+    for (const a of [...e.attributes]) if (!n.hasAttribute(a.name)) e.removeAttribute(a.name); for (const a of n.attributes) if (e.getAttribute(a.name) !== a.value) e.setAttribute(a.name, a.value);
+  });
+  if (el.value.trim() !== twin.value.trim()) el.value = twin.value;   // changed by a button, not by typing
+}
 export function render(force) {
   if (!force && typing()) { wait = true; return; }
   wait = false; V.frame();
-  const main = $('#view'), keep = document.activeElement && document.activeElement.id;
-  main.innerHTML = ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)();
+  const main = $('#view'), was = document.activeElement, keep = was && was.id, at = cursor(was);
+  show(main, ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)());
   const pk = V.pick && V.pick(); if (pk) (main.querySelector('.band') || main.querySelector('.wrap') || main).insertAdjacentHTML('afterbegin', `<div class="pickbar">${pk}</div>`);
   // The back button at the top of a page goes to the screen that was open before, and says which one.
   const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); }
   if (box.view) lookOnly(main);
   for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
   dress(main); if (V.after[ui.view]) V.after[ui.view](); if (V.always) V.always();
-  if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k)) k.focus({ preventScroll: true }); }
+  if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k) && k !== document.activeElement) { k.focus({ preventScroll: true }); if (at) try { k.setSelectionRange(...at); } catch {} } }
   snap();
 }
 V.after = {};
