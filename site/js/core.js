@@ -42,7 +42,9 @@ export const DEFAULT_CFG = {
   proof: true,                                                   // a photo or file is needed with every report from an incharge or manager
   // One day is the base salary ÷ 30, and weekly offs are paid. The salary includes an attendance bonus, not earned in a month with an absence.
   divisor: 30, attBonus: 1000, otTimes: 2, pfCeiling: 25000, pfEmp: 12, pfEr: 13, esiCeiling: 21000, esiEmp: 0.75, esiEr: 3.25,
-  ptOn: true, ptFrom: 25000, ptAmt: 200, ptFeb: 300, payDay: 7, absentDays: 3, casual: 12,
+  // Everyone gets the whole salary. Only an absence takes something off: that day's base pay, and the attendance bonus of the month.
+  // `cuts` lets PF, ESI, professional tax, fixed cuts and one-time cuts be taken too. It is off unless an owner turns it on.
+  cuts: false, ptOn: true, ptFrom: 25000, ptAmt: 200, ptFeb: 300, payDay: 7, absentDays: 3, casual: 12,
   warnLimit: 3, checks: null,
   rules: {
     report: { on: true, v: 3 }, ipp: { on: true, v: 2 }, ontime: { on: true }, defects: { on: true },
@@ -362,13 +364,13 @@ export function payrollRow(D, s, month, asOf, inc, since) {
     extra += num(r.extra) * f; less += num(r.less) * f;
   }
   const once = D.advances.filter(a => a.staffId === s.id && a.month === month), of = k => sum(once.filter(a => (a.kind || 'advance') === k).map(a => a.amount));
-  const advance = of('advance'), bonus = of('bonus'), fine = of('cut'); extra = Math.round(extra); less = Math.round(less); att = Math.round(att);
+  const took = cfg.cuts === true, advance = of('advance'), bonus = of('bonus'), fine = took ? of('cut') : 0; extra = Math.round(extra); less = took ? Math.round(less) : 0; att = Math.round(att);
   const gross = base + att + ot + incentive + extra + bonus;
   const pfWage = Math.min(base, num(cfg.pfCeiling));
-  const pf = p.pf ? Math.round(pfWage * cfg.pfEmp / 100) : 0, pfEr = p.pf ? Math.round(pfWage * cfg.pfEr / 100) : 0;
-  const esiOn = p.esi && (now.mode === 'daily' ? amt * 26 : amt) + num(now.extra) <= num(cfg.esiCeiling);
+  const pf = took && p.pf ? Math.round(pfWage * cfg.pfEmp / 100) : 0, pfEr = took && p.pf ? Math.round(pfWage * cfg.pfEr / 100) : 0;
+  const esiOn = took && p.esi && (now.mode === 'daily' ? amt * 26 : amt) + num(now.extra) <= num(cfg.esiCeiling);
   const esi = esiOn ? Math.ceil(gross * cfg.esiEmp / 100 - 1e-9) : 0, esiEr = esiOn ? Math.ceil(gross * cfg.esiEr / 100 - 1e-9) : 0;
-  const pt = cfg.ptOn && gross >= num(cfg.ptFrom) ? num(month.endsWith('-02') ? cfg.ptFeb : cfg.ptAmt) : 0;
+  const pt = took && cfg.ptOn && gross >= num(cfg.ptFrom) ? num(month.endsWith('-02') ? cfg.ptFeb : cfg.ptAmt) : 0;
   return {
     id: s.id, name: s.name, team: s.team, shift: s.shift || '', mode: now.mode || 'monthly', rate: amt, at: { P: at.P, H: at.H, A: at.A, L: at.L, O: at.O, ot: at.ot }, unmarked: Math.max(0, days - Object.keys(at.days).length),
     base: Math.round(base), cut: Math.round(cut), att, attLost: Math.round(attLost), bon: attOf(cfg, now), day: now.mode === 'daily' ? amt : Math.round(((amt - attOf(cfg, now)) / div) * 100) / 100, ot: Math.round(ot), incentive, incPaid, ...(inc && inc.list.length ? { weeks: inc.list } : {}), extra, extraName: now.extraName || '', bonus, less, lessName: now.lessName || '', fine, notes: once.filter(a => a.kind && a.kind !== 'advance' && a.note).map(a => a.note).join(', '), gross: Math.round(gross), pf, esi, pt, advance,
@@ -381,7 +383,7 @@ export function slipLines(r) {
   const daily = r.mode === 'daily', bonus = num(r.att) + num(r.attLost), L = [[daily ? `Pay at ₹${fmt(r.rate)} a day` : `Base salary${r.day ? `, ₹${fmt(r.day)} a day` : ''}`, r.base + (r.cut || 0)]], add = (n, v) => { if (num(v)) L.push([n, v]); };
   if (r.rates) L[0][0] = `Pay, changed to ₹${fmt(r.rate)} from ${nice(r.rates[r.rates.length - 1][0])}`;
   add('Attendance bonus', bonus); add('Attendance bonus not earned, absent this month', -r.attLost);
-  add(`Absent ${num(r.at.A) + num(r.at.H) / 2} days`, -r.cut); add(`Overtime, ${r.at.ot} hours`, r.ot); add(r.weeks && r.weeks.length > 1 ? `Incentive, ${r.weeks.length} weeks` : 'Incentive', r.incentive); add('Incentive already paid', -r.incPaid); add(r.extraName || 'Fixed extra', r.extra); add('Bonus', r.bonus);
+  const gone = num(r.at.A) + num(r.at.H) / 2; add(`Absent ${gone} ${gone === 1 || gone === 0.5 ? 'day' : 'days'}`, -r.cut); add(`Overtime, ${r.at.ot} hours`, r.ot); add(r.weeks && r.weeks.length > 1 ? `Incentive, ${r.weeks.length} weeks` : 'Incentive', r.incentive); add('Incentive already paid', -r.incPaid); add(r.extraName || 'Fixed extra', r.extra); add('Bonus', r.bonus);
   add('PF', -r.pf); add('ESI', -r.esi); add('Professional tax', -r.pt); add('Advance taken back', -r.advance); add(r.lessName || 'Fixed cut', -r.less); add('Other cut', -r.fine);
   add('Already paid', -r.part); add(num(r.notice) < 0 ? `Notice not served, ${r.noticeDays} days` : `Pay for notice not given, ${r.noticeDays} days`, r.notice);
   return L;
