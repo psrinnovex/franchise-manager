@@ -79,6 +79,11 @@ export function nextNo(biz, invoices, date) {
   const fy = fyOf(date), pat = (biz && biz.series) || 'INV/{fy}/', head = pat.replace('{fy}', fy), used = invoices.filter(x => String(x.no).startsWith(head)).map(x => (splitNo(x.no) || {}).n || 0), last = biz && biz.last && String(biz.last).startsWith(head) ? (splitNo(biz.last) || {}).n || 0 : 0;
   return head + String(Math.max(0, last, ...used) + 1).padStart(3, '0');
 }
+// An invoice is deleted, but Zepto has it: its number must never be given again. What to change in the business details for that, or null.
+export function closeNo(biz, rest, no, date) {
+  const a = splitNo(no), n = splitNo(nextNo(biz, rest, date)), o = { ...(a && n && a.head === n.head && n.n <= a.n ? { last: no } : {}), ...(biz.old && biz.old.no === no ? { old: null } : {}) };
+  return Object.keys(o).length ? o : null;
+}
 export const seriesOf = no => { const s = splitNo(no); return s ? s.head.replace(/\d{2}-\d{2}(?=[/-]?$)/, '{fy}') : ''; };
 export const noOk = no => /^[A-Za-z0-9/-]{1,16}$/.test(no) && /\d$/.test(no);
 const ONE = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'], TEN = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];

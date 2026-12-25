@@ -107,6 +107,12 @@ export async function remove(c, id) {
   if (toSample()) { if (MAPS.includes(c)) delete box.D[c][id]; else box.D[c] = box.D[c].filter(x => x.id !== id); return emit(); }
   await queue(`${c}/${id}`, () => db.doc(`${c}/${id}`).delete());
 }
+// Deletes records that belong together: online all of them or none. L: [collection, id, what stays written on the deleted record].
+export async function removeAll(L) {
+  if (toSample()) { for (const [c, id] of L) if (MAPS.includes(c)) delete box.D[c][id]; else box.D[c] = box.D[c].filter(x => x.id !== id); return emit(); }
+  const P = L.map(([c, id]) => `${c}/${id}`), job = Promise.all(P.map(p => (chain[p] || Promise.resolve()).catch(() => {}))).then(async () => { if (db.drop) return db.drop(L); for (const p of P) await db.doc(p).delete(); });
+  for (const p of P) chain[p] = job; await job;
+}
 // Merges into the store's day, so two people saving different shifts do not wipe each other out.
 export async function saveDay(storeId, date, part) {
   const id = `${storeId}_${date}`; part = clean({ storeId, date, ...part });
@@ -122,6 +128,11 @@ export async function handle(key, until) {
   if (toSample()) { box.D.handled[key] = item; return emit(); }
   if (!box.admin || box.view) { const all = Object.fromEntries(Object.entries(mine()).filter(([, x]) => Date.now() - x.at < 60 * 864e5)); all[key] = item; try { localStorage.setItem('done', JSON.stringify(all)); } catch {} return show(); }
   await queue(`handled/${m}`, async () => { const ref = db.doc(`handled/${m}`), s = await ref.get(); return s.exists ? ref.update({ items: { [key]: item } }) : ref.set({ items: { [key]: item } }); });
+}
+// Reminders that were ticked off for something that is deleted now. They come again when it is made again.
+export async function unhandle(is) {
+  if (toSample()) { for (const k of Object.keys(box.D.handled).filter(is)) delete box.D.handled[k]; return emit(); }
+  for (const m in handled) { const L = Object.keys(handled[m]).filter(is); if (L.length) await patch('handled', m, { items: Object.fromEntries(L.map(k => [k, { until: 1 }])) }); }
 }
 // The first real store ends sample mode.
 export async function firstStore(id, store, money) {
