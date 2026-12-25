@@ -62,10 +62,11 @@ const seen = (R, w, across, [x0, y0, x1, y1], least = 5) => { const n = across ?
 // Where the picture changes from one colour to another all the way across, such as the edge of a coloured heading.
 const steps = (g, w, h, [x0, y0, x1, y1]) => { const p = new Float32Array(y1 - y0); for (let y = Math.max(2, y0); y < Math.min(h - 2, y1); y++) { let up = 0, dn = 0; for (let x = x0; x < x1; x++) { const v = g[(y + 2) * w + x] - g[(y - 2) * w + x]; if (v > 7) dn++; else if (v < -7) up++; } p[y - y0] = Math.max(up, dn) / (x1 - x0); } return p; };
 /* Thin lines first. When the picture was shaken or is very soft, a line is wide and faint, so it is looked for in a wider way. */
-export function findGrid(S) {
-  let best = null; for (const [r, least] of [[2, 5], [4, 5], [4, 2.5], [6, 4]]) { const q = gridBy(S, r, least); if (!q || q.firm < 0.6 || q.cols.length < 3 || q.rows.length < 4) continue; q.score = q.firm * q.cols.length * Math.min(1, q.rows.length / 6); if (q.firm > 0.9 && q.cols.length > 5 && r === 2) return q; if (!best || q.score > best.score * 1.05) best = q; } return best;   // columns of letters are never as firm as real lines
+// few: a table of two columns may show only the one line between them.
+export function findGrid(S, few = false) {
+  let best = null; for (const [r, least] of [[2, 5], [4, 5], [4, 2.5], [6, 4]]) { const q = gridBy(S, r, least, few); if (!q || q.firm < 0.6 || q.cols.length < 3 || q.rows.length < 4) continue; q.score = q.firm * q.cols.length * Math.min(1, q.rows.length / 6); if (q.firm > 0.9 && q.cols.length > 5 && r === 2) return q; if (!best || q.score > best.score * 1.05) best = q; } return best;   // columns of letters are never as firm as real lines
 }
-function gridBy({ px: { w, h }, g }, wide, least) {
+function gridBy({ px: { w, h }, g }, wide, least, few) {
   const Rh = ridge(g, w, h, 1, Math.min(wide, 3)), Rv = ridge(g, w, h, 0, wide);
   // First the part of the picture where the table is: where upright lines cross level ones.
   let box = [0, 0, w, h], rows = [], cols = [];
@@ -73,7 +74,7 @@ function gridBy({ px: { w, h }, g }, wide, least) {
     const ph = seen(Rh, w, 1, box, least), sm = i => Math.max(ph[i - 1] || 0, ph[i], ph[i + 1] || 0), pr = Float32Array.from(ph, (_, i) => sm(i)), top = Math.max(...pr); if (top < 0.3) return null;
     rows = peaks(pr, Math.max(0.28, top * 0.55), 7).map(([y, s]) => [y + box[1], s]); if (rows.length < 3) return null;
     const y0 = rows[0][0], y1 = rows[rows.length - 1][0], pv = seen(Rv, w, 0, [box[0], y0, box[2], y1], least), pc = Float32Array.from(pv, (_, i) => Math.max(pv[i - 1] || 0, pv[i], pv[i + 1] || 0)), tc = Math.max(...pc); if (tc < 0.35) return null;
-    cols = peaks(pc, Math.max(0.4, tc * 0.6), 7).map(([x, s]) => [x + box[0], s]); if (cols.length < 2) return null;
+    cols = peaks(pc, Math.max(0.4, tc * 0.6), 7).map(([x, s]) => [x + box[0], s]); if (cols.length < (few ? 1 : 2)) return null;
     const next = [Math.max(0, cols[0][0] - 4), Math.max(0, y0 - 4), Math.min(w, cols[cols.length - 1][0] + 5), Math.min(h, y1 + 5)];
     // A table that is cut off by the edge of the picture has no line there: go on to the edge while the level lines go on.
     const goes = (a, b) => { let n = 0; for (const [y] of rows) { let hit = 0; for (let x = a; x < b; x++) if (Math.max(Rh[y * w + x], Rh[Math.min(h - 1, y + 1) * w + x], Rh[Math.max(0, y - 1) * w + x]) > 5) hit++; if (hit / (b - a) > 0.5) n++; } return n / rows.length > 0.5; };

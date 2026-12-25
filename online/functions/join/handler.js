@@ -181,7 +181,7 @@ export async function handle(req, admin, visitor, C) {
       if (b.do === 'checks') return J({ ok: true, ...C.checkSheet(D, st, C.reportDays(C.iso(now)).slice(0, 2).includes(date) ? date : C.iso(now)) });
       if (b.do === 'tick') { const c = C.cleanCheck(D, { item: String(b.item || ''), date, v: b.v ?? null }, C.iso(now)); if (c.error) return J(c, 400); const s = await rpc('check_save', { store: st.id, day: date, item: String(b.item), val: { v: c.v, t: Date.now(), who: p.name, by: p.id } }); return s.error ? J(s, 500) : J({ ok: true }); }
       if (b.do === 'sheet') return C.reportDays(C.iso(now)).includes(date) ? J({ ok: true, sheet: C.shiftSheet(D, st, p, date, shift, now) }) : J({ error: 'shift' }, 400);
-      const x = C.cleanReport(D, st, p, { date, shift, totals: b.totals, people: b.people }, now); if (x.error) return J(x, 400);
+      const x = C.cleanReport(D, st, p, { date, shift, totals: b.totals, people: b.people, sure: b.sure === true }, now); if (x.error) return J(x, 400);
       x.sh.done = Date.now(); const s = await rpc('report_save', { store: st.id, day: date, sh: shift, part: x.sh }); if (s.error) return J(s, s.error === 'busy' ? 500 : 409);
       // The report is saved. If working out the scores fails here, the next app that opens does it.
       let fed = true; try { await feeds(admin, C, st.id); } catch (e) { fed = false; console.error('feeds', e.message); }

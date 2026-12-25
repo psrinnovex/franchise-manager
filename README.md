@@ -17,9 +17,9 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
 - Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql` and `012-alerts.sql`.
-- Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
+- Service: run `online/functions/join/make.sh`, build and publish the site, then put `publish/index.ts` and `publish/link.js` (as `core.js`) into the `join` function in Supabase and deploy it. Supabase takes the code itself from `service/core-….js` on the site, once, at that moment. If only `app/js/core.js` changed, only the one line of `core.js` changes there. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
-- In Supabase’s code editor, new text can land after the old text. Before **Deploy updates**, press Ctrl+End and Ctrl+G: the position must be the length of `publish/core.js`. Then open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
+- In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
 - Salary: everyone gets the whole amount that was typed for them. Only an absence takes something off: that day’s base pay (half for a half day) and the attendance bonus of the month. PF, ESI, professional tax, monthly cuts and one-time cuts are not taken unless an owner turns on **Take off anything else** in Scoring and pay rules (`cfg.cuts`). An advance is taken back, because it is money already given. Months that were closed before keep their numbers.
 
 Each person's page has the mobile number, copy buttons for the Staff ID and the first password, and a WhatsApp button. It opens the owner's own WhatsApp on that person's chat with the message written; the owner taps send. WhatsApp links cannot carry a file, so the message has the link to `/store-staff.apk`. Put the signed Staff app in `online/web/store-staff.apk`; `online/build.sh` copies it to the site. Without that file the message has the web link only.
@@ -93,7 +93,20 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Each number is read twice in different sizes. If the two differ, a third reading decides and the box is marked.
 - An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
 
+## The two shift reports from Zepto
+
+- After each shift the incharge uploads two photos or files: the packer report (Packer, Shift, IPP, Defect) and the putaway report (user, Sum of transactionQty, Grand Total). If one is missed, an owner or manager adds it for that shift in Shift report.
+- `readzepto.js` reads them. `grid.js` finds the boxes, every number is read at least three times, and the putaway numbers must add up to the Grand Total. What is not clear is marked, never used silently. Names that are cut off by their box are matched by their beginning. A name that is not in the staff list is asked once and remembered on that phone.
+- A person has `util` (the Shift column: how much of the shift was used, in %), `ipp`, `defPct` and `units` in the report. Older reports with items and orders still work.
+- Zepto's lists can hold people of other shifts. `elsewhere` in `core.js` finds them by the roster of the day, or because they have numbers in another report of that day. They are shown, and count only when someone taps them. `sameAs` notices when the same photo is sent for two shifts.
+- `minUtil` (20) is the least Shift % for a packer's shift to count for the prize: More, Prizes, Usual prizes.
+- Points: packers have 40 for defects (5 less for each 1%) and 30 for IPP against the best in the shift. Putaway is ranked by quantity alone. The best incharge comes from the defects, the IPP against the store's target, and how many packers reached the least Shift %. Only what is in the report counts.
+- These reports have no orders. Orders, late orders and stock can still be typed under Other numbers. Without orders the profit waits for Zepto's bill.
+- `test/mkzepto.py` draws such reports with made-up people. `test/zepto.test.mjs`, `test/readzepto.py` and `test/zepto.py` check all of this.
+
 ## Report photos
+
+- This is for other sheets and photos, with items and orders.
 
 - `photoRows` in `core.js` uses the place of each word, so a number that could not be read leaves an empty box and never moves the others. The photo is read three times, and `vote` marks each number that did not come out the same.
 
@@ -144,7 +157,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 ## Prizes and minimum targets
 
 - Weekly, Monday to Sunday. Night shift: 2 packers and 2 putaway people win. Other shifts: 3 and 3, or 5 when the shift has only packers. Best shift incharge of all shifts wins one prize.
-- A minimum target can be set for each team, and for one shift of one store. Below it there is no prize. A change starts on a Monday, so a finished week never changes.
+- A minimum target can be set for each team, and for one shift of one store. Below it there is no prize. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
 
 ## Shared touch parts
 

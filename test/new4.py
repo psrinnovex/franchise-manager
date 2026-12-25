@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     wb.save('/tmp/own.xlsx'); o.set_input_files('#sheetfile','/tmp/own.xlsx'); o.wait_for_selector('.gap',timeout=20000); g=o.inner_text('.gap'); n=json.loads(psql(f"select coalesce(data->'proof'->'Morning','[]') from docs where id='x1_{d}'")); ok('the owner’s file is kept as proof too',len(n)>=1 and n[-1]['n']=='own.xlsx',n); ok('numbers are in the boxes',o.input_value(f"[id='p-{pk[0]['id']}-items']")=='900'); ok('missing boxes are counted and named','still empty' in g and 'Late orders' in g or 'more' in g,g); ok('and marked',o.locator('input.miss').count()>5); snap(o,'q12_gaps')
     o.click('.gapc button >> nth=0'); o.wait_for_timeout(500); ok('tapping one goes to its box',o.evaluate("document.activeElement.classList.contains('miss')")); o.keyboard.type('0'); ok('it goes off the list once typed',not o.evaluate("document.activeElement.classList.contains('miss')"))
     for i in o.evaluate("[...document.querySelectorAll('input.miss')].map(x=>x.id)"): o.fill(f"[id='{i}']",'0')
-    ok('all filled: nothing is missing','Nothing is missing' in o.inner_text('#gaps')); o.click('[data-do=savereport]'); o.wait_for_timeout(600)
+    ok('all filled: only the putaway report is still to come',o.locator('input.miss').count()==0 and 'still empty' not in o.inner_text('#gaps') and 'Putaway report\nNot added yet' in o.inner_text('.zst'),o.inner_text('.zst')); o.click('[data-do=savereport]'); o.wait_for_timeout(600)
     if o.locator('#dlg[open]').count(): o.click('#dlg .main')
     o.wait_for_selector('#toast:has-text("Report saved")',timeout=8000)
     # bulk by the owner: also proof for each shift
