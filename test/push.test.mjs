@@ -1,0 +1,16 @@
+// The numbers printed in RFC 8291, section 5 and appendix A: our packing must give exactly the same message.
+import { seal, u8, b64, newKeys, send } from '../online/functions/join/push.js'; import http from 'node:http'; import crypto2 from 'node:crypto';
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : x); };
+const asPub = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8', asPriv = 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', ua = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth = 'BTBZMqHH6r4Tts7J_aSIgg', salt = 'DGv6ra1nlYgDCS1FRnbzlw';
+const raw = u8(asPub), jwk = { kty: 'EC', crv: 'P-256', x: b64(raw.slice(1, 33)), y: b64(raw.slice(33)) }, E = { name: 'ECDH', namedCurve: 'P-256' };
+const pair = { publicKey: await crypto.subtle.importKey('jwk', jwk, E, true, []), privateKey: await crypto.subtle.importKey('jwk', { ...jwk, d: asPriv }, E, true, ['deriveBits']) };
+const want = 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN';
+const got = b64(await seal('When I grow up, I want to be a watermelon', ua, auth, { salt: u8(salt), pair })); ok('the locked message is the one in the standard, letter for letter', got === want, got);
+// The pass that says who sent it, checked with another library.
+let seen, status = 201; const srv = http.createServer((q, s) => { const c = []; q.on('data', d => c.push(d)); q.on('end', () => { seen = { h: q.headers, b: Buffer.concat(c) }; s.writeHead(status); s.end('x'); }); }); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const at = `http://127.0.0.1:${srv.address().port}`;
+const k = await newKeys(), opt = { from: 'https://example.org', ttl: 60 }, to = { endpoint: `${at}/p/1`, p256dh: ua, auth }; ok('a phone takes it', (await send(to, { t: 'x' }, k, opt)) === 'ok');
+const m = /^vapid t=([\w-]+\.[\w-]+)\.([\w-]+), k=([\w-]+)$/.exec(seen.h.authorization), p = JSON.parse(Buffer.from(m[1].split('.')[1], 'base64url')), rp = Buffer.from(k.pub, 'base64url'), pub = crypto2.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: rp.subarray(1, 33).toString('base64url'), y: rp.subarray(33).toString('base64url') }, format: 'jwk' });
+ok('the pass is signed by our key', m[3] === k.pub && crypto2.verify('sha256', Buffer.from(m[1]), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(m[2], 'base64url')) && !crypto2.verify('sha256', Buffer.from(m[1] + 'x'), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(m[2], 'base64url')));
+ok('it is for that push service only, and ends within a day', p.aud === at && p.exp > Date.now() / 1000 && p.exp < Date.now() / 1000 + 86400 && p.sub === opt.from && seen.h['content-encoding'] === 'aes128gcm' && seen.h.ttl === '60' && seen.h.urgency === 'high', p);
+ok('the words cannot be read on the way', !seen.b.includes('"t"')); for (const [c, w] of [[410, 'gone'], [404, 'gone'], [429, 'later'], [500, 'later'], [403, 'later']]) { status = c; ok(`${c} means ${w}`, (await send(to, { t: 'x' }, k, opt)) === w); }
+srv.close(); ok('no answer means later', (await send(to, { t: 'x' }, k, opt)) === 'later'); console.log(bad ? `${bad} FAILED` : 'ALL PASS');

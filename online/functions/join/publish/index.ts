@@ -1,4 +1,4 @@
-setTimeout(async () => console.log('code', (await hash([load, feeds, rostered, proof, extra, rosterPhotos, handle].map(f => f.toString().replace(/[^A-Za-z0-9_$.=<>!&|?:+-]/g, '')).join(''))).slice(0, 12)), 0);
+setTimeout(async () => console.log('code', (await hash([load, feeds, rostered, proof, extra, rosterPhotos, push, handle].map(f => f.toString().replace(/[^A-Za-z0-9_$.=<>!&|?:+-]/g, '')).join(''))).slice(0, 12)), 0);
 setTimeout(async () => { const s = core.toString(), a = []; for (let i = 0; i < s.length; i += 400) a.push((await hash(s.slice(i, i + 400))).slice(0, 4)); console.log('parts', s.length, a.join(' ')); }, 0);
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { core } from './core.js'; const C = core();
@@ -99,6 +99,23 @@ async function rosterPhotos(admin, C, m, boss, b) {
   const L = await list(), x = L.find(y => y.p === String(b.path || '')); if (!x || (!owner && x.who !== me)) return { error: 'file' };
   if (b.do === 'put-done') return { ok: true, list: L }; const { error } = await box.remove([x.p]); return error ? { error: 'busy' } : { ok: true, list: L.filter(y => y !== x) };
 }
+// Alerts that wait for a phone. The database calls this the moment something happened, with a word only it and the service know.
+// What a phone gets: the words in that person's language, and the screen that a tap opens. It is locked for that phone.
+async function push(rpc, C, k) {
+  let n = 0, keys = null; const from = 'https://pshr-franchise-manager.netlify.app';
+  for (let round = 0; round < 10; round++) {
+    const got = await rpc('push_take', { k, n: 100 }); if (got.error) return got; if (!got.list.length) break;
+    keys ||= await rpc('push_keys', { p: null, v: null }); if (!keys.pub) return { error: 'busy' };
+    const sent = [], dead = new Set(), one = async x => {
+      const [t, b] = C.say(x.lang, x.kind, x.d), ttl = { start: 3000, repdue: 21600, morning: 21600 }[x.kind] || 172800, late = Date.now() - x.at > ttl * 1000;
+      const r = late ? 'ok' : await C.send(x.to, { t: String(t).slice(0, 120), b: String(b).slice(0, 240), app: x.app, a: x.a, go: x.go, tag: C.tagOf(x.kind, x.go) || `a${x.a}`, hot: x.hot, quiet: x.quiet, at: x.at, n: x.n, l: x.lang }, keys, { from, ttl, urgency: x.kind === 'morning' ? 'normal' : 'high' });
+      if (r === 'ok') { sent.push(x.id); n++; } else if (r === 'gone') dead.add(x.to.endpoint);
+    };
+    for (let i = 0; i < got.list.length; i += 20) await Promise.all(got.list.slice(i, i + 20).map(one));
+    const d = await rpc('push_done', { k, sent, dead: [...dead] }); if (d.error) return d; if (got.list.length < 100) break;
+  }
+  return { ok: true, n };
+}
 const lately = new Map();   // one store is worked out at most once in 10 seconds when phones ask
 
 async function handle(req, admin, visitor, C) {
@@ -108,6 +125,10 @@ async function handle(req, admin, visitor, C) {
   const rpc = async (f, a) => { const { data, error } = await admin.rpc(f, a); if (error) { console.error(f, error.message); return { error: 'busy' }; } return data; };
   const user = async () => { const t = (req.headers.get('authorization') || '').replace(/^Bearer /i, ''); if (!t) return null; const { data } = await admin.auth.getUser(t); return data && data.user; };
   const enter = async (email, password) => { const { data: s, error } = await visitor.auth.signInWithPassword({ email, password }); if (error) { console.error('signIn', error.code); return J({ error: 'busy' }, 500); } return J({ ok: true, access_token: s.session.access_token, refresh_token: s.session.refresh_token }); };
+
+  if (b.do === 'push') { const x = /^[0-9a-f]{64}$/.test(b.k || '') ? await push(rpc, C, b.k) : { error: 'key' }; return J(x, x.error ? (x.error === 'key' ? 403 : 500) : 200); }
+  // The public half of the sending keys. A phone needs it to turn alerts on. The first time, the service makes the pair.
+  if (b.do === 'push-key') { if (!(await user())) return J({ error: 'login' }, 401); let k = await rpc('push_keys', { p: null, v: null }); if (!k.error && !k.pub) { const m = await C.newKeys(); k = await rpc('push_keys', { p: m.pub, v: m.priv }); } return k.pub ? J({ ok: true, key: k.pub }) : J({ error: 'busy' }, 500); }
 
   // The owner makes a login for one person, or a new password. The owner sees the first password once, to copy and hand over.
   if (b.do === 'make') {

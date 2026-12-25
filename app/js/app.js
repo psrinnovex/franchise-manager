@@ -2,6 +2,7 @@
 import { box, onChange, start, needMonth } from './data.js';
 import { V, A, ui, $, esc, ic, opt, stores, render, go, confirm, toast, mayNot } from './ui.js';
 import { openCount } from './today.js';
+import './alerts-view.js';
 import * as hist from './nav.js';
 import './report.js';
 import './check.js';
@@ -24,7 +25,7 @@ import { waiting, watchTick } from './team.js';
 const MENU = [['today', 'Today', 'today'], ['report', 'Report', 'report'], ['staff', 'Staff', 'staff'], ['money', 'Money', 'money'], ['more', 'More', 'more']];
 const MANAGER = [MENU[0], MENU[1], ['compare', 'Compare', 'compare'], MENU[2], MENU[4]];
 const LOOK = MENU.map(m => (m[0] === 'report' ? ['day', 'Reports', 'report'] : m));
-const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff', desk: 'more', ticket: 'more', support: 'staff', exits: 'staff', leave: 'staff', roster: 'staff', biz: 'more', paidlist: 'money', many: 'staff', attup: 'staff' };
+const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff', desk: 'more', ticket: 'more', support: 'staff', exits: 'staff', leave: 'staff', roster: 'staff', alerts: 'more', biz: 'more', paidlist: 'money', many: 'staff', attup: 'staff' };
 
 const OUT = ['loading', 'error', 'locked', 'new'];
 V.frame = () => {

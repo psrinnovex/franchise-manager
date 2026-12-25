@@ -6,7 +6,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `app/` is the app itself. `online/` holds the login screens, database rules and the joining service.
 - `online/build.sh <project url> <publishable key>` rebuilds `online/dist`; copy it over `site/`.
 - `online/db/schema.sql` is the database: tables and who may read what.
-- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes.
+- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. From version 3.0 they can show alerts.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy.
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
@@ -15,7 +15,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql` and `010-roster-marks.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql` and `011-alerts.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text. Before **Deploy updates**, press Ctrl+End and Ctrl+G: the position must be the length of `publish/core.js`. Then open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -109,6 +109,17 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 ## Help desk
 
 - Table `help`. Staff ask in their app; the store manager and owners answer. "Only the owners can see this" hides it from the manager. `test/attack4.mjs` and `test/attack5.mjs` try to break these rules.
+
+## Alerts on the phone
+
+- No Firebase and nothing to pay. The service sends with the open Web Push standard (`online/functions/join/push.js`). The phone's own browser maker carries the message (Google for Chrome, Apple for iPhone), locked so that only that phone can read it.
+- `011-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN.
+- `private.remind()` runs every 10 minutes with `pg_cron`: a shift that starts in an hour, a shift report or roster that is missing, licences, tasks, salary day, and one line in the morning. It works inside the database, so it uses none of the free calls. It also sends again what did not reach a phone, and removes alerts after 60 days.
+- The words are in `app/js/alert-text.js`, in four languages. After a change there, publish the service again.
+- The service makes its own pair of sending keys the first time, and the database keeps them. If they are lost, everyone has to turn alerts on again.
+- `online/web/alerts.js` is the phone's side, and `sw.js` shows the alert and opens the right screen. Each app has its own scope (`/owner`, `/staff`), because Android uses it to find the app that shows the alert.
+- Android 13 and newer: Chrome asks the installed app for the permission, so the APK needs `Alerts.java`. Older APKs are told to update. The site offers `/store-staff.apk` and `/store-owner.apk` only when they are the new kind. iPhones need iOS 16.4 or newer and the app on the Home Screen.
+- `test/push.test.mjs` checks the locking with the numbers of the standard, `test/attack9.mjs` who gets what and the clock, `test/alerts.py` the screens and taps.
 
 ## Prizes and minimum targets
 

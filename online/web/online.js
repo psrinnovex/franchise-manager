@@ -5,12 +5,15 @@ import { tr, LANGS } from './lang.js';
 import { esc, ic, toast, saveBlob, $ } from './ui.js';
 import { proofBox } from './proof.js';
 import * as nav from './nav.js';
+import { phoneAlerts, whichApp } from './alerts.js';
+import { readGo } from './alert-go.js';
 
 // The Owner app opens /owner and the Staff app opens /staff. Each keeps its own login, so both can be on one phone.
 const app = document.documentElement.dataset.app || '';
 const { url, key } = window.FM, sb = createClient(url, key, { auth: { storageKey: app === 'staff' ? 'fm-staff' : 'fm-login', detectSessionInUrl: false } }), root = $('#me');
 const code = (/[#&]join=([A-Za-z0-9_-]{32,64})/.exec(location.hash) || [])[1]; if (code) history.replaceState(null, '', location.pathname);
-addEventListener('hashchange', () => /[#&]join=/.test(location.hash) && location.reload());   // a link tapped while this page is already open
+whichApp(app); let later = readGo((/[#&]go=([^&]+)/.exec(location.hash) || [])[1]); if (later) history.replaceState(null, '', location.pathname);   // opened by a tap on an alert
+addEventListener('hashchange', () => /[#&](join|go)=/.test(location.hash) && location.reload());   // a link tapped while this page is already open
 let lang = 0; try { lang = Math.max(0, LANGS.findIndex(l => l[0] === localStorage.getItem('staff-lang'))); } catch {}
 const t = k => tr(lang, k), staffMode = on => document.body.classList.toggle('staff', on);
 const door = (art, h, body) => { staffMode(true); root.lang = LANGS[lang][0]; root.innerHTML = `<main class="mview"><header class="mhero t-other" style="--c:#097d70"><h1>${h}</h1><img src="art/${art}.webp" alt=""></header>${body}</main>`; };
@@ -88,7 +91,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; re
 let fresh1 = false, last = 0; const seen = what => { if (what === 'open' && Date.now() - last < 18e5) return; last = Date.now(); return sb.rpc('seen', { a: document.body.classList.contains('staff') ? 'staff' : 'owner', what }).then(() => {}, () => {}); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && last) seen('open'); });
 const DROP = 'fm-logins-', forget = () => { try { Object.keys(localStorage).filter(k => k.startsWith(DROP)).forEach(k => localStorage.removeItem(k)); } catch {} };   // first passwords not yet used, kept on the phone that made them
-async function logout() { if (app !== 'staff') forget(); await Promise.race([seen('out'), new Promise(r => setTimeout(r, 1500))]); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); }
+let alerts = null; async function logout() { if (app !== 'staff') forget(); if (alerts && alerts.state() === 'on') await Promise.race([alerts.off(), new Promise(r => setTimeout(r, 2500))]); await Promise.race([seen('out'), new Promise(r => setTimeout(r, 1500))]); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); }
 
 let uid = '';
 async function enter() {
@@ -108,11 +111,12 @@ async function enter() {
 /* ---------- one person's app: it can only ever fetch their own record ---------- */
 async function staff(id, who) {
   staffMode(true); seen(fresh1 ? 'in' : 'open');
-  const { me, openMe, refreshMe } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
+  const { me, openMe, refreshMe, openAlert } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
   const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
   me.logout = logout; me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
-  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; } else refreshMe(); };
+  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; if (later) { const g = later; later = null; const wait = n => (n && g.v === 'ticket' && !got.tickets ? setTimeout(() => wait(n - 1), 100) : openAlert(g)); wait(30); } } else refreshMe(); };
+  alerts = me.alerts = phoneAlerts({ sb, call, app: 'staff', uid, lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }); alerts.open = openAlert; alerts.start();
   // At the start of a new week or month, or after an update of the app, the record is worked out again.
   let asked = 0; const stale = f => { return !f || !f.rules || !f.rules.prizes || f.pm !== C.payMonth(f.rules, C.iso(new Date())) || (f.week[0] || {}).from !== C.weekStart(C.iso(new Date())); };
   const renew = () => { if (stale(me.feed) && Date.now() - asked > 6e5) { asked = Date.now(); call({ do: 'refresh' }); } };
@@ -184,9 +188,10 @@ async function owner(boss, who, own = {}) {
   box.cloud.desk = deskOf(window.STORE_DB); box.cloud.roster = (store, week, part, marks, codes) => call({ do: 'roster-save', store, week, part, marks, codes });
   box.cloud.owner = { list: async () => { const { data, error } = await sb.rpc('owner_list'); return error ? [] : data; }, set: async (who, lvl, st) => !(await sb.rpc('owner_set', { who, lvl, st: st || null })).error, drop: async who => !(await sb.rpc('owner_drop', { who })).error,
     // The link holds a random code. Only its fingerprint is kept, so the link cannot be read back later.
-    link: async (lvl, st) => { const b = crypto.getRandomValues(new Uint8Array(32)), c = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(x => x.toString(16).padStart(2, '0')).join(''), { error } = await sb.rpc('owner_link', { h, lvl, st: st || null }); return error ? '' : `${location.origin}/owner#join=${c}`; } }; box.install = install; box.uid = uid; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
+    link: async (lvl, st) => { const b = crypto.getRandomValues(new Uint8Array(32)), c = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(x => x.toString(16).padStart(2, '0')).join(''), { error } = await sb.rpc('owner_link', { h, lvl, st: st || null }); return error ? '' : `${location.origin}/owner#join=${c}`; } }; box.install = install; box.uid = uid; const { openGo } = await import('./alerts-view.js'); alerts = box.cloud.alerts = phoneAlerts({ sb, call, app: 'owner', uid, lang: () => 0, changed: () => render() }); alerts.open = openGo; await import('./app.js'); alerts.start(); if (later) { openGo(later); later = null; } repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
   const see = A.person; A.person = el => { see(el); load(); };
 }
 sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT' && document.body.dataset.in) location.reload(); });
 code ? joining() : enter();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Each app has its own helper in the background, so that an alert shows with the name of that app. The old shared one goes.
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js', { scope: app ? `/${app}` : '/' }).then(async r => { if (!app) return; for (const x of await navigator.serviceWorker.getRegistrations()) if (x !== r && new URL(x.scope).pathname === '/') await x.unregister(); }).catch(() => {});
