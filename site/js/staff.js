@@ -1,5 +1,6 @@
 // Staff: ranking and incentives, attendance, the staff list, each person's salary, and warnings.
 import * as C from './core.js';
+import { whereIs } from './place.js';
 import { box, put, remove, newId } from './data.js';
 import { exitChip, onNotice } from './leave.js';
 import { supportForm } from './support.js';
@@ -74,7 +75,7 @@ function staffForm(p) {
   if (p && C.isSupport(p)) return supportForm(p);
   const id = p ? p.id : newId(); let more = {}; const v = { ...(p || { storeId: (oneStore() || {}).id, team: 'packer', shift: '', joined: today() }), mode: 'monthly' }, own = !p && box.admin;
   form({ title: p ? p.name : 'Add a person', tip: p ? '' : 'For housekeeping staff and security guards, use Housekeeping, security on the People page.', v, f: [
-    { k: 'name', l: 'Name', req: true, wide: true }, ...(box.admin ? [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), wide: true }] : []), { k: 'team', l: 'Team', t: 'select', o: C.TEAMS.filter(t => !C.SUPPORT.includes(t)).map(t => [t, C.TEAM_ONE[t]]) }, { k: 'shift', l: 'Usual shift', t: 'select', o: [['', 'By roster'], ...allShifts().map(s => [s, s])] }, { k: 'phone', l: 'Mobile number' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])] },
+    { k: 'name', l: 'Name', req: true, wide: true }, ...(box.admin ? [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), wide: true, say: id => whereIs(box.D, id) || 'No address yet. Add it in Stores, targets.' }] : []), { k: 'team', l: 'Team', t: 'select', o: C.TEAMS.filter(t => !C.SUPPORT.includes(t)).map(t => [t, C.TEAM_ONE[t]]) }, { k: 'shift', l: 'Usual shift', t: 'select', o: [['', 'By roster'], ...allShifts().map(s => [s, s])] }, { k: 'phone', l: 'Mobile number' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])] },
     { k: 'joined', l: 'Joined on', t: 'date' }, { k: 'code', l: 'Zepto ID or name', h: 'As it shows in Zepto’s files, if different' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number', h: 'Bonus included. You can add more later' }] : []),
     { k: 'hp', t: 'head', l: 'About the person', h: 'You can leave these empty and add them later. Photos of the Aadhaar and PAN fill them by themselves.' }, { k: 'parent', l: 'Father’s, mother’s or spouse’s name', wide: true }, { k: 'parentOf', l: 'Who is it', t: 'select', o: PARENT }, { k: 'gender', l: 'Gender', t: 'select', o: SEX }, { k: 'born', l: 'Date of birth', t: 'date', wide: true }, { k: 'address', l: 'Home address', t: 'textarea' }, { k: 'edu', l: 'Education', p: 'SSLC, PUC, degree' }, { k: 'skill', l: 'Skill level', t: 'select', o: [['', 'Not chosen'], ['US', 'Unskilled'], ['SS', 'Semi-skilled'], ['S', 'Skilled'], ['HS', 'Highly skilled']], h: 'For the employee register and the minimum wage. Ask your CA which one fits each job.' },
   ],

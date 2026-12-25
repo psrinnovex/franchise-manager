@@ -1,5 +1,6 @@
 // Housekeeping staff and security guards. They have no app: the manager and the owners mark their days here.
 import * as C from './core.js';
+import { whereIs } from './place.js';
 import { box, put, newId, saveDay, needMonth } from './data.js';
 import { V, A, ui, esc, inr, n0, day, dayName, ic, stores, oneStore, empty, form, close, go, render, save, toast, today, seg, team, monthSelect, monthName, plural, opt, $, hint, tabs, paged, clock12 } from './ui.js';
 import { TYPE, ST } from './desk.js';
@@ -47,8 +48,8 @@ function issueTab(s, L) {
 export function supportForm(p) {
   const id = p ? p.id : newId(), v = { ...(p || { storeId: (oneStore() || {}).id, team: ui.supTeam || 'house', joined: today(), from: '08:00', to: '17:00' }), mode: 'monthly' }, own = !p && box.admin, many = box.admin && stores().length > 1, phone = { k: 'phone', l: 'Mobile number' };
   form({ title: p ? p.name : 'Housekeeping or security', intro: p ? '' : 'No app and no login for them.', v, f: [
-    { k: 'name', l: 'Name', req: true, wide: true }, { k: 'team', l: 'Work', t: 'select', o: C.SUPPORT.map(t => [t, C.TEAM_ONE[t]]) }, many ? { k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]) } : phone,
-    { k: 'from', l: 'Work starts', t: 'time' }, { k: 'to', l: 'Work ends', t: 'time' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...DAYS.map((d, i) => [String(i), d])] }, { k: 'joined', l: 'Joined on', t: 'date' }, ...(many ? [phone] : []), { k: 'agency', l: 'Agency, if any', wide: !many, p: many ? 'Company name' : 'Name of the company they come from' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number' }] : [])],
+    { k: 'name', l: 'Name', req: true, wide: true }, ...(many ? [{ k: 'storeId', l: 'Store', t: 'select', wide: true, o: stores().map(s => [s.id, s.name]), say: id => whereIs(box.D, id) || 'No address yet. Add it in Stores, targets.' }] : []), { k: 'team', l: 'Work', t: 'select', o: C.SUPPORT.map(t => [t, C.TEAM_ONE[t]]) }, phone,
+    { k: 'from', l: 'Work starts', t: 'time' }, { k: 'to', l: 'Work ends', t: 'time' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...DAYS.map((d, i) => [String(i), d])] }, { k: 'joined', l: 'Joined on', t: 'date' }, { k: 'agency', l: 'Agency, if any', wide: true, p: 'Name of the company they come from' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number' }] : [])],
   done: async v => { const { mode, amount, ...s } = v; ui.supTeam = v.team; if (await save(async () => { await put('staff', id, { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s, shift: '' }); if (own && amount) await put('pay', id, { mode, amount, att: null, ot: null, pf: false, esi: false }); }, p ? 'Saved' : 'Added')) { close(); render(true); } } });
 }
 A.addsupport = () => (stores().length ? supportForm(null) : toast('Add a store first', true));

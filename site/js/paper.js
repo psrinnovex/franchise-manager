@@ -12,7 +12,8 @@ export async function newDoc(land) {
   return { d, table: o => autoTable(d, o) };
 }
 const say = (d, t, x, y, { size = 10, bold, color = INK, align, max } = {}) => { d.setFont('Anek', bold ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(...color); d.text(plain(t), x, y, { ...(align ? { align } : {}), ...(max ? { maxWidth: max } : {}) }); };
-export function pageHead(d, title, sub, right = '') { const W = d.internal.pageSize.getWidth(); d.setFillColor(...BRAND); d.rect(0, 0, W, 24, 'F'); say(d, title, 12, 11.5, { size: 17, bold: true, color: [255, 255, 255] }); say(d, sub, 12, 18.5, { size: 10, color: [231, 222, 250] }); if (right) say(d, right, W - 12, 11.5, { size: 11, bold: true, color: [255, 255, 255], align: 'right' }); return 32; }
+// `where` is the store's address, for the papers that a person gets when they leave.
+export function pageHead(d, title, sub, right = '', where = '') { const W = d.internal.pageSize.getWidth(); d.setFont('Anek', 'normal'); d.setFontSize(9); const at = where ? d.splitTextToSize(plain(where), W - 24).slice(0, 3) : [], more = at.length ? at.length * 4.2 + 1.3 : 0; d.setFillColor(...BRAND); d.rect(0, 0, W, 24 + more, 'F'); at.forEach((l, i) => say(d, l, 12, 23.6 + i * 4.2, { size: 9, color: [231, 222, 250] })); say(d, title, 12, 11.5, { size: 17, bold: true, color: [255, 255, 255] }); say(d, sub, 12, 18.5, { size: 10, color: [231, 222, 250] }); if (right) say(d, right, W - 12, 11.5, { size: 11, bold: true, color: [255, 255, 255], align: 'right' }); return 32 + more; }
 export function pageFeet(d, left) { const n = d.getNumberOfPages(), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(); for (let i = 1; i <= n; i++) { d.setPage(i); say(d, left, 12, H - 7, { size: 8, color: MUT }); say(d, `Page ${i} of ${n}`, W - 12, H - 7, { size: 8, color: MUT, align: 'right' }); } }
 // cols: [{h, w, a: 'right'|'center'}], rows: [[...]], foot: [...]
 export function grid(P, y, { cols, rows, foot, size = 8.5, marks, head, tight }) {
@@ -51,7 +52,7 @@ export async function payslips(rows, who) {
 const long = v => (typeof v === 'number' ? new Date(v) : C.toDate(v)).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), monN = m => C.toDate(m + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 // The full and final settlement: what each month gave, the notice, and the amount paid.
 export async function settlement(f, w) {
-  const P = await newDoc(), { d } = P, W = 210; let y = pageHead(d, 'Full and final settlement', `${w.store}. Operated by Mr. ${w.owner}, franchise partner of Zepto`);
+  const P = await newDoc(), { d } = P, W = 210; let y = pageHead(d, 'Full and final settlement', `${w.store}. Operated by Mr. ${w.owner}, franchise partner of Zepto`, '', w.address);
   say(d, w.name, 12, y + 4, { size: 18, bold: true }); say(d, w.job, 12, y + 10, { size: 10.5, color: MUT }); y += 17;
   const x = w.exit, L = [['Joined', w.joined && long(w.joined)], ['Last day', long(w.left)], ['How', x ? C.LEAVE[x.how] : ''], ['PAN', w.pan && C.hide(w.pan)], ['Bank account', w.acct && C.hide(w.acct)], [f.paid ? 'Paid on' : 'Pay by', long(f.paid || f.by)], ['Paid by', f.paid && [C.HOW[w.how], w.ref].filter(Boolean).join(', ')]].filter(q => q[1]);
   L.forEach(([k, v], j) => { const X = 12 + (j % 3) * 62, yy = y + Math.floor(j / 3) * 11; say(d, k, X, yy, { size: 8.5, color: MUT }); say(d, v, X, yy + 5, { size: 10.5, bold: true }); }); y += Math.ceil(L.length / 3) * 11 + 3;
@@ -64,7 +65,7 @@ export async function settlement(f, w) {
   pageFeet(d, 'Private. For this person only.'); return new Uint8Array(d.output('arraybuffer'));
 }
 export async function relieving(w) {
-  const { d } = await newDoc(), W = 210, he = w.title === 'Ms.' || w.title === 'Mrs.' ? ['She', 'her'] : w.title === 'Mr.' ? ['He', 'his'] : ['They', 'their'], x = w.exit; let y = pageHead(d, 'Relieving and experience letter', `${w.store}. Operated by Mr. ${w.owner}, franchise partner of Zepto`) + 6;
+  const { d } = await newDoc(), W = 210, he = w.title === 'Ms.' || w.title === 'Mrs.' ? ['She', 'her'] : w.title === 'Mr.' ? ['He', 'his'] : ['They', 'their'], x = w.exit; let y = pageHead(d, 'Relieving and experience letter', `${w.store}. Operated by Mr. ${w.owner}, franchise partner of Zepto`, '', w.address) + 6;
   const p = t => { d.setFont('Anek', 'normal'); d.setFontSize(12); const L = d.splitTextToSize(plain(t), W - 40); L.forEach((l, i) => say(d, l, 20, y + i * 6.2, { size: 12 })); y += L.length * 6.2 + 5; };
   say(d, `Date: ${long(w.today)}`, W - 20, y, { size: 11, align: 'right' }); y += 14; say(d, 'To whom it may concern', 20, y, { size: 13, bold: true }); y += 11;
   p(`This is to certify that ${[w.title, w.name].filter(Boolean).join(' ')} worked with us as ${/^[aeiou]/i.test(w.job) ? 'an' : 'a'} ${w.job} at ${w.store}${w.address ? `, ${w.address}` : ''}, from ${long(w.joined)} to ${long(w.left)}.`);

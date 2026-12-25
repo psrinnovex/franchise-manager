@@ -289,3 +289,4 @@ body.staff .chf{left:50%;right:auto;transform:translateX(-50%);width:min(100%,56
 .rv{text-align:right;white-space:pre-line;max-width:70%}
 textarea.read,select.read{border-color:#e6b400!important;box-shadow:0 0 0 2px rgba(255,210,30,.55)!important}
 .foot label.btn{flex:1 0 100%}.pays .mid{padding-inline:0}
+.where{display:grid;grid-template-columns:20px minmax(0,1fr);gap:7px;margin-top:6px;line-height:1.4}.where svg{width:19px;height:19px;margin-top:1px}.where span{overflow-wrap:anywhere}.where .link{min-height:30px;display:inline}#f-address{min-height:82px}
