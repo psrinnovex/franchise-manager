@@ -50,6 +50,9 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
 // 5. The WhatsApp form comes back and is read correctly
 { const now = new Date(2026, 11, 24, 20, 45), D = sample(now), st = D.stores[0]; let f = C.reportForm(D, st, '2026-12-24', 'Morning');
   const pk = D.staff.filter(s => s.storeId === 's1' && s.shift === 'Morning' && s.team === 'packer');
+  assert.match(f, /PACKERS \(shift %, IPP, defect %/); const z = C.readForm(D, st, f.replace(`${pk[0].name}: `, `${pk[0].name}: 36%, 268, 0%`).replace(`${pk[1].name}: `, `${pk[1].name}: 58 139 12.5`)); assert.deepEqual(z.people[pk[0].id], { a: 'P', util: 36, ipp: 268, defPct: 0 }); assert.deepEqual(z.people[pk[1].id], { a: 'P', util: 58, ipp: 139, defPct: 12.5 });
+  // A form that was sent out before asked for items, orders and wrong items.
+  f = f.replace(/PACKERS \(.*\)/, 'Late orders: \nStock loss Rs: \nPACKERS (items, orders, wrong)');
   f = f.replace('Late orders: ', 'Late orders: 12').replace('Stock loss Rs: ', 'Stock loss Rs: 1,250').replace(`${pk[0].name}: `, `${pk[0].name}: 1,020, 85, 2`).replace(`${pk[1].name}: `, `${pk[1].name}: A`).replace(`${pk[2].name}: `, `${pk[2].name}: 480 40 1 H`) + '\nUnknown Person: 5, 5, 5';
   const r = C.readForm(D, st, f);
   assert.deepEqual(r.fields, { late: 12, stockLoss: 1250 }); assert.deepEqual(r.people[pk[0].id], { a: 'P', items: 1020, orders: 85, defects: 2 }); assert.equal(r.people[pk[1].id].a, 'A'); assert.deepEqual(r.people[pk[2].id], { a: 'H', items: 480, orders: 40, defects: 1 }); assert.deepEqual(r.unknown, ['Unknown Person']); assert.equal(r.shift, 'Morning'); assert.equal(r.date, '2026-12-24');

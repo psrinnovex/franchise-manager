@@ -74,7 +74,20 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Each number is read twice in different sizes. If the two differ, a third reading decides and the box is marked.
 - An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
 
+## The two shift reports from Zepto
+
+- After each shift the incharge uploads two photos or files: the packer report (Packer, Shift, IPP, Defect) and the putaway report (user, Sum of transactionQty, Grand Total). If one is missed, an owner or manager adds it for that shift in Shift report.
+- `readzepto.js` reads them. `grid.js` finds the boxes, every number is read at least three times, and the putaway numbers must add up to the Grand Total. What is not clear is marked, never used silently. Names that are cut off by their box are matched by their beginning. A name that is not in the staff list is asked once and remembered on that phone.
+- A person has `util` (the Shift column: how much of the shift was used, in %), `ipp`, `defPct` and `units` in the report. Older reports with items and orders still work.
+- Zepto's lists can hold people of other shifts. `elsewhere` in `core.js` finds them by the roster of the day, or because they have numbers in another report of that day. They are shown, and count only when someone taps them. `sameAs` notices when the same photo is sent for two shifts.
+- `minUtil` (20) is the least Shift % for a packer's shift to count for the prize: More, Prizes, Usual prizes.
+- Points: packers have 40 for defects (5 less for each 1%) and 30 for IPP against the best in the shift. Putaway is ranked by quantity alone. The best incharge comes from the defects, the IPP against the store's target, and how many packers reached the least Shift %. Only what is in the report counts.
+- These reports have no orders. Orders, late orders and stock can still be typed under Other numbers. Without orders the profit waits for Zepto's bill.
+- `test/mkzepto.py` draws such reports with made-up people. `test/zepto.test.mjs`, `test/readzepto.py` and `test/zepto.py` check all of this.
+
 ## Report photos
+
+- This is for other sheets and photos, with items and orders.
 
 - `photoRows` in `core.js` uses the place of each word, so a number that could not be read leaves an empty box and never moves the others. The photo is read three times, and `vote` marks each number that did not come out the same.
 
@@ -113,7 +126,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 ## Prizes and minimum targets
 
 - Weekly, Monday to Sunday. Night shift: 2 packers and 2 putaway people win. Other shifts: 3 and 3, or 5 when the shift has only packers. Best shift incharge of all shifts wins one prize.
-- A minimum target can be set for each team, and for one shift of one store. Below it there is no prize. A change starts on a Monday, so a finished week never changes.
+- A minimum target can be set for each team, and for one shift of one store. Below it there is no prize. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
 
 ## Shared touch parts
 
