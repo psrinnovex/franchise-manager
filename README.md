@@ -46,6 +46,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 ## The salary month
 - A salary month runs from the 21st to the 20th and has the name of the month it ends in: 21 October to 20 November is November, paid on 6 December. `payEnd` (20) and `payDay` (6) are in More, Rules, Salary. 0 is the calendar month.
+- One day of salary is the base ÷ the real days from the 21st to the 20th: 30, 31, 28 or 29 (`divisor: 'month'`, set in the live rules and confirmed by the owner). `payDays` in `ui.js` gives the number to the screens.
 - A store's salary counts from `store.payFrom` (Stores and targets, "Salary counts from"). Nothing before that day is paid, listed or asked for. BLR-DNKN counts from 21 November 2026.
 - 21 to 30 November 2026 were filled from the roster of 21 December, at the owner's request, because Zepto's report started on 1 December. These marks are in `rosters`, so the report replaces them as soon as it is uploaded.
 - Leave in Zepto's report is not paid (`U`) unless an owner approved it as paid or chose Paid leave on the day.

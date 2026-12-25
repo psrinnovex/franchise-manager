@@ -55,6 +55,9 @@ export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img 
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
 // '21 Nov to 20 Dec 2026'
+// One day of salary is the base ÷ this: the real number of days from the 21st to the 20th, or a fixed number if an owner chose one.
+export const payDays = (m = C.payMonth(box.D.cfg, today())) => (box.D.cfg.divisor === 'month' ? C.datesIn(C.paySpan(box.D.cfg, m)).length : C.num(box.D.cfg.divisor) || 30);
+export const payDaysText = m => (box.D.cfg.divisor !== 'month' ? String(box.D.cfg.divisor) : m ? `${payDays(m)}, the days from ${spanText(m)}` : C.payEnd(box.D.cfg) ? `the days of the salary month, ${C.ordinal(C.payEnd(box.D.cfg) + 1)} to ${C.ordinal(C.payEnd(box.D.cfg))}` : 'the days in the month');
 export const spanText = m => { const { from, to } = C.paySpan(box.D.cfg, m); return `${day(from)} to ${day(to)} ${to.slice(0, 4)}`; };
 const spanned = () => C.payEnd(box.D.cfg) > 0;
 // `salName` is for headings and files: 'December 2026 (21 Nov to 20 Dec 2026)'.
