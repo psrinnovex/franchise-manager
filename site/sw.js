@@ -1,5 +1,5 @@
 // Opens the app quickly on weak internet. App files only: pay, scores and letters are never kept here.
-const C = 'app-b00f7dd42e6c';
+const C = 'app-c8a3979b8af3';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -12,9 +12,9 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json() || {}; } catch {} const app = d.app === 'owner' ? 'owner' : 'staff';
   e.waitUntil((async () => {
-    await self.registration.showNotification(d.t || (app === 'owner' ? 'Store Owner' : 'Store Staff'), { body: d.b || '', tag: d.tag || 'store', renotify: !d.quiet, silent: !!d.quiet, icon: app === 'owner' ? '/icon-192.png' : '/staff-192.png', badge: '/badge-96.png', lang: ['en', 'hi', 'kn', 'te'][d.l] || 'en', timestamp: d.at || Date.now(), requireInteraction: !!d.hot, data: { go: d.go || null, app } });
+    let bad = ''; await self.registration.showNotification(d.t || (app === 'owner' ? 'Store Owner' : 'Store Staff'), { body: d.b || '', tag: d.tag || 'store', renotify: !d.quiet, silent: !!d.quiet, icon: app === 'owner' ? '/icon-192.png' : '/staff-192.png', badge: '/badge-96.png', lang: ['en', 'hi', 'kn', 'te'][d.l] || 'en', timestamp: d.at || Date.now(), requireInteraction: !!d.hot, data: { go: d.go || null, app } }).catch(x => { bad = String((x && x.message) || x).slice(0, 160); });
     try { if (self.navigator.setAppBadge && d.n && app === 'owner') await self.navigator.setAppBadge(d.n); } catch {}
-    for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ fm: 'alert' });
+    for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ fm: 'alert', came: 1, bad });   // an open page then says that it reached the phone
   })());
 });
 // A tap opens the right screen. If the app is on the screen already it goes there, otherwise it is opened.

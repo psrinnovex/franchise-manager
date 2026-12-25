@@ -11,9 +11,12 @@ export function whichApp(app) {
 }
 const inShell = () => { try { return sessionStorage.getItem('fm-shell') === '1'; } catch { return false; } };
 
+// The first Android app: it opened this page, and it does not say ?v=.
+export const firstShell = app => inShell() && !get(`fm-shell-${app}`);
+
 export function phoneAlerts({ sb, call, app, uid, lang, changed }) {
-  const FLAG = `fm-alerts-${app}`, scope = `/${app}`, has = 'serviceWorker' in nav && 'PushManager' in window && 'Notification' in window; let on = false, android = 0, refused = false;
-  const flag = () => { try { return JSON.parse(get(FLAG) || 'null'); } catch { return null; } }, old = () => inShell() && !get(`fm-shell-${app}`) && !(android && android < 13);
+  const FLAG = `fm-alerts-${app}`, scope = `/${app}`, has = 'serviceWorker' in nav && 'PushManager' in window && 'Notification' in window; let on = false, android = 0, chrome = '', refused = false;
+  const flag = () => { try { return JSON.parse(get(FLAG) || 'null'); } catch { return null; } }, old = () => firstShell(app) && !(android && android < 13);
   const me = { info: { fresh: 0, off: [], quiet: app === 'owner', phones: 0, rows: [] }, ios, busy: false };
   me.state = () => (ios && !full() ? 'home' : !has ? 'none' : on && Notification.permission === 'granted' ? 'on' : old() ? 'update' : Notification.permission === 'denied' || refused ? 'blocked' : 'off');
   const worker = async () => { const r = (await nav.serviceWorker.getRegistration(scope)) || null; const ok = r && new URL(r.scope).pathname === scope ? r : await nav.serviceWorker.register('/sw.js', { scope }); if (ok.active) return ok; const w = ok.installing || ok.waiting; await new Promise(res => { if (!w || w.state === 'activated') return res(); w.addEventListener('statechange', () => w.state === 'activated' && res()); setTimeout(res, 8000); }); return ok; };
@@ -30,15 +33,19 @@ export function phoneAlerts({ sb, call, app, uid, lang, changed }) {
   me.load = async () => { const { data, error } = await sb.rpc('alert_list', { ap: app }); if (error || !data) return false; const was = JSON.stringify(me.info); me.info = { ...data, rows: data.rows || [] }; if (nav.setAppBadge && app === 'owner') (me.info.fresh ? nav.setAppBadge(me.info.fresh) : nav.clearAppBadge()).catch(() => {}); if (JSON.stringify(me.info) !== was) changed(); return true; };
   me.set = async (off, quiet) => { const was = me.info; me.info = { ...was, off, quiet }; changed(); const { error } = await sb.rpc('alert_set', { ap: app, o: off, q: quiet }); if (error) { me.info = was; changed(); } return !error; };
   me.read = async (one, upto) => { const F = me.info.rows; me.info = { ...me.info, rows: F.map(x => (x.id === one || (!one && x.id <= upto) ? { ...x, read: true } : x)) }; me.info.fresh = me.info.rows.filter(x => !x.read).length; changed(); await sb.rpc('alert_read', { ap: app, upto: upto || 0, ...(one ? { one } : {}) }).then(() => {}, () => {}); };
-  me.test = async () => { const { data, error } = await sb.rpc('alert_test', { ap: app }); return !error && data === true; };
+  // After a test the page says how far it got: `wait`, `came` (this phone has it and handed it to Android), `bad` (the phone refused to show it) or `late`.
+  me.tried = null; let clock = 0; const step = (s, why) => { clearTimeout(clock); me.tried = { s, why: why || '', at: new Date() }; changed(); };
+  me.test = async () => { step('wait'); const { data, error } = await sb.rpc('alert_test', { ap: app }), ok = !error && data === true; if (!ok) { me.tried = null; changed(); } else if (me.tried.s === 'wait') clock = setTimeout(() => step('late'), 25000); return ok; };
+  // What this phone has, for a screenshot when something does not work.
+  me.about = have => [have && `App ${have}`, android && `Android ${android}`, chrome && `Chrome ${chrome}`].filter(Boolean).join(' · ');
   // Each time the app opens: the phone may have a new address, the person may have changed the language, or got a new password.
   me.start = async () => {
-    try { if (nav.userAgentData) android = parseInt((await nav.userAgentData.getHighEntropyValues(['platformVersion'])).platformVersion, 10) || 0; if (nav.userAgentData && nav.userAgentData.platform !== 'Android') android = 0; } catch {}
+    try { if (nav.userAgentData) android = parseInt((await nav.userAgentData.getHighEntropyValues(['platformVersion'])).platformVersion, 10) || 0; if (nav.userAgentData && nav.userAgentData.platform !== 'Android') android = 0; chrome = ((nav.userAgentData && nav.userAgentData.brands) || []).filter(x => /Chrome|Chromium/.test(x.brand)).map(x => x.version)[0] || ''; } catch {}
     const f = flag(); on = !!f && f.u === uid && has && Notification.permission === 'granted'; changed(); const ok = await me.load(); if (f && f.u !== uid) put(FLAG, null); if (!on) return;
     try { const w = await worker(), s = await w.pushManager.getSubscription(); if (!s || s.endpoint !== f.e || f.l !== lang() || Date.now() - f.t > 3 * 864e5 || (ok && !me.info.phones)) await join(); } catch (e) { console.warn(e); }
   };
   me.lang = () => { const f = flag(); if (on && f && f.l !== lang()) join().catch(e => console.warn(e)); };
-  if (has) nav.serviceWorker.addEventListener('message', e => { if (e.data && e.data.fm === 'alert') { me.load(); if (e.data.go && me.open) me.open(e.data.go); } });
+  if (has) nav.serviceWorker.addEventListener('message', e => { if (e.data && e.data.fm === 'alert') { me.load(); if (e.data.came && me.tried && me.tried.s !== 'came') step(e.data.bad ? 'bad' : 'came', e.data.bad); if (e.data.go && me.open) me.open(e.data.go); } });
   // Someone may have allowed or blocked alerts in the phone's settings and come back.
   let perm = has && Notification.permission; const look = () => { if (has && Notification.permission !== perm) { perm = Notification.permission; refused = false; if (perm === 'granted' && flag()) me.start(); changed(); } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { look(); me.load(); } }); setInterval(() => document.hidden || me.load(), 60000);
