@@ -21,6 +21,9 @@ def choose(p,field,text): p.click(f'.kw:has({field})'); p.wait_for_selector('#kp
 D1=(datetime.date.fromisoformat(T)-datetime.timedelta(days=1)).isoformat() # RESET: this test can run again
 psql(f"alter table docs disable trigger user; update docs set data=(data #- '{{shifts,Morning}}') #- '{{proof,Morning}}' where id='x1_{D1}'; update docs set data=data #- '{{proof,Morning}}' where id in ('x1_2026-11-04','x1_2026-11-05'); update docs set data=data-'goals' where coll='stores' and id='x1'; alter table docs enable trigger user")
 psql("update docs set data=data-'goals' where coll='settings'")
+def pick(p,sel,f):   # the way a person does it: tap, then choose. A page that redraws meanwhile must not lose the file.
+    with p.expect_file_chooser() as fc: p.click(sel)
+    p.evaluate("async()=>(await import('./js/ui.js')).render(true)"); fc.value.set_files(f)
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     shot.URL=U+'owner'; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(700)
@@ -59,7 +62,7 @@ with sync_playwright() as pw:
     wb=openpyxl.Workbook(); ws=wb.active; ws.append(['Date','Shift','Name','Items','Orders','Wrong items'])
     for dd in ('2026-11-04','2026-11-05'):
         for x in pk[:3]: ws.append([datetime.date.fromisoformat(dd),'Morning',x['name'],700,70,1])
-    wb.save('/tmp/bulk2.xlsx'); go(o,'bulkup'); o.set_input_files('[data-ch=bulkfile]','/tmp/bulk2.xlsx'); o.wait_for_selector('text=Found 2 shift reports',timeout=8000); snap(o,'q13_bulk'); o.click('[data-do=bulksave]'); o.wait_for_selector('#toast:has-text("2 reports saved")',timeout=15000); until(o,"!document.querySelector('[data-do=bulksave]')",timeout=15000); ok('bulk file is proof for every shift in it','bulk2.xlsx' in psql("select data->'proof'->'Morning' from docs where id='x1_2026-11-04'") and 'bulk2.xlsx' in psql("select data->'proof'->'Morning' from docs where id='x1_2026-11-05'"))
+    wb.save('/tmp/bulk2.xlsx'); go(o,'bulkup'); pick(o,'label:has([data-ch=bulkfile])','/tmp/bulk2.xlsx'); o.wait_for_selector('text=Found 2 shift reports',timeout=8000); snap(o,'q13_bulk'); o.click('[data-do=bulksave]'); o.wait_for_selector('#toast:has-text("2 reports saved")',timeout=15000); until(o,"!document.querySelector('[data-do=bulksave]')",timeout=15000); ok('bulk file is proof for every shift in it','bulk2.xlsx' in psql("select data->'proof'->'Morning' from docs where id='x1_2026-11-04'") and 'bulk2.xlsx' in psql("select data->'proof'->'Morning' from docs where id='x1_2026-11-05'"))
     # activity log
     go(o,'more'); o.click('.tiles [data-v=logs]'); o.wait_for_selector('.lg',timeout=10000); snap(o,'q14_logs'); ok('25 lines on a page',o.locator('.lg').count()==25,o.locator('.lg').count()); a=o.inner_text('.lg >> nth=0'); o.click('.pgs button:has-text("2")'); until(o,"document.querySelector('.pgs p').textContent.startsWith('26')"); o.wait_for_timeout(600); ok('next page has the next 25',o.locator('.lg').count()==25 and o.inner_text('.lg >> nth=0')!=a)
     o.click('[data-do=logfilter]'); choose(o,'#f-kind','Shift reports'); choose(o,'#f-status','Done'); o.click('#dlg .main'); o.wait_for_timeout(900); x=o.locator('.lg b').all_inner_texts(); ok('filter by type',x and all('report for' in i for i in x),x[:3]); snap(o,'q15_logs_filter'); ok('filters show as chips',o.locator('.fch button').count()==2); o.click('.fch button >> nth=0'); o.wait_for_timeout(700); o.click('.fch button >> nth=0'); o.wait_for_timeout(700)

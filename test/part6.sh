@@ -9,4 +9,6 @@ fr; for t in new.py new2.py many.py; do go $t; done
 fr; for t in new.py new2.py attend.py; do go $t; done
 fr; for t in new.py new2.py attack7.mjs roster.py; do go $t; done
 fr; for t in new.py new2.py new8.py; do go $t; done
+fr; for t in new.py new2.py new7.py; do go $t; done
+fr; for t in new.py new2.py new9.py; do go $t; done
 for t in attack.mjs attack2.mjs real.start.py two.py apps.py; do fr; go $t; done; echo PART6 DONE
