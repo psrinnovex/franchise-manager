@@ -71,6 +71,9 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 ## Papers read from photos
 
 - `readid.js` finds the numbers on a PAN card, Aadhaar, passbook, cheque, UAN or ESI paper. `papers.js` fills the boxes. The reading happens on the phone.
+- `readphoto.js` looks closely: `level.js` turns the paper upright and level, `bankread.js` finds account number, IFSC and name by their labels, and each number is read again enlarged, in eight ways. A number is only shown as sure when most looks agree. Otherwise its box says to check it. A debit card gives no number. Old IFSC codes of merged banks are explained.
+- The address on an Aadhaar back comes from its square code (`qr.js`). `qrhard.js` opens worn or squeezed codes and only gives text when the code's own spare data proves it right. If the code cannot be opened, `home.js` reads the printed lines under "Address:" and nothing beside them.
+- `test/mkbank.py` and `test/mkback.py` draw such papers with made-up people, photographed in ten ways. `test/readbank.py all`, `test/readhome.py`, `test/readbank.test.mjs` and `test/paperforms.py` check them.
 - Each number is read twice in different sizes. If the two differ, a third reading decides and the box is marked.
 - An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
 

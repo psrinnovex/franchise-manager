@@ -11,7 +11,7 @@ const time24 = t => { const m = String(t).match(/^(\d{1,2})[:.](\d{2})\s*(am|pm)
 import { RULES, rulesOf } from './rules.js';
 import { me, openMe, refreshMe } from './me.js';
 import * as hist from './nav.js';
-import { copies, fillFrom, saveMore, PARENT } from './papers.js';
+import { copies, fillFrom, saveMore, moreBad, PARENT } from './papers.js';
 import { exitChip } from './leave.js';
 import { TYPE, ST } from './desk.js';
 import { lacks } from './people.js';
@@ -109,13 +109,13 @@ A.lettersettings = () => { const c = { ...LETTER_DEFAULTS, ...(box.D.cfg.letter 
 A.letterform = el => {
   const s = C.staffOf(box.D, el.dataset.id), st = C.storeOf(box.D, s.storeId), sl = st.letter || {}; if (!sl.address || !sl.pin) return A.editstore({ dataset: { s: st.id } }, null, () => A.letterform({ dataset: { id: s.id } }));   // the address comes first, in the store's own details
   const L = letterOf(s.id) || {}, own = L.own || {}, f = lettersFields(box.D, s, own, today()), num3 = String(Object.keys(box.D.letters).length + 1).padStart(3, '0'), pre = (box.D.cfg.letter || {}).prefix || LETTER_DEFAULTS.prefix;
-  const iso = d => (d ? d.split('/').reverse().join('-') : '');
+  const iso = d => (d ? d.split('/').reverse().join('-') : ''), more = {};
   form({ title: `Offer letter for ${s.name}`, intro: `For ${f.branch}, ${C.employer(box.D, st.id).address}. The address comes from the store’s details.`, v: { title: f.title, parentOf: s.parentOf || 'S', parent: s.parent, address: s.address, phone: s.phone, job: f.designation, joined: s.joined, lastDate: iso(own.lastDate) || (s.joined ? C.addDays(s.joined, 7) : ''), interview: iso(own.interview) || today(), date: iso(own.date) || today(), ref: own.ref || pre + num3, reportTime: time24(own.reportTime || f.reportTime), basic: C.num(C.rateOn(box.D.pay[s.id] || {}, today()).amount) || null }, ok: 'Save and preview', f: [
     { k: 'title', l: 'Title', t: 'select', o: [['Mr.', 'Mr.'], ['Ms.', 'Ms.'], ['Mrs.', 'Mrs.']] }, { k: 'parentOf', l: 'Who is it', t: 'select', o: PARENT }, { k: 'parent', l: 'Father’s, mother’s or spouse’s name', req: true, wide: true }, { k: 'address', l: 'Home address', t: 'textarea', req: true }, { k: 'phone', l: 'Mobile number', req: true }, { k: 'job', l: 'Job', t: 'select', o: [...new Set([f.designation, ...JOBS])].map(j => [j, j]) },
     { k: 'joined', l: 'Joining date', t: 'date', req: true }, { k: 'lastDate', l: 'Offer ends if not joined by', t: 'date', req: true }, { k: 'reportTime', l: 'Report at', t: 'time', req: true }, { k: 'interview', l: 'Interview date', t: 'date' }, { k: 'basic', l: 'Salary a month ₹, bonus included', t: 'number', req: true }, { k: 'ref', l: 'Letter number', req: true }, { k: 'date', l: 'Letter date', t: 'date', req: true }],
-  done: async v => { if (!/^\+?[\d ]{10,14}$/.test(v.phone)) return 'Type a 10-digit mobile number.'; const dm = d => d.split('-').reverse().join('/'), old = box.D.pay[s.id] || {};
-    if (await save(async () => { if (C.num(old.amount) !== v.basic || old.mode === 'daily') await put('pay', s.id, C.newPay(old, { mode: 'monthly', amount: v.basic, ot: old.ot ?? null, pf: !!old.pf, esi: !!old.esi }, v.joined > `${C.monthOf(today())}-01` ? v.joined : `${C.monthOf(today())}-01`)); await put('staff', s.id, { ...C.staffOf(box.D, s.id), title: v.title, parentOf: v.parentOf, parent: v.parent, address: v.address, phone: v.phone, job: v.job, joined: v.joined }); await put('letters', s.id, { id: newId(), own: { date: dm(v.date), ref: v.ref, interview: v.interview ? dm(v.interview) : '', reportTime: clock(v.reportTime), lastDate: dm(v.lastDate) } }); }, 'Letter ready')) { close(); go('letter', { person: s.id }); } } });
-  if (!s.parent || !s.address) fillFrom(s);
+  done: async v => { if (!/^\+?[\d ]{10,14}$/.test(v.phone)) return 'Type a 10-digit mobile number.'; const bad = moreBad(s, more); if (bad) return bad; const dm = d => d.split('-').reverse().join('/'), old = box.D.pay[s.id] || {};
+    if (await save(async () => { if (C.num(old.amount) !== v.basic || old.mode === 'daily') await put('pay', s.id, C.newPay(old, { mode: 'monthly', amount: v.basic, ot: old.ot ?? null, pf: !!old.pf, esi: !!old.esi }, v.joined > `${C.monthOf(today())}-01` ? v.joined : `${C.monthOf(today())}-01`)); const doc = { ...C.staffOf(box.D, s.id), title: v.title, parentOf: v.parentOf, parent: v.parent, address: v.address, phone: v.phone, job: v.job, joined: v.joined }; await put('staff', s.id, doc); await saveMore({ ...doc, id: s.id }, more); await put('letters', s.id, { id: newId(), own: { date: dm(v.date), ref: v.ref, interview: v.interview ? dm(v.interview) : '', reportTime: clock(v.reportTime), lastDate: dm(v.lastDate) } }); }, 'Letter ready')) { close(); go('letter', { person: s.id }); } } });
+  if (!s.parent || !s.address) fillFrom(s, more);
 };
 A.openletter = el => go('letter', { person: el.dataset.id });
 const doneOf = g => (g ? { ...g.data, when: new Date(g.ts).toLocaleString('en-IN', { dateStyle: 'long', timeStyle: 'short' }) } : null);

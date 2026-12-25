@@ -6,7 +6,7 @@ import { box, put, newId } from './data.js';
 import { readPeople, already, twin, blanks } from './people.js';
 import { cellsOf, countText } from './readpeople.js';
 import { V, A, ui, esc, inr, ic, stores, oneStore, form, close, render, save, toast, go, opt, hint, plural, download, fileName } from './ui.js';
-import { readAll, PARENT } from './papers.js';
+import { readAll, holderFor, PARENT } from './papers.js';
 import { gather, sameName } from './readid.js';
 
 let back = '';   // the screen that sent people here, to go back to it
@@ -39,7 +39,7 @@ A.mfile = async el => {
   // Photos: each one is an ID card of one person, or a picture of a list.
   const L = await readAll(F, 40); if (!L) return; close(); const cards = L.filter(d => ['pan', 'aadhaar', 'bank'].includes(d.kind) && Object.keys(d.got).length), rest = L.filter(d => !cards.includes(d) && !d.error), groups = [], out = [], skipped = []; let lost = L.filter(d => d.error).length;
   for (const d of [...cards].sort((a, b) => !!b.name - !!a.name)) { const g = groups.find(g => g.some(x => (d.name && x.name && sameName(d.name, x.name) >= 0.99) || (d.got.aadhaar && d.got.aadhaar === x.got.aadhaar) || (!d.name && d.got.holder && x.name && sameName(d.got.holder, x.name) >= 0.99))); if (g) g.push(d); else groups.push([d]); }
-  for (const g of groups) { const G = gather(g), nm = G.name || G.got.holder; if (!nm) { lost += g.length; continue; } const ids = Object.fromEntries(C.IDS.filter(k => G.got[k]).map(k => [k, G.got[k]])); out.push({ name: nm, ...(G.got.parent ? { parent: G.got.parent, parentOf: G.got.parentOf } : {}), ...(G.got.address ? { address: G.got.address } : {}), ...(G.born ? { born: G.born } : {}), ...(G.gender ? { gender: G.gender } : {}), ...(Object.keys(ids).length ? { ids } : {}), ...(G.odd.size ? { no: [`check ${[...G.odd].join(', ')}`] } : {}), L: g }); }
+  for (const g of groups) { const G = gather(g), nm = G.name || G.got.holder; if (!nm) { lost += g.length; continue; } if (G.got.acct) { const h = holderFor(g, G, nm); if (h) G.got.holder = h; } const ids = Object.fromEntries(C.IDS.filter(k => G.got[k]).map(k => [k, G.got[k]])); out.push({ name: nm, ...(G.got.parent ? { parent: G.got.parent, parentOf: G.got.parentOf } : {}), ...(G.got.address ? { address: G.got.address } : {}), ...(G.born ? { born: G.born } : {}), ...(G.gender ? { gender: G.gender } : {}), ...(Object.keys(ids).length ? { ids } : {}), ...(G.odd.size ? { no: [`check ${[...G.odd].join(', ')}`] } : {}), L: g }); }
   if (rest.length) { toast('Reading the list'); for (const d of rest) try { const x = await S.photoWords(d.file, () => {}, { plain: true, wide: 1800 }), rows = x.lines.map(ws => { const o = []; let end = null, h = 0; for (const w of [...ws].sort((a, b) => a.x0 - b.x0)) { h = Math.max(h, w.y1 - w.y0); if (end === null || w.x0 - end > h * 1.1) o.push(w.t); else o[o.length - 1] += ` ${w.t}`; end = w.x1; } return o; }), R = readPeople(line(rows, x.lines), names, { photo: true }); if (R.list.length) { out.push(...R.list); skipped.push(...R.skipped); } else lost++; } catch (e) { console.warn('photo list', e); lost++; } S.freePhoto(); }
   if (!out.length) return toast('No names were found in these photos. Try a straight, close photo in good light.', true); take(out, `Read ${ppl(out.length)} from ${plural(F.length, 'photo')}. Compare the names and numbers with the photo before you add them.${lost ? ` ${plural(lost, 'photo')} could not be read.` : ''}`, skipped);
 };
