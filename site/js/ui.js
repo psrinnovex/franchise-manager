@@ -42,9 +42,9 @@ export const oneStore = () => C.storeOf(box.D, ui.store) || stores()[0];
 const shown = new Set(); export const openEyes = shown;
 export const eye = (id, text, real) => `<span class="idv">${esc(shown.has(id) ? real : text)}</span><button type="button" class="eye" data-do="eye" data-id="${esc(id)}" aria-pressed="${shown.has(id)}" aria-label="${shown.has(id) ? 'Hide' : 'Show'}">${ic(shown.has(id) ? 'eyeoff' : 'eye')}</button>`;
 A.eye = (el, e) => { e.preventDefault(); e.stopPropagation(); const k = el.dataset.id; shown.has(k) ? shown.delete(k) : shown.add(k); render(true); };
-// A search box over a list. It keeps the cursor while the list changes under it.
+// A search box over a list. Its action only keeps the words, at once. The list is drawn after a short pause, and never under a finger, so no tap is lost.
 export const search = (id, act, value, p) => `<label class="find">${ic('find')}<input type="search" id="${id}" data-find="${act}" value="${esc(value || '')}" placeholder="${esc(p)}" aria-label="${esc(p)}" autocomplete="off"></label>`;
-let ft; document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.find; if (!k) return; clearTimeout(ft); const el = e.target; ft = setTimeout(() => { const at = el.selectionStart; A[k](el); const n = document.getElementById(el.id); if (n && document.activeElement !== n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(at, at); } catch {} } }, 220); });
+let ft; document.addEventListener('input', e => { const el = e.target, k = el.dataset && el.dataset.find; if (!k) return; A[k](el); clearTimeout(ft); const draw = () => { if (pressing()) ft = setTimeout(draw, 120); else if (el.isConnected) render(true); }; ft = setTimeout(draw, 220); });
 export const seg = (act, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-do="${act}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
 const EMPTY = [[/staff|people/i, 'team-other'], [/score|winner/i, 'trophy'], [/warning/i, 'medal'], [/payout|Zepto pay/i, 'crate'], [/task|clear|due/i, 'clipboard'], [/message|request|here/i, 'megaphone'], [/letter|added yet/i, 'letter']];
 // A long list, 25 at a time. Gives the rows of the open page and the buttons under them. `f` names the filter in use, so a new filter starts at page 1.
@@ -153,18 +153,32 @@ A.close = close; A.copymsg = () => copy($('#msg').value);
 /* ---------- drawing ---------- */
 let wait = false;
 const typing = () => { if (picking() || pressing()) return true; const a = document.activeElement; return a && $('#view').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'checkbox'; };
+// Where the cursor is in a box, or null when the box has no cursor.
+const cursor = el => { try { return el && el.selectionStart != null ? [el.selectionStart, el.selectionEnd, el.selectionDirection] : null; } catch { return null; } };
+// Shows a screen. A search box someone is typing in stays where it is and the new screen goes in around it. A new box would start
+// with the cursor before the first letter, and the phone's keyboard would lose the word it is in the middle of.
+function show(main, html) {
+  const el = document.activeElement, act = el && main.contains(el) && el.dataset.find; if (!act) { main.innerHTML = html; return; }
+  const next = document.createElement('div'); next.innerHTML = html; const twin = next.querySelector(`[data-find="${act}"]`), path = (e, top) => { const L = []; for (; e !== top; e = e.parentNode) L.unshift(e); return L; };
+  const old = path(el, main), to = twin ? path(twin, next) : []; if (old.length !== to.length || old.some((e, i) => e.tagName !== to[i].tagName)) { main.innerHTML = html; return; }
+  old.forEach((e, i) => {
+    const n = to[i], L = [...n.parentNode.childNodes], j = L.indexOf(n); for (const x of [...e.parentNode.childNodes]) if (x !== e) x.remove(); e.before(...L.slice(0, j)); e.after(...L.slice(j + 1)); if (e === el) return;
+    for (const a of [...e.attributes]) if (!n.hasAttribute(a.name)) e.removeAttribute(a.name); for (const a of n.attributes) if (e.getAttribute(a.name) !== a.value) e.setAttribute(a.name, a.value);
+  });
+  if (el.value.trim() !== twin.value.trim()) el.value = twin.value;   // changed by a button, not by typing
+}
 export function render(force) {
   if (!force && typing()) { wait = true; return; }
   wait = false; V.frame();
-  const main = $('#view'), keep = document.activeElement && document.activeElement.id;
-  main.innerHTML = ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)();
+  const main = $('#view'), was = document.activeElement, keep = was && was.id, at = cursor(was);
+  show(main, ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)());
   const pk = V.pick && V.pick(); if (pk) (main.querySelector('.band') || main.querySelector('.wrap') || main).insertAdjacentHTML('afterbegin', `<div class="pickbar">${pk}</div>`);
   // The back button at the top of a page goes to the screen that was open before, and says which one.
   const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); }
   if (box.view) lookOnly(main);
   for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
   dress(main); if (V.after[ui.view]) V.after[ui.view]();
-  if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k)) k.focus({ preventScroll: true }); }
+  if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k) && k !== document.activeElement) { k.focus({ preventScroll: true }); if (at) try { k.setSelectionRange(...at); } catch {} } }
   snap();
 }
 V.after = {};

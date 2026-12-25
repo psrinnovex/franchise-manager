@@ -24,7 +24,7 @@ function profit() {
 /* ---------- salary ---------- */
 const sheet = s => sheetOf(s, ui.sal);
 // Bonuses, advances and cuts added by hand for this month.
-A.sfind = el => { ui.sfind = el.value; render(true); };
+A.sfind = el => { ui.sfind = el.value; };
 const once = id => { const L = box.D.advances.filter(a => a.staffId === id && a.month === ui.sal), shut = box.D.closed[`${(C.staffOf(box.D, id) || {}).storeId}_${ui.sal}`]; return L.length ? `<div class="list">${L.map(a => `<div class="row sm"><span>${a.kind === 'bonus' ? 'Bonus' : a.kind === 'cut' ? 'Cut' : 'Advance'} ${inr(a.amount)}${a.note ? `, ${esc(a.note)}` : ''}${a.kind === 'cut' && !box.D.cfg.cuts && !shut ? ' <b>(not taken off)</b>' : ''}</span>${shut ? '' : `<button class="link" data-do="deladv" data-id="${esc(a.id)}">Remove</button>`}</div>`).join('')}</div>` : ''; };
 function salary() {
   const s = oneStore(); if (!s) return empty('No store yet', 'Add a store first.');
@@ -67,7 +67,7 @@ V.paidlist = () => {
   ${L.length ? `<div class="fbar" style="margin-top:14px">${search('wfind', 'wfind', ui.wfind, 'Search a name or reference')}<select class="in" id="whow" data-ch="whow" aria-label="Paid by">${opt('', 'Every way', h)}${HOWS.map(([k, l]) => opt(k, l, h)).join('')}</select></div>` : ''}
   <div class="list people" data-list="paidlist" style="margin-top:14px">${P.rows.map(x => `<div class="row"><span><b>${esc(x.name)}</b><br><span class="mut sm">${day(x.d)}, ${C.HOW[x.how] || ''}${x.ref ? `, ${esc(x.ref)}` : ''}${x.note ? `, ${esc(x.note)}` : ''}</span></span><span class="r"><b>${inr(x.a)}</b><br>${x.fin ? '' : `<button class="link sm" data-do="payundo" data-id="${esc(x.id)}" data-i="${x.i}" data-s="${esc(s.id)}" data-m="${m}">Remove</button>`}</span></div>`).join('') || `<div>${empty(L.length ? 'Nothing found' : 'No payments yet', L.length ? 'Try another name.' : 'Close the month under Salary, then tap Salary paid on a person, or Pay everyone left.')}</div>`}</div>${P.nav}</div>`;
 };
-A.wfind = el => { ui.wfind = el.value; render(true); }; A.whow = el => { ui.whow = el.value; render(true); };
+A.wfind = el => { ui.wfind = el.value; }; A.whow = el => { ui.whow = el.value; render(true); };
 const KIND = [['advance', 'Advance to take back'], ['bonus', 'Bonus to add'], ['cut', 'Cut, with a reason']];
 A.advance = el => {
   const one = el && el.dataset && el.dataset.id, s = oneStore(), ppl = box.D.staff.filter(p => p.storeId === s.id && (one ? p.id === one : p.active !== false)); if (!ppl.length) return toast('Add staff first', true);

@@ -74,7 +74,7 @@ function list() {
   <div data-list="people">${P.rows.length ? sts.map(s => { const x = P.rows.filter(p => p.storeId === s.id); return x.length ? `${sts.length > 1 ? `<h2 style="margin:16px 0 10px">${esc(s.name)} <span class="mut" style="font-weight:400">${sorted.filter(p => p.storeId === s.id).length}</span></h2>` : ''}<div class="list people">${x.map(line).join('')}</div>` : ''; }).join('') : empty('Nobody found', 'Try another name or choose Everyone.')}${P.nav}</div>` : empty('No staff yet', box.admin ? 'Paste or upload your whole list at once: name, work type, monthly pay, mobile.' : 'Paste or upload your whole list at once: name, work type, mobile.')}
   <div class="tiles" style="margin-top:18px"><button data-do="nav" data-v="support"><span class="ic1 g">${ic('shield')}</span><b>Housekeeping, security</b><span class="mut">${sup.length ? `${sup.length} here, no app` : 'Add them here'}</span></button><button data-do="nav" data-v="exits"><span class="ic1 o">${ic('calendar')}</span><b>Leaving and left</b><span class="mut">${lv0 ? `${lv0} leaving, ` : ''}${off.length} left</span></button></div>`;
 }
-A.pfind = el => { ui.find = el.value; render(true); }; A.pteam = el => { ui.ft = el.value; render(true); };
+A.pfind = el => { ui.find = el.value; }; A.pteam = el => { ui.ft = el.value; render(true); };
 const allShifts = () => [...new Set(stores().flatMap(s => C.shiftsOf(s).map(x => x.name)))];
 function staffForm(p) {
   if (p && C.isSupport(p)) return supportForm(p);
