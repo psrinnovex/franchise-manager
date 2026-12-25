@@ -488,6 +488,12 @@ Copyright 2024 Mozilla Foundation
 ==== Anek Latin, Anek Telugu, Anek Kannada, Anek Devanagari (fonts) ====
 Copyright The Anek Project Authors (https://github.com/EkType/Anek). Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
 
+==== FM Invoice (font on the tax invoice) ====
+A shortened copy of Carlito with another name. Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic with Reserved Font Name "Carlito" (https://github.com/googlefonts/carlito). Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+
+==== jsQR (reads square codes) ====
+Copyright Cosmo Wolfe (https://github.com/cozmo/jsQR). Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
 ==== Supabase JavaScript client ====
 MIT License
 

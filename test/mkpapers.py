@@ -31,3 +31,28 @@ def photo_roster(path,week,people,codes):
         d.text((30,110+80*r),p,font=f(32),fill=K)
         for k,v in enumerate(c): d.text((X(k),110+80*r),v,font=f(32),fill=K)
     i.save(path)
+# The back of an Aadhaar card: the address in words, with or without its square code.
+def secure_qr(name,dob,sex,care,last4,A):
+    import gzip
+    raw=b''.join(x.encode('latin-1')+b'\xff' for x in ['V2','3',last4+'20261205101112123',name,dob,sex,care,A['dist'],A['lm'],A['house'],A['loc'],A['pc'],A['po'],A['state'],A['street'],A['sub'],A['vtc'],'0001'])+bytes((i*37)%251 for i in range(900)); return str(int.from_bytes(gzip.compress(raw,mtime=0),'big'))
+def back(name,care,adr,no,code=None,**k):
+    import textwrap
+    L=[(200,24,'Unique Identification Authority of India',30,True,K),(40,110,'Address:',26,True,K)]+[(40,150+38*i,t,26,False,K) for i,t in enumerate(textwrap.wrap(f'{care}, {adr}',34 if code else 52))]+[(270 if not code else 60,520,' '.join([no[:4],no[4:8],no[8:]]),46,True,K)]
+    i=Image.new('RGB',(1000,630),(250,248,244)); d=ImageDraw.Draw(i)
+    for x,y,t,s,b,c in L: d.text((x,y),t,font=f(s,b),fill=c)
+    if code:
+        import qrcode; q=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_L,box_size=4,border=2); q.add_data(code); q.make(fit=True); m=q.make_image().convert('RGB'); m=m.resize((430,430),Image.LANCZOS); i.paste(m,(550,150))
+    i=i.resize((2000,1260),Image.LANCZOS) if code else i; w=Image.new('RGB',(i.width+120,i.height+120),(96,92,88)); w.paste(i,(60,60)); w.save(f'{OUT}/{name}.jpg',quality=92)
+# A coloured payout bill, in two pictures, like the one on a phone. Made-up numbers.
+def bill(name,rows,cut):
+    for part,(a,b) in enumerate(((0,cut),(cut-2,len(rows)))):
+        R=rows[a:b]; i=Image.new('RGB',(1080,120+52*len(R)+90),(18,30,38)); d=ImageDraw.Draw(i); d.text((40,40),'5:13',font=f(28),fill='white')
+        for r,(l,v,bg,fg) in enumerate(R):
+            y=120+52*r; d.rectangle([150,y,930,y+50],fill=bg); d.line([600,y,600,y+50],fill=(120,120,120),width=2); w=d.textlength(l,font=f(22)); d.text((375-w/2,y+12),l,font=f(22),fill=fg); w=d.textlength(v,font=f(22)); d.text((765-w/2,y+12),v,font=f(22),fill=fg)
+        i.save(f'{OUT}/{name}{part+1}.jpg',quality=90)
+def staff_photo(path,head,rows,W):
+    i=Image.new('RGB',(sum(W)+60,110+70*len(rows)),'white'); d=ImageDraw.Draw(i)
+    for r,row in enumerate([head]+rows):
+        x=30
+        for w,t in zip(W,row): d.text((x,30+70*r),str(t),font=f(30,r==0),fill=K); x+=w
+    i.save(path,quality=92)

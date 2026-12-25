@@ -15,15 +15,16 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql` and `007-roster-view-owner.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql` and `008-bills-pay-owners.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
+- Salary: everyone gets the whole amount that was typed for them. Only an absence takes something off: that day’s base pay (half for a half day) and the attendance bonus of the month. PF, ESI, professional tax, monthly cuts and one-time cuts are not taken unless an owner turns on **Take off anything else** in Scoring and pay rules (`cfg.cuts`). An advance is taken back, because it is money already given. Months that were closed before keep their numbers.
 
 Each person's page has the mobile number, copy buttons for the Staff ID and the first password, and a WhatsApp button. It opens the owner's own WhatsApp on that person's chat with the message written; the owner taps send. WhatsApp links cannot carry a file, so the message has the link to `/store-staff.apk`. Put the signed Staff app in `online/web/store-staff.apk`; `online/build.sh` copies it to the site. Without that file the message has the web link only.
 
 ## Who sees what
 
-- Owners with full control: everything. Owners set to view only: see everything and send messages, but cannot add, change or delete. An owner with full control sets this in Data, Owners.
+- Owners with full control: everything. Owners set to view only: see everything and send messages, but cannot add, change or delete. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
 - Store managers (Staff ID, on the owner page): their own store, without costs or profit. They see salary only for housekeeping and security.
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
 - Proof photos and files are in the private Supabase folder `proof`. Only the service opens it, with links that end after 15 minutes.
@@ -33,6 +34,25 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - The database writes a line by itself whenever a record changes: who, what, when, store and status. The apps also say when someone logs in, opens the app or logs out.
 - Only the owners can read it. Nobody can add, change or delete a line from an app. PAN and account numbers are never in it, only that they were changed.
 - `test/attack3.mjs` tries to break this.
+
+## Zepto's bill, the invoice and the bank
+
+- `table.js` reads the coloured bill in a screenshot cell by cell. `bill.js` finds each line by its name and checks two sums, so a wrong reading is noticed. `billing.js` is the screen.
+- Profit of a month comes from the bill once it is there. GST is added on top and shown apart, because it goes to the government.
+- `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled.
+- The business name, GSTIN, addresses and the signature are never in this code. The owner adds them in the app, from an old invoice PDF. The signature is printed only after the owner switches it on.
+- `test/core4.test.mjs`, `test/new6.py` and `test/attack6.mjs` check all of this with made-up data.
+
+## Salary paid, payslips and registers
+
+- Payments are in `wages/<store>_<month>`: amount, date, way and reference for each person. A month can be paid in parts. The person sees each payment in the Staff app.
+- The payslip follows Form V, and the Excel registers follow Forms I, IV and IX, of the Code on Wages (Central) Rules, 2026. Karnataka's own rules were still a draft in December 2026: check them again when they are final.
+
+## Adding people
+
+- `people.js` reads a list from Excel, CSV, PDF, a photo or pasted text. What is missing stays blank, what is not clear is said, and nothing is guessed. `addmany.js` is the screen.
+- `qr.js` opens the square code on an Aadhaar card on the phone: name, parent, birth date and address. Only the last 4 digits of the number ever leave it.
+- The address of a store is set once, with the store, and used in every letter, payslip, register and invoice.
 
 ## Papers read from photos
 
@@ -46,7 +66,8 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 ## Adding many people
 
-- `readpeople.js` reads an Excel or CSV file, or pasted text, by its headings: Name, Work type, Monthly pay, Mobile, in any order. A heading can also be the work type itself, such as Packers and Putaway with names below. Bank, ID and other columns are left out. Zepto's own roles are known too: FR_Associate and FR_Packer are packers, FR_IB Associate is putaway.
+- `readpeople.js` finds out what each column of a list is, by its headings, in any order: name, work type, pay, mobile, and the other details such as address, PAN and bank. A heading can also be the work type itself, such as Packers and Putaway with names below. `people.js` then checks each detail. Zepto's own roles are known too: FR_Associate and FR_Packer are packers, FR_IB Associate is putaway.
+- Someone who is in the app already (same mobile, Zepto ID or name) is not added twice: only empty details are filled. The same name with another number is switched off until someone switches it on.
 - No shift is asked for. A new person has none until the roster gives it: `shiftOn` for one day, and `rosterMoves` when one shift fills the week. Until then `noShift` lists them in the shift report, and nobody is marked present by themselves.
 
 ## Rosters

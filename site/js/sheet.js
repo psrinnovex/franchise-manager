@@ -96,12 +96,17 @@ export async function photoWords(src, onStep = () => {}, { turn = 0, mode = '6',
   const lit = (x, y) => { const X = Math.min(gw - 1, Math.max(0, x / B - 0.5)), Y = Math.min(gh - 1, Math.max(0, y / B - 0.5)), a = Math.floor(X), b = Math.floor(Y), c = Math.min(gw - 1, a + 1), e = Math.min(gh - 1, b + 1), u = X - a, v = Y - b; return (light[b * gw + a] * (1 - u) + light[b * gw + c] * u) * (1 - v) + (light[e * gw + a] * (1 - u) + light[e * gw + c] * u) * v; };
   if (plain) for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const v = light ? Math.min(255, (grey[i] * 245) / Math.max(60, lit(xx, y))) : grey[i]; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
   else for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const q = Math.floor(y / B) * gw + Math.floor(xx / B), span = Math.max(60, Math.max(hi[q] - bg[q], bg[q] - lo[q])), v = 255 - Math.min(255, (Math.abs(grey[i] - bg[q]) / span) * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
-  g.putImageData(px, 0, 0); onStep(0);
+  g.putImageData(px, 0, 0); return readAt(c, onStep, mode, digits ? '0123456789 ' : '');
+}
+async function readAt(c, onStep, mode, letters) {
+  onStep(0);
   if (!worker) { const at = new URL('../vendor/ocr/', import.meta.url).href; const T = await import('../vendor/ocr/tesseract.esm.min.js'), mk = T.createWorker || T.default.createWorker; worker = await mk('eng', 1, { workerPath: at + 'worker.min.js', corePath: at, langPath: at, workerBlobURL: false, logger: m => m.status === 'recognizing text' && worker && worker.step && worker.step(m.progress) }).catch(e => { console.warn(e); throw E('net'); }); worker.mode = ''; }
-  const now = mode + (digits ? 'd' : ''); if (worker.mode !== now) { await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '200', preserve_interword_spaces: '1', tessedit_char_whitelist: digits ? '0123456789 ' : '' }); worker.mode = now; }
+  const now = mode + letters; if (worker.mode !== now) { await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '200', preserve_interword_spaces: '1', tessedit_char_whitelist: letters }); worker.mode = now; }
   worker.step = onStep; const { data } = await worker.recognize(c, {}, { text: true, blocks: true }), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
   return { text: data.text || '', lines };
 }
+// For table.js: a picture that is already black on white. digits: numbers with commas and points only.
+export const drawnPicture = src => (src instanceof Blob ? drawn(src) : src), readCanvas = async (c, onStep, { digits = false, mode = '6' } = {}) => (await readAt(c, onStep, mode, digits ? '0123456789,.-' : '')).lines;
 
 /* ---------- PDF files ----------
    Words that are in the file are taken as they are. A scanned page is drawn, then read like a photo. */
@@ -120,6 +125,12 @@ export async function drawPage(page) { const v = page.getViewport({ scale: 1 }),
 // Gives each page as {rows} or, when it is only a picture, as {canvas}.
 export async function pdfPages(bytes, most = 6) {
   const doc = await openPdf(bytes), out = []; try { for (let i = 1; i <= Math.min(most, doc.numPages); i++) { const page = await doc.getPage(i), rows = await pageRows(page); out.push(rows.flat().join('').length > 25 ? { rows } : { canvas: await drawPage(page) }); } } finally { doc.destroy(); } return out;
+}
+// The last page's words with their places, and the page as a picture: to cut the signature out of an old invoice.
+export async function pdfWords(bytes) {
+  const doc = await openPdf(bytes); try { const page = await doc.getPage(doc.numPages), v = page.getViewport({ scale: 1 }), { items } = await page.getTextContent(), L = [];
+    for (const i of items) { if (!i.str.trim()) continue; const x = i.transform[4], y = v.height - i.transform[5], h = Math.abs(i.transform[3]) || 8, r = L.find(l => Math.abs(l.y - y) < 3 && x - l.end < h * 1.5 && x >= l.x); if (r) { r.t += (x - r.end > h * 0.15 ? ' ' : '') + i.str; r.end = x + (i.width || 0); } else L.push({ t: i.str, x, y, h, end: x + (i.width || 0) }); }
+    return { items: L.sort((a, b) => a.y - b.y), w: v.width, canvas: await drawPage(page) }; } finally { doc.destroy(); }
 }
 async function pdfTables(bytes) { const { photoRows } = await import('./core.js'), out = []; for (const p of await pdfPages(bytes)) { const rows = p.rows || await photoWords(p.canvas, () => {}, { plain: true }).then(x => photoRows(x.lines, x.text)); if (rows.length) out.push(rows); } if (!out.length) throw E('empty'); return out.length > 1 ? [out.flat()] : out; }
 // The three ways a report photo is read. A number that is not the same in all three is marked.
