@@ -42,6 +42,11 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 
 - `photoRows` in `core.js` uses the place of each word, so a number that could not be read leaves an empty box and never moves the others. The photo is read three times, and `vote` marks each number that did not come out the same.
 
+## Adding many people
+
+- `readpeople.js` reads an Excel or CSV file, or pasted text, by its headings: Name, Work type, Monthly pay, Mobile, in any order. A heading can also be the work type itself, such as Packers and Putaway with names below. Bank, ID and other columns are left out. Zepto's own roles are known too: FR_Associate and FR_Packer are packers, FR_IB Associate is putaway.
+- No shift is asked for. A new person has none until the roster gives it: `shiftOn` for one day, and `rosterMoves` when one shift fills the week. Until then `noShift` lists them in the shift report, and nobody is marked present by themselves.
+
 ## Rosters
 
 - A shift incharge or manager uploads the week (Excel, CSV, PDF, photo) or taps it in. `readroster.js` reads it, `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
