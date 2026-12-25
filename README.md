@@ -49,7 +49,8 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 
 - `people.js` reads a list from Excel, CSV, PDF, a photo or pasted text. What is missing stays blank, what is not clear is said, and nothing is guessed. `addmany.js` is the screen.
 - `qr.js` opens the square code on an Aadhaar card on the phone: name, parent, birth date and address. Only the last 4 digits of the number ever leave it.
-- The address of a store is set once, with the store, and used in every letter, payslip, register and invoice.
+- The address of a store is set once, only in Add store or Edit store, and must be filled there. `place.js` checks it and takes the city and PIN code off the end of a pasted address. It is used on every person's page, in the person form, in the Staff app, and in every letter, payslip, register and invoice. A person who moves to another store gets that store's address.
+- When an address changes, the owner is asked whether offer letters that are not accepted yet go out again. An accepted letter never changes.
 
 ## Papers read from photos
 
