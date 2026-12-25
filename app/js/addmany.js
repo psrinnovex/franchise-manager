@@ -6,7 +6,7 @@ import { box, put, newId } from './data.js';
 import { readPeople, already, twin, blanks } from './people.js';
 import { cellsOf, countText } from './readpeople.js';
 import { V, A, ui, esc, inr, ic, stores, oneStore, form, close, render, save, toast, go, opt, hint, plural, download, fileName } from './ui.js';
-import { readAll, holderFor, PARENT } from './papers.js';
+import { readAll, holderFor, given, PARENT } from './papers.js';
 import { gather, sameName } from './readid.js';
 
 let back = '';   // the screen that sent people here, to go back to it
@@ -54,7 +54,7 @@ A.msave = async el => {
   const s = store(), L = M.list.filter(p => p.use), made = []; el.disabled = true; let n = 0;
   const ok = await save(async () => {
     for (const p of L) {
-      const h = p.had && C.staffOf(box.D, p.had), id = h ? h.id : newId(), more = Object.fromEntries(['phone', 'joined', 'born', 'parent', 'parentOf', 'address', 'gender', 'edu', 'code', 'off', 'job'].filter(k => p[k]).map(k => [k, p[k]])), docs = {}; for (const d of p.L || []) if (d.kind) docs[d.kind] = true; if (p.gender && p.gender !== 'O') more.title = p.gender === 'F' ? 'Ms.' : 'Mr.';
+      const h = p.had && C.staffOf(box.D, p.had), id = h ? h.id : newId(), more = Object.fromEntries(['phone', 'joined', 'born', 'parent', 'parentOf', 'address', 'gender', 'edu', 'code', 'off', 'job'].filter(k => p[k]).map(k => [k, p[k]])), docs = {}; given(docs, p.L || []); if (p.gender && p.gender !== 'O') more.title = p.gender === 'F' ? 'Ms.' : 'Mr.';
       // Someone who is here already: only what is empty is filled.
       const doc = h ? { ...more, ...Object.fromEntries(Object.entries(h).filter(([, x]) => x !== '' && x !== null && x !== undefined)), ...(h.todo && p.team ? { team: p.team, todo: undefined } : {}), docs: { ...docs, ...(h.docs || {}) } } : { name: p.name, team: p.team || 'other', ...(p.team ? {} : { todo: 1 }), shift: '', storeId: s.id, active: true, joined: '', ...more, ...(Object.keys(docs).length ? { docs } : {}), ts: Date.now() + n };
       await put('staff', id, doc); p.id = id; if (box.admin && p.pay && !C.num((box.D.pay[id] || {}).amount)) await put('pay', id, { mode: p.daily ? 'daily' : 'monthly', amount: p.pay, ot: null, pf: false, esi: false });
