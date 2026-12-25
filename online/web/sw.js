@@ -12,9 +12,9 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json() || {}; } catch {} const app = d.app === 'owner' ? 'owner' : 'staff';
   e.waitUntil((async () => {
-    await self.registration.showNotification(d.t || (app === 'owner' ? 'Store Owner' : 'Store Staff'), { body: d.b || '', tag: d.tag || 'store', renotify: !d.quiet, silent: !!d.quiet, icon: app === 'owner' ? '/icon-192.png' : '/staff-192.png', badge: '/badge-96.png', lang: ['en', 'hi', 'kn', 'te'][d.l] || 'en', timestamp: d.at || Date.now(), requireInteraction: !!d.hot, data: { go: d.go || null, app } });
+    let bad = ''; await self.registration.showNotification(d.t || (app === 'owner' ? 'Store Owner' : 'Store Staff'), { body: d.b || '', tag: d.tag || 'store', renotify: !d.quiet, silent: !!d.quiet, icon: app === 'owner' ? '/icon-192.png' : '/staff-192.png', badge: '/badge-96.png', lang: ['en', 'hi', 'kn', 'te'][d.l] || 'en', timestamp: d.at || Date.now(), requireInteraction: !!d.hot, data: { go: d.go || null, app } }).catch(x => { bad = String((x && x.message) || x).slice(0, 160); });
     try { if (self.navigator.setAppBadge && d.n && app === 'owner') await self.navigator.setAppBadge(d.n); } catch {}
-    for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ fm: 'alert' });
+    for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ fm: 'alert', came: 1, bad });   // an open page then says that it reached the phone
   })());
 });
 // A tap opens the right screen. If the app is on the screen already it goes there, otherwise it is opened.

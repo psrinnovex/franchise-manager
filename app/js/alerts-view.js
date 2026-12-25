@@ -16,23 +16,33 @@ const HOW = {
 };
 const apk = () => ((window.FM || {}).ownerapk >= 2 ? '<a class="btn main" href="/store-owner.apk" download>Get the new app</a>' : '');
 export const newAlerts = () => (al() ? al().info.fresh : 0);
+// An older Android app than the one on the site. This stays on Today and on the Alerts page until the new one is installed.
+const updateCard = () => (box.cloud && box.cloud.update && box.cloud.update.need ? `<div class="alc"><span>${ic('bell')}</span><div><b>Update your Store Owner app</b><p>A new version is ready. Install it over this one. You stay logged in.</p><div class="acts"><button class="btn main" data-do="appupdate">Update now</button></div></div></div>` : '');
 // Today shows this until alerts are on, or someone says not now. Then it stays away for two weeks.
 export function alertCard() {
+  const u = updateCard(); if (u) return u;
   const a = al(), s = a && a.state(); if (!s || !['off', 'update', 'home'].includes(s) || (s === 'update' && !apk())) return ''; try { if (Date.now() - Number(localStorage.getItem('fm-al-later') || 0) < 14 * 864e5) return ''; } catch {}
   return `<div class="alc"><span>${ic('bell')}</span><div><b>${HOW[s][0]}</b><p>${HOW[s][1]}</p><div class="acts">${s === 'update' ? apk() : HOW[s][2]}<button class="btn line" data-do="allater">Not now</button></div></div></div>`;
 }
 const when = at => { const d = C.iso(new Date(at)), h = new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); return d === today() ? h : d === C.addDays(today(), -1) ? `Yesterday, ${h}` : `${day(d)}, ${h}`; };
+// How far the last test got, and what this phone has.
+const TRY = {
+  wait: () => 'Sent. Waiting for it to reach this phone…', came: t => `It reached this phone at ${t}. If you do not see it at the top of the phone, open Settings, Apps, Store Owner, Notifications, and allow them.`,
+  late: () => 'It has not reached this phone yet. Check the internet. Then open Settings, Apps, Chrome, Battery, choose Unrestricted, and send it again.', bad: (t, w) => `It reached this phone at ${t}, but the phone did not show it: ${esc(w)}`,
+};
+const tried = a => { const x = a.tried, v = a.about((box.cloud.update || {}).have); return (x ? `<p class="altry" role="status">${TRY[x.s](x.at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' }), x.why)}</p>` : '') + (v ? `<p class="sm mut">${esc(v)}</p>` : ''); };
 V.alerts = () => {
   const a = al(), back = `<button class="link" data-do="nav" data-v="more">${ic('back')}More</button>`; if (!a) return `<div class="wrap"><section style="padding-top:12px">${back}<h1>Alerts</h1></section>${empty('Not here', 'Alerts work in the online app.')}</div>`;
   const s = a.state(), I = a.info, L = I.rows, P = paged('alerts', L), [h, x, b] = HOW[s] || [];
   return `<div class="wrap"><section style="padding-top:12px">${back}<h1>Alerts</h1></section>
-  ${s === 'on' ? `<div class="alc on"><span>${ic('ok')}</span><div><b>Alerts are on for this phone</b><p>${I.phones > 1 ? `They also go to ${I.phones - 1} more of your ${I.phones === 2 ? 'phones or browsers' : 'phones and browsers'}.` : 'They come even when the app is closed.'}</p><div class="acts"><button class="btn" data-do="altest">Send a test</button><button class="btn line" data-do="aloff">Turn off here</button></div></div></div>` : `<div class="alc"><span>${ic('bell')}</span><div><b>${h}</b><p>${x}</p><div class="acts">${s === 'update' ? apk() || '<span class="mut sm">Ask the main owner for the new app file.</span>' : b}</div></div></div>`}
+  ${updateCard()}${s === 'update' && updateCard() ? '' : s === 'on' ? `<div class="alc on"><span>${ic('ok')}</span><div><b>Alerts are on for this phone</b><p>${I.phones > 1 ? `They also go to ${I.phones - 1} more of your ${I.phones === 2 ? 'phones or browsers' : 'phones and browsers'}.` : 'They come even when the app is closed.'}</p><div class="acts"><button class="btn" data-do="altest">Send a test</button><button class="btn line" data-do="aloff">Turn off here</button></div>${tried(a)}</div></div>` : `<div class="alc"><span>${ic('bell')}</span><div><b>${h}</b><p>${x}</p><div class="acts">${s === 'update' ? apk() || '<span class="mut sm">Ask the main owner for the new app file.</span>' : b}</div></div></div>`}
   <section class="sec"><div class="head"><h2>What came${I.fresh ? ` <span class="mut" style="font-weight:400">${I.fresh} new</span>` : ''}</h2>${I.fresh ? '<button class="link" data-do="alall">Mark all as read</button>' : ''}</div><div class="list" data-list="alerts" style="margin-top:12px">${P.rows.map(r => { const [t, w] = say(0, r.kind, r.d), [i, c] = ART[r.cat] || ART.msg; return `<button class="alr${r.read ? ' old' : ''}" data-do="alopen" data-id="${r.id}"><span class="ic1 ${c}">${ic(i)}</span><span><b>${esc(t)}</b>${w ? `<span class="mut">${esc(w)}</span>` : ''}<small class="${r.hot && !r.read ? 'fix b' : 'mut'}">${when(r.at)}</small></span></button>`; }).join('') || `<div>${empty('Nothing here yet', 'Requests, reports and reminders show here as they come.')}</div>`}</div>${P.nav}</section>
   <section class="sec"><h2>What to tell me${hint('This is for you only. Other owners and managers choose their own.')}</h2><div class="list" style="margin-top:12px">${KINDS().map(([k, l, d]) => `<label class="sw"><input type="checkbox" id="al-${k}" data-ch="alkind" data-k="${k}"${I.off.includes(k) ? '' : ' checked'}><span>${l}<br><span class="mut sm" style="font-weight:400">${d}</span></span></label>`).join('')}<label class="sw"><input type="checkbox" id="al-quiet" data-ch="alquiet"${I.quiet ? ' checked' : ''}><span>No sound from 10 pm to 7 am<br><span class="mut sm" style="font-weight:400">They still come. Urgent ones ring.</span></span></label></div><p class="mut sm" style="margin-top:14px">If alerts come late on an Android phone, open Settings, Apps, Chrome, Battery, and choose Unrestricted.</p></section></div>`;
 };
+A.appupdate = () => box.cloud.update.ask();
 A.alon = async () => { const r = await al().on(); if (r === 'on') toast('Alerts are on'); else if (r === 'net') toast('It did not work. Check your internet and try again.', true); else if (r) { if (ui.view === 'today') go('alerts'); } render(true); };
 A.aloff = async () => { await al().off(); toast('Alerts are off on this phone'); render(true); };
-A.altest = async () => { const ok = await al().test(); toast(ok ? 'Sent. It comes in a few seconds.' : 'It did not work. Turn alerts off and on again.', !ok); };
+A.altest = async () => { const ok = await al().test(); if (!ok) toast('It did not work. Turn alerts off and on again.', true); };
 A.allater = () => { try { localStorage.setItem('fm-al-later', String(Date.now())); } catch {} render(true); };
 A.alall = () => al().read(null, Math.max(0, ...al().info.rows.map(x => x.id)));
 A.alkind = el => { const k = el.dataset.k, o = al().info.off.filter(x => x !== k); al().set(el.checked ? o : [...o, k], al().info.quiet).then(ok => ok ? toast('Saved') : toast('It did not save. Check your internet and try again.', true)); };
