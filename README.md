@@ -6,7 +6,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `app/` is the app itself. `online/` holds the login screens, database rules and the joining service.
 - `online/build.sh <project url> <publishable key>` rebuilds `online/dist`; copy it over `site/`.
 - `online/db/schema.sql` is the database: tables and who may read what.
-- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes.
+- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. From version 3.0 they can show alerts.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy.
 - A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
@@ -16,8 +16,8 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql` and `011-delete-invoices.sql`.
-- Service: run `online/functions/join/make.sh`, build and publish the site, then put `publish/index.ts` and `publish/link.js` (as `core.js`) into the `join` function in Supabase and deploy it. Supabase takes the code itself from `service/core-….js` on the site, once, at that moment. If only `app/js/core.js` changed, only the one line of `core.js` changes there. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql` and `012-alerts.sql`.
+- Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
 - Salary: everyone gets the whole amount that was typed for them. Only an absence takes something off: that day’s base pay (half for a half day) and the attendance bonus of the month. PF, ESI, professional tax, monthly cuts and one-time cuts are not taken unless an owner turns on **Take off anything else** in Scoring and pay rules (`cfg.cuts`). An advance is taken back, because it is money already given. Months that were closed before keep their numbers.
@@ -142,6 +142,26 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 ## Help desk
 
 - Table `help`. Staff ask in their app; the store manager and owners answer. "Only the owners can see this" hides it from the manager. `test/attack4.mjs` and `test/attack5.mjs` try to break these rules.
+
+## The store report, once a day
+
+- Zepto gives orders (OPD), items in one order (U2O), sales, losses, late orders and the Dashboard numbers for the whole store after the day ends, never for one shift. They are in Report, **Whole store**, in both apps. Any shift incharge, the store manager or an owner adds them. Every number is optional (`DAYNUMS` in `core.js`), and an owner can add boxes of his own (`cfg.dayMore`).
+- It is kept as `shifts['*']` of the day, so sending, checking, proof, the log and the lock work like for a shift. `eachShift` never gives it. Read the numbers of a day only with `dayOf` or `storeDays`: the store report comes first, then what an older shift report has.
+- Profit, payouts, the bill, alerts, the daily message, Today, the store page and the monthly files use `storeDays`. A day can have a report once it is over, or from 8 in the evening (`dayReady`).
+- A shift incharge has no report from Zepto. The 100 points (`SI` in `core.js`): low defects 25, IPP 15 and Shift used 10 of their own packers, 30 for the quantity of each putaway person in their shift, 20 for the store report of that day. Without a putaway target in Stores, the shifts of that day are compared. A part without numbers is left out.
+- Nobody wins a putaway prize without a minimum quantity, from the week of 21 December 2026 (`noMin`). Owners set it in Minimum targets. "No minimum" for one shift is still possible.
+- `test/storeday.test.mjs` and `test/storeday.py` check all of this.
+
+## Alerts on the phone
+
+- No Firebase and nothing to pay. The service sends with the open Web Push standard (`online/functions/alerts/push.js`). The phone's own browser maker carries the message (Google for Chrome, Apple for iPhone), locked so that only that phone can read it.
+- `012-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN.
+- `private.remind()` runs every 10 minutes with `pg_cron`: a shift that starts in an hour, a shift report or roster that is missing, licences, tasks, salary day, and one line in the morning. It works inside the database, so it uses none of the free calls. It also sends again what did not reach a phone, and removes alerts after 60 days.
+- The words are in `app/js/alert-text.js`, in four languages. After a change there, run `online/functions/alerts/make.sh` and put `publish/index.ts` into the `alerts` function in Supabase. It is apart from `join`, so publishing one never changes the other.
+- The service makes its own pair of sending keys the first time, and the database keeps them. If they are lost, everyone has to turn alerts on again.
+- `online/web/alerts.js` is the phone's side, and `sw.js` shows the alert and opens the right screen. Each app has its own scope (`/owner`, `/staff`), because Android uses it to find the app that shows the alert.
+- Android 13 and newer: Chrome asks the installed app for the permission, so the APK needs `Alerts.java`. Older APKs are told to update. The site offers `/store-staff.apk` and `/store-owner.apk` only when they are the new kind. iPhones need iOS 16.4 or newer and the app on the Home Screen.
+- `test/push.test.mjs` checks the locking with the numbers of the standard, `test/attack9.mjs` who gets what and the clock, `test/alerts.py` the screens and taps.
 
 ## Prizes and minimum targets
 

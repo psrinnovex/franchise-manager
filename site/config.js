@@ -1,1 +1,1 @@
-window.FM = {"url": "https://sqbuzoqezdxqefxnmmdh.supabase.co", "key": "sb_publishable_rLs9xpC-OWS4CybwW2TT_A_i3UY9C-w", "apk": 1};
+window.FM = {"url": "https://sqbuzoqezdxqefxnmmdh.supabase.co", "key": "sb_publishable_rLs9xpC-OWS4CybwW2TT_A_i3UY9C-w", "apk": 2, "ownerapk": 2};

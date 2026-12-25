@@ -58,7 +58,7 @@ public class Main extends Activity {
         if (saved != null && saved.getBoolean("opened")) { finish(); return; }   // the site was closed while the phone had put us away
         if (moveToOwnTask()) { finish(); return; }
         Uri u = getIntent().getData();
-        page = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + getString(R.string.start));
+        page = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + getString(R.string.start) + "?v=2");   // tells the site that this app can show alerts
         showLogo();
         String browser = pickFullScreen();
         if (browser == null) { openPlain(); return; }
@@ -125,6 +125,7 @@ public class Main extends Activity {
     }
 
     private void openFull(String browser) {
+        Alerts.trust(this, browser);
         Bundle b = new Bundle();
         b.putBinder("android.support.customtabs.extra.SESSION", session);
         SparseArray<Bundle> dark = new SparseArray<Bundle>();

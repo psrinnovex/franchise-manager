@@ -2,6 +2,7 @@
 import { box, onChange, start, needMonth } from './data.js';
 import { V, A, ui, $, esc, ic, opt, stores, render, go, confirm, toast, mayNot } from './ui.js';
 import { openCount } from './today.js';
+import './alerts-view.js';
 import * as hist from './nav.js';
 import './report.js';
 import './check.js';
@@ -24,7 +25,7 @@ import { waiting, watchTick } from './team.js';
 const MENU = [['today', 'Today', 'today'], ['report', 'Report', 'report'], ['staff', 'Staff', 'staff'], ['money', 'Money', 'money'], ['more', 'More', 'more']];
 const MANAGER = [MENU[0], MENU[1], ['compare', 'Compare', 'compare'], MENU[2], MENU[4]];
 const LOOK = MENU.map(m => (m[0] === 'report' ? ['day', 'Reports', 'report'] : m));
-const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff', desk: 'more', ticket: 'more', support: 'staff', exits: 'staff', leave: 'staff', roster: 'staff', biz: 'more', paidlist: 'money', many: 'staff', attup: 'staff' };
+const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff', desk: 'more', ticket: 'more', support: 'staff', exits: 'staff', leave: 'staff', roster: 'staff', alerts: 'more', biz: 'more', paidlist: 'money', many: 'staff', attup: 'staff' };
 
 const OUT = ['loading', 'error', 'locked', 'new'];
 V.frame = () => {
@@ -45,7 +46,7 @@ A.paymonth = el => { ui[el.dataset.k] = el.value; needMonth(el.value); render(tr
 A.month = el => { ui.month = el.value; needMonth(ui.month); render(true); };
 
 // A half-typed report is never thrown away silently
-const guard = fn => (el, e) => { const r = ui.rep; if (!r.dirty || (r.storeId === el.dataset.s && r.date === el.dataset.d && r.shift === el.dataset.n)) return fn(el, e); confirm('You have a shift report that is not saved. Leave it?', 'Leave it', () => { r.dirty = false; fn(el, e); }); };
+const guard = fn => (el, e) => { const r = ui.rep; if (el.dataset.n === '*' && !el.dataset.d && r.dayDirty) { r.shift = '*'; return go('report'); } if (!(r.dirty || r.dayDirty) || (r.storeId === el.dataset.s && r.date === el.dataset.d && r.shift === el.dataset.n)) return fn(el, e); confirm(`You have a ${r.dirty ? 'shift' : 'store'} report that is not saved. Leave it?`, 'Leave it', () => { r.dirty = r.dayDirty = false; fn(el, e); }); };
 A.bin = guard(A.bin); A.edrep = guard(A.edrep);
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-do]'); if (!el || el.disabled) return; const f = A[el.dataset.do]; if (mayNot(el.dataset.do)) return toast('You can look at everything, but not change it.', true); if (f) f(el, e); });
