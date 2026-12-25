@@ -1,4 +1,4 @@
-setTimeout(async () => console.log('code', (await hash([load, feeds, rostered, proof, extra, handle].map(f => f.toString().replace(/[^A-Za-z0-9_$.=<>!&|?:+-]/g, '')).join(''))).slice(0, 12)), 0);
+setTimeout(async () => console.log('code', (await hash([load, feeds, rostered, proof, extra, rosterPhotos, handle].map(f => f.toString().replace(/[^A-Za-z0-9_$.=<>!&|?:+-]/g, '')).join(''))).slice(0, 12)), 0);
 setTimeout(async () => { const s = core.toString(), a = []; for (let i = 0; i < s.length; i += 400) a.push((await hash(s.slice(i, i + 400))).slice(0, 4)); console.log('parts', s.length, a.join(' ')); }, 0);
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { core } from './core.js'; const C = core();
@@ -17,7 +17,7 @@ const weak = (p, id) => p.length < 8 || p.length > 72 || /^(.)\1+$/.test(p) || /
 const LISTS = ['stores', 'staff', 'advances', 'warnings'], MAPS = ['pay', 'money', 'closed', 'letters', 'wins', 'rosters', 'wages', 'biz'];
 async function all(make) { const out = []; for (let i = 0; ; i += 1000) { const { data, error } = await make().range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
 const india = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-// The same records the owner's app works from, for one store.
+// The same records the owner's app works from, for one store. The settings come first: how far back the reports are needed depends on the salary month.
 async function load(admin, C, store) {
   const now = india(), D = { days: [], replies: [], cfg: {}, policy: null };
   for (const c of LISTS) D[c] = []; for (const c of MAPS) D[c] = {};
@@ -25,7 +25,6 @@ async function load(admin, C, store) {
   const [a, rep] = await Promise.all([docs(q => q.in('coll', [...LISTS, ...MAPS, 'settings'])), all(() => admin.from('shared').select('coll,id,data').eq('coll', 'replies').eq('gone', false).in('data->>kind', ['letter', 'request']).order('id'))]);
   for (const r of a) { if (MAPS.includes(r.coll)) D[r.coll][r.id] = r.data; else if (r.coll === 'settings') { if (r.id === 'app') D.cfg = r.data; } else D[r.coll].push({ ...r.data, id: r.id }); }
   D.replies = rep.map(r => ({ ...r.data, id: r.id })); D.cfg = C.mergeCfg(D.cfg);
-  // How far back the reports are needed depends on the salary month in the settings.
   D.days = (await docs(q => q.eq('coll', 'days').eq('data->>storeId', store).gte('data->>date', C.daysFrom(C.iso(now), D.cfg)))).map(r => ({ ...r.data, id: r.id }));
   D.stores = D.stores.filter(s => s.id === store); D.staff = D.staff.filter(s => s.storeId === store);
   return { D, now, st: D.stores[0] };
@@ -83,6 +82,23 @@ async function extra(admin, rpc, m, boss, b) {
   const x = !help && (await list()).find(y => y.p === path); if (!x || (!owner && x.who !== m.staff_id)) return { error: 'file' };
   await box.remove([path]).catch(() => {}); return rpc('paper_save', { person: id, remove: true, item: { p: path, ...me } });
 }
+// Photos of a roster, one folder for each store and week. The file's name says the shift, when it came and who added it, so no list is kept.
+// The owners, the store's manager and its shift incharge may open and add them. Removing: an owner, or whoever added it.
+async function rosterPhotos(admin, C, m, boss, b) {
+  const owner = m.role === 'owner', store = owner ? String(b.store || '') : m.store_id, week = String(b.week || ''), box = admin.storage.from('proof'), now = C.weekStart(C.iso(india()));
+  if (!/^[A-Za-z0-9_-]{1,60}$/.test(store || '') || !/^\d{4}-\d\d-\d\d$/.test(week) || C.weekStart(week) !== week || !theirs(m, store)) return { error: 'shift' };
+  const one = async (coll, i) => { const { data } = await admin.from('docs').select('data').eq('coll', coll).eq('id', i).eq('gone', false).maybeSingle(); return data && data.data; }, st = await one('stores', store); if (!st) return { error: 'shift' };
+  if (!owner) { const p = await one('staff', m.staff_id); if (!p || p.active === false || p.storeId !== store || (!boss && p.team !== 'si')) return { error: 'shift' }; }
+  const names = C.shiftsOf(st).map(x => x.name), dir = `roster/${store}/${week}`, me = owner ? 'owner' : m.staff_id;
+  const list = async () => { const { data, error } = await box.list(dir, { limit: 100, sortBy: { column: 'name', order: 'asc' } }); if (error) throw error; const L = (data || []).map(f => { const q = f.name.split('.'); return q.length === 5 ? { p: `${dir}/${f.name}`, slot: names[Number(q[0])] || '', at: parseInt(q[1], 36), who: q[3], t: (f.metadata && f.metadata.mimetype) || '', s: (f.metadata && f.metadata.size) || 0 } : null; }).filter(Boolean), by = { owner: 'Owner' }; for (const id of new Set(L.map(x => x.who))) by[id] ??= ((await one('staff', id)) || {}).name || ''; return L.map(x => ({ ...x, by: by[x.who] })).sort((x, y) => y.at - x.at); };   // the newest first
+  if (b.do === 'look') { const L = await list(); if (!L.length) return { ok: true, files: [] }; const { data, error } = await box.createSignedUrls(L.map(x => x.p), 900); if (error) { console.error('look', error.message); return { error: 'busy' }; } return { ok: true, files: L.map((x, i) => ({ ...x, url: data[i] && data[i].signedUrl })) }; }
+  if (b.do === 'put-url') {
+    const ext = KINDS[b.type], i = b.slot === '*' ? 9 : names.indexOf(String(b.slot || '')); if (!ext || !(b.size > 0) || b.size > 10485760) return { error: 'file' }; if (i < 0 || week < C.addDays(now, -7) || week > C.addDays(now, 56)) return { error: 'shift' }; if ((await list()).length >= 40) return { error: 'many' };
+    const path = `${dir}/${i}.${Date.now().toString(36)}.${pick(6, 'abcdefghijkmnpqrstuvwxyz23456789')}.${me}.${ext}`, { data, error } = await box.createSignedUploadUrl(path); if (error) { console.error('put-url', error.message); return { error: 'busy' }; } return { ok: true, path, token: data.token };
+  }
+  const L = await list(), x = L.find(y => y.p === String(b.path || '')); if (!x || (!owner && x.who !== me)) return { error: 'file' };
+  if (b.do === 'put-done') return { ok: true, list: L }; const { error } = await box.remove([x.p]); return error ? { error: 'busy' } : { ok: true, list: L.filter(y => y !== x) };
+}
 const lately = new Map();   // one store is worked out at most once in 10 seconds when phones ask
 
 async function handle(req, admin, visitor, C) {
@@ -131,7 +147,7 @@ async function handle(req, admin, visitor, C) {
     // An owner who may only look cannot add, change or remove anything here. Photos in the help desk are messages.
     if (m.role === 'owner' && m.level !== 'full' && !['look', 'refresh', 'roster'].includes(b.do) && !(b.area === 'help' && /^put-(url|done)$/.test(b.do))) return J({ error: 'view' }, 403);
     try {
-      if (/^put-|^look$/.test(b.do)) { let boss = false; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); boss = !!data; } const x = b.area ? await extra(admin, rpc, m, boss, b) : await proof(admin, rpc, C, m, boss, b); return J(x, x.error ? (x.error === 'busy' ? 500 : 403) : 200); }
+      if (/^put-|^look$/.test(b.do)) { let boss = false; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); boss = !!data; } const x = b.area === 'roster' ? await rosterPhotos(admin, C, m, boss, b) : b.area ? await extra(admin, rpc, m, boss, b) : await proof(admin, rpc, C, m, boss, b); return J(x, x.error ? (x.error === 'busy' ? 500 : 403) : 200); }
       if (b.do === 'help-del') {
         const id = String(b.ticket || ''); if (m.role !== 'owner' || !/^h[a-z0-9]{8,40}$/.test(id)) return J({ error: 'shift' }, 403);
         const { data, error: e } = await admin.storage.from('proof').list(`help/${id}`, { limit: 1000 }); if (!e && data && data.length) await admin.storage.from('proof').remove(data.map(x => `help/${id}/${x.name}`));
@@ -142,6 +158,8 @@ async function handle(req, admin, visitor, C) {
         if (m.role !== 'owner' || !/^\d{4}-\d\d-\d\d$/.test(b.before || '') || b.before > C.addDays(C.iso(india()), -30)) return J({ error: 'shift' }, 403);
         const old = await all(() => admin.from('docs').select('id,data').eq('coll', 'days').eq('gone', false).lt('data->>date', b.before).not('data->proof', 'is', null).order('id')); let n = 0;
         for (const r of old) for (const slot in r.data.proof) for (const x of r.data.proof[slot] || []) { const { error: e } = await admin.storage.from('proof').remove([x.p]); if (e) throw e; await rpc('proof_save', { store: r.data.storeId, day: r.data.date, slot, remove: true, item: { p: x.p, quiet: '1' } }); n++; }
+        // Photos of rosters that are as old go too.
+        const box = admin.storage.from('proof'), { data: shops } = await admin.from('docs').select('id').eq('coll', 'stores'); for (const s of shops || []) { const { data: W } = await box.list(`roster/${s.id}`, { limit: 1000 }); for (const w of (W || []).map(x => x.name).filter(x => /^\d{4}-\d\d-\d\d$/.test(x) && C.addDays(x, 6) < b.before)) { const { data: F } = await box.list(`roster/${s.id}/${w}`, { limit: 100 }); if (F && F.length) { const { error: e } = await box.remove(F.map(x => `roster/${s.id}/${w}/${x.name}`)); if (e) throw e; n += F.length; } } }
         if (n) await rpc('log_add', { u: me.id, k: 'proof', a: 'cleared', person: null, x: { n, before: b.before } });
         return J({ ok: true, n });
       }

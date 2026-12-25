@@ -9,10 +9,10 @@ async function small(file) {
   const k = Math.min(1, 1700 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
   return new Promise(r => c.toBlob(r, 'image/jpeg', 0.78));
 }
-/* where can also be {area: 'paper', person, kind} for a copy of someone's paper, or {area: 'help', ticket, text} for a photo in a chat.
+/* where can also be {area: 'paper', person, kind} for a copy of someone's paper, {area: 'help', ticket, text} for a photo in a chat, or {area: 'roster', store, week, slot} for the photo of a roster.
    call: talks to the service. send(path, token, blob): puts the file in its place. where: {store, date, slot}. Gives the new list, or {error}. */
 export function proofBox(call, send) {
-  const seen = new Map(), key = w => (w.area ? `${w.area}|${w.person || w.ticket}` : `${w.store || ''}|${w.date}|${w.slot}`);
+  const seen = new Map(), key = w => (w.area === 'roster' ? `roster|${w.store || ''}|${w.week}` : w.area ? `${w.area}|${w.person || w.ticket}` : `${w.store || ''}|${w.date}|${w.slot}`);
   return {
     async add(files, where, step = () => {}) {
       let list = null, error = ''; const L = [...files].slice(0, 6);
@@ -37,7 +37,7 @@ export async function fill(root, box) { for (const el of root.querySelectorAll('
 // Opens one proof large, with the next and previous. `can(file)` says who may remove it.
 export async function view(box, where, i, { t, can, onDel }) {
   const L = await box.look(where), d = $('#dlg'); if (!L || !L.length) return false; let at = Math.max(0, Math.min(i, L.length - 1));
-  const draw = () => { const f = L[at], when = f.at ? new Date(f.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; d.innerHTML = `<div class="in2 pfv"><h2 id="dlgt">${esc(where.area === 'paper' ? PAPER[f.k] || 'Paper' : where.slot === 'checks' ? t('checks') : where.slot)}, ${at + 1}/${L.length}</h2><p class="mut sm">${esc([f.by, when, f.n].filter(Boolean).join(', '))}</p>${isPic(f) ? `<div class="pfbig"><img src="${esc(f.url || '')}" alt=""></div>` : `<div class="pfbig file">${ic('report')}<b>${esc(f.n || '')}</b></div>`}<div class="foot">${L.length > 1 ? `<button class="btn" data-g="-1" aria-label="${t('pprev')}">‹</button><button class="btn" data-g="1" aria-label="${t('pnext')}">›</button>` : ''}<a class="btn main" href="${esc(f.url || '#')}" target="_blank" rel="noopener">${t('pfopen')}</a>${can && can(f) ? `<button class="btn bad" data-x>${t('pfdel')}</button>` : ''}<button class="btn line" data-c>${t('pfclose')}</button></div></div>`;
+  const draw = () => { const f = L[at], when = f.at ? new Date(f.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; d.innerHTML = `<div class="in2 pfv"><h2 id="dlgt">${esc(where.area === 'paper' ? PAPER[f.k] || 'Paper' : where.slot === 'checks' ? t('checks') : f.slot || where.slot || t('ros'))}, ${at + 1}/${L.length}</h2><p class="mut sm">${esc([f.by, when, f.n].filter(Boolean).join(', '))}</p>${isPic(f) ? `<div class="pfbig"><img src="${esc(f.url || '')}" alt=""></div>` : `<div class="pfbig file">${ic('report')}<b>${esc(f.n || '')}</b></div>`}<div class="foot">${L.length > 1 ? `<button class="btn" data-g="-1" aria-label="${t('pprev')}">‹</button><button class="btn" data-g="1" aria-label="${t('pnext')}">›</button>` : ''}<a class="btn main" href="${esc(f.url || '#')}" target="_blank" rel="noopener">${t('pfopen')}</a>${can && can(f) ? `<button class="btn bad" data-x>${t('pfdel')}</button>` : ''}<button class="btn line" data-c>${t('pfclose')}</button></div></div>`;
     d.querySelectorAll('[data-g]').forEach(b => (b.onclick = () => { at = (at + Number(b.dataset.g) + L.length) % L.length; draw(); })); d.querySelector('[data-c]').onclick = () => d.close(); const x = d.querySelector('[data-x]'); if (x) x.onclick = async () => { x.disabled = true; const r = await box.del(where, f.p); d.close(); onDel && onDel(r); }; };
   draw(); if (!d.open) d.showModal(); d.scrollTop = 0; return true;
 }

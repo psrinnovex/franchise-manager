@@ -1,15 +1,17 @@
 // Staff: ranking and incentives, attendance, the staff list, each person's salary, and warnings.
 import * as C from './core.js';
+import { whereIs } from './place.js';
 import { box, put, remove, newId } from './data.js';
 import { exitChip, onNotice } from './leave.js';
 import { supportForm } from './support.js';
-import { rosterNote } from './rosters.js';
 import { oddDays, oddRow } from './attup.js';
+import { rosterCard } from './rosters.js';
+import { fromStaff } from './addmany.js';
 import { fillFrom, saveMore, PARENT, SEX } from './papers.js';
 import { V, A, ui, esc, inr, n0, n1, day, dayName, ic, stores, scope, oneStore, empty, message, form, open, close, confirm, go, render, save, toast, today, seg, team, payMonthSelect, spanText, monthName, plural, opt, hint, tabs, paged, search, cheer } from './ui.js';
 
 const TABS = [['rank', 'Ranking'], ['attend', 'Attendance'], ['list', 'People'], ['warn', 'Warnings']];
-V.staff = () => { if (!box.admin && ui.staffTab === 'warn') ui.staffTab = 'rank'; return `<div class="wrap"><div class="tabs">${seg('stafftab', box.admin ? TABS : TABS.slice(0, 3), ui.staffTab)}</div>${{ rank, attend, list, warn }[ui.staffTab]()}</div>`; };
+V.staff = () => { if (!box.admin && ui.staffTab === 'warn') ui.staffTab = 'rank'; return `<div class="wrap"><div class="tabs">${seg('stafftab', box.admin ? TABS : TABS.slice(0, 3), ui.staffTab)}</div>${ui.staffTab === 'warn' ? '' : rosterCard()}${{ rank, attend, list, warn }[ui.staffTab]()}</div>`; };
 A.stafftab = el => { ui.staffTab = el.dataset.v; render(true); };
 
 /* ---------- ranking and weekly incentives ---------- */
@@ -70,7 +72,7 @@ function list() {
   return `<section class="sec"><div class="head"><h1>${plural(on.length, 'person').replace('persons', 'people')}</h1></div><div class="quick"><button data-do="addstaff"><span class="ic1 v">${ic('plus')}</span>Add one</button><button data-do="bulk"><span class="ic1 b">${ic('staff')}</span>Add many</button>${box.admin ? `<button data-do="nav" data-v="pays"><span class="ic1 g">${ic('wallet')}</span>Salaries</button>` : `<button data-do="nav" data-v="details"><span class="ic1 p">${ic('lock')}</span>PAN and bank</button>`}</div></section>
   ${on.length ? `<div class="fbar" style="margin-top:18px">${search('pfind', 'pfind', ui.find, 'Search a name')}<select class="in" id="pteam" data-ch="pteam" aria-label="Show">${opt('', 'Everyone', t)}${C.TEAMS.map(x => opt(x, C.TEAM_NAME[x], t)).join('')}${names.map(n => opt(n, `${n} shift`, t)).join('')}</select></div>
   <div data-list="people">${P.rows.length ? sts.map(s => { const x = P.rows.filter(p => p.storeId === s.id); return x.length ? `${sts.length > 1 ? `<h2 style="margin:16px 0 10px">${esc(s.name)} <span class="mut" style="font-weight:400">${sorted.filter(p => p.storeId === s.id).length}</span></h2>` : ''}<div class="list people">${x.map(line).join('')}</div>` : ''; }).join('') : empty('Nobody found', 'Try another name or choose Everyone.')}${P.nav}</div>` : empty('No staff yet', box.admin ? 'Paste or upload your whole list at once: name, work type, monthly pay, mobile.' : 'Paste or upload your whole list at once: name, work type, mobile.')}
-  <div class="tiles" style="margin-top:18px"><button data-do="nav" data-v="roster"><span class="ic1 b">${ic('calendar')}</span><b>Roster</b><span class="mut">${rosterNote()}</span></button><button data-do="nav" data-v="support"><span class="ic1 g">${ic('shield')}</span><b>Housekeeping, security</b><span class="mut">${sup.length ? `${sup.length} here, no app` : 'Add them here'}</span></button><button data-do="nav" data-v="exits"><span class="ic1 o">${ic('calendar')}</span><b>Leaving and left</b><span class="mut">${lv0 ? `${lv0} leaving, ` : ''}${off.length} left</span></button></div>`;
+  <div class="tiles" style="margin-top:18px"><button data-do="nav" data-v="support"><span class="ic1 g">${ic('shield')}</span><b>Housekeeping, security</b><span class="mut">${sup.length ? `${sup.length} here, no app` : 'Add them here'}</span></button><button data-do="nav" data-v="exits"><span class="ic1 o">${ic('calendar')}</span><b>Leaving and left</b><span class="mut">${lv0 ? `${lv0} leaving, ` : ''}${off.length} left</span></button></div>`;
 }
 A.pfind = el => { ui.find = el.value; render(true); }; A.pteam = el => { ui.ft = el.value; render(true); };
 const allShifts = () => [...new Set(stores().flatMap(s => C.shiftsOf(s).map(x => x.name)))];
@@ -78,7 +80,7 @@ function staffForm(p) {
   if (p && C.isSupport(p)) return supportForm(p);
   const id = p ? p.id : newId(); let more = {}; const v = { ...(p || { storeId: (oneStore() || {}).id, team: 'packer', shift: '', joined: today() }), mode: 'monthly' }, own = !p && box.admin;
   form({ title: p ? p.name : 'Add a person', tip: p ? '' : 'For housekeeping staff and security guards, use Housekeeping, security on the People page.', v, f: [
-    { k: 'name', l: 'Name', req: true, wide: true }, ...(box.admin ? [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), wide: true }] : []), { k: 'team', l: 'Team', t: 'select', o: C.TEAMS.filter(t => !C.SUPPORT.includes(t)).map(t => [t, C.TEAM_ONE[t]]) }, { k: 'shift', l: 'Usual shift', t: 'select', o: [['', 'By roster'], ...allShifts().map(s => [s, s])] }, { k: 'phone', l: 'Mobile number' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])] },
+    { k: 'name', l: 'Name', req: true, wide: true }, ...(box.admin ? [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), wide: true, say: id => whereIs(box.D, id) || 'No address yet. Add it in Stores, targets.' }] : []), { k: 'team', l: 'Team', t: 'select', o: C.TEAMS.filter(t => !C.SUPPORT.includes(t)).map(t => [t, C.TEAM_ONE[t]]) }, { k: 'shift', l: 'Usual shift', t: 'select', o: [['', 'By roster'], ...allShifts().map(s => [s, s])] }, { k: 'phone', l: 'Mobile number' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])] },
     { k: 'joined', l: 'Joined on', t: 'date' }, { k: 'code', l: 'Zepto ID or name', h: 'As it shows in Zepto’s files, if different' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number', h: 'Bonus included. You can add more later' }] : []),
     { k: 'hp', t: 'head', l: 'About the person', h: 'You can leave these empty and add them later. Photos of the Aadhaar and PAN fill them by themselves.' }, { k: 'parent', l: 'Father’s, mother’s or spouse’s name', wide: true }, { k: 'parentOf', l: 'Who is it', t: 'select', o: PARENT }, { k: 'gender', l: 'Gender', t: 'select', o: SEX }, { k: 'born', l: 'Date of birth', t: 'date', wide: true }, { k: 'address', l: 'Home address', t: 'textarea' }, { k: 'edu', l: 'Education', p: 'SSLC, PUC, degree' }, { k: 'skill', l: 'Skill level', t: 'select', o: [['', 'Not chosen'], ['US', 'Unskilled'], ['SS', 'Semi-skilled'], ['S', 'Skilled'], ['HS', 'Highly skilled']], h: 'For the employee register and the minimum wage. Ask your CA which one fits each job.' },
   ],
@@ -107,7 +109,7 @@ A.paymode = el => { (ui.pays ??= {})[el.dataset.id] = { ...(ui.pays[el.dataset.i
 A.savepays = async () => { const e = ui.pays || {}, from = ui.payFrom || monthFirst(), L = Object.keys(e).filter(id => C.staffOf(box.D, id)); if (await save(async () => { for (const id of L) { const old = box.D.pay[id] || {}, r = C.ratesOf(old).pop(), amount = e[id].amount !== undefined ? C.num(e[id].amount) : C.num(r.amount); await put('pay', id, C.newPay(old, { ...r, from: undefined, mode: e[id].mode || r.mode || 'monthly', amount, ...(amount < C.num(r.att) ? { att: null } : {}), pf: !!old.pf, esi: !!old.esi }, from)); } }, `Saved for ${plural(L.length, 'person').replace('persons', 'people')}`)) { ui.pays = null; render(true); } };
 A.addstaff = () => (stores().length ? staffForm(null) : toast('Add a store first', true));
 A.editstaff = el => staffForm(C.staffOf(box.D, el.dataset.id));
-A.bulk = () => (stores().length ? go('many') : toast('Add a store first', true));
+A.bulk = () => (fromStaff(), stores().length ? go('many') : toast('Add a store first', true));
 
 /* ---------- warnings ---------- */
 const TYPES = ['Mobile use', 'Smoking or gutka', 'Dress code', 'Late or absent', 'False scan', 'Safety', 'Other'];

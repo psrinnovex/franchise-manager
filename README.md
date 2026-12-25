@@ -61,7 +61,8 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 
 - `people.js` reads a list from Excel, CSV, PDF, a photo or pasted text. What is missing stays blank, what is not clear is said, and nothing is guessed. `addmany.js` is the screen.
 - `qr.js` opens the square code on an Aadhaar card on the phone: name, parent, birth date and address. Only the last 4 digits of the number ever leave it.
-- The address of a store is set once, with the store, and used in every letter, payslip, register and invoice.
+- The address of a store is set once, only in Add store or Edit store, and must be filled there. `place.js` checks it and takes the city and PIN code off the end of a pasted address. It is used on every person's page, in the person form, in the Staff app, and in every letter, payslip, register and invoice. A person who moves to another store gets that store's address.
+- When an address changes, the owner is asked whether offer letters that are not accepted yet go out again. An accepted letter never changes.
 
 ## Papers read from photos
 
@@ -81,7 +82,10 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 
 ## Rosters
 
-- A shift incharge or manager uploads the week (Excel, CSV, PDF, photo) or taps it in. `readroster.js` reads it, `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
+- Staff, Upload roster: one photo or file for each shift (a Zepto screenshot, a photo, Excel, CSV or PDF), or all of them at once. Every name in it gets that shift for the week. An owner with full control, the store's manager and a shift incharge can do it. It can also be tapped in by hand.
+- `readshift.js` reads one shift: names, employee codes, roles, and the weekly offs when the days are there. `readroster.js` reads a whole week in one file. `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
+- A name counts only when it fits one person and nobody else is close. Anything else is asked, and the answer is kept on that phone. One person in two shifts must be settled before saving. A day that is over and already in the roster is not changed.
+- The photos are kept in the private folder `proof/roster/store/week`. The file name says the shift, the time and who added it, so there is no list in the database. `test/attack7.mjs` tries to break who may see them.
 - Each person whose days changed gets a message in the Staff app. Attendance starts with the roster.
 
 ## Housekeeping and security
