@@ -190,6 +190,8 @@ input.odd{border-color:var(--fix)!important;box-shadow:0 0 0 2px color-mix(in sr
 .mdet{background:var(--bg);border:0;border-radius:var(--r);box-shadow:var(--sh);padding:2px 16px;margin-bottom:10px}.mrow .mdet{box-shadow:none;padding:0;margin:4px 0 -8px;background:none}.mdet .mid:last-child{border-bottom:0}
 .mcal{background:var(--bg);border-radius:var(--r);box-shadow:var(--sh);padding:12px}.mkey{padding:0 4px}
 .mletter{background:var(--bg);margin:14px 16px 0;border-radius:var(--r);box-shadow:var(--sh);border:0}
+/* The letter on the owner's side is white paper with dark ink in dark mode too: `color-scheme` keeps every colour in it the light one. It is shown whole, not in a box that scrolls by itself. */
+.paper.mletter{color-scheme:light;background:#fffdf8;color:#1a1423;margin-inline:0;padding:22px 18px;overflow-wrap:anywhere}
 .mup label{background:var(--bg);box-shadow:var(--sh)}.mchk{border-top-color:var(--line)}
 .mempty{background:var(--bg);margin:18px 16px 0;border-radius:var(--r);box-shadow:var(--sh)}.mempty.big{margin-top:80px}
 .mbtn.ghost{background:var(--bg)}.msec .mbtn,.mbtn{border-radius:15px}
