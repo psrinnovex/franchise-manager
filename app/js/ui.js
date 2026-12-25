@@ -34,7 +34,8 @@ const P = {
 };
 export const ic = k => `<svg class="i${k === 'back' ? ' bk' : ''}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 export const team = t => `<span class="sq ${esc(t)}"></span>`;
-export const stores = () => box.D.stores.filter(s => s.active !== false);
+// Always in the order they were added. A store must not move, or a screen could open on another one, because it was edited.
+export const stores = () => box.D.stores.filter(s => s.active !== false).sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0) || (a.id < b.id ? -1 : 1));
 export const scope = () => (ui.store === 'all' ? stores() : stores().filter(s => s.id === ui.store));
 export const oneStore = () => C.storeOf(box.D, ui.store) || stores()[0];
 // Private values stay hidden until someone taps the eye. They hide again when the page changes.
