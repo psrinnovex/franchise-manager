@@ -11,7 +11,7 @@ export const today = () => C.iso(now());
 export const ui = { view: 'today', store: 'all', month: C.monthOf(today()), staffTab: 'rank', moneyTab: 'profit', kind: 'week', week: C.weekStart(today()), all: false, rep: { storeId: '', date: today(), shift: '' }, checkDate: today(), plan: null };
 /* The salary month on the salary screens. Until one is picked it is the one to pay next: the finished one until its pay day, then the running one.
    Attendance opens on the running salary month. */
-const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
+const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { if ((s.payFrom || '') > sp.to) return false; const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
 Object.defineProperty(ui, 'sal', { get: () => ui.pm || payNext(), set: v => { ui.pm = v; } }); Object.defineProperty(ui, 'attm', { get: () => ui.am || C.payMonth(box.D.cfg, today()), set: v => { ui.am = v; } });
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,10 +54,14 @@ A.page = el => { pg[el.dataset.id].n = Number(el.dataset.n); const y = $(`[data-
 export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img src="art/${a[1]}.webp" alt="">` : ''))(EMPTY.find(x => x[0].test(t)))}<b>${esc(t)}</b>${esc(s)}${btn ? `<div class="acts">${btn}</div>` : ''}</div>`;
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
+// The rule for paid leave, in words.
+export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
 // '21 Nov to 20 Dec 2026'
 // One day of salary is the base ÷ this: the real number of days from the 21st to the 20th, or a fixed number if an owner chose one.
 export const payDays = (m = C.payMonth(box.D.cfg, today())) => (box.D.cfg.divisor === 'month' ? C.datesIn(C.paySpan(box.D.cfg, m)).length : C.num(box.D.cfg.divisor) || 30);
 export const payDaysText = m => (box.D.cfg.divisor !== 'month' ? String(box.D.cfg.divisor) : m ? `${payDays(m)}, the days from ${spanText(m)}` : C.payEnd(box.D.cfg) ? `the days of the salary month, ${C.ordinal(C.payEnd(box.D.cfg) + 1)} to ${C.ordinal(C.payEnd(box.D.cfg))}` : 'the days in the month');
+// The days that wait for the muster payable, with the way to fill them in. Empty when there are none.
+export const noPayText = (id, m, link = true) => { const L = C.noPayable(box.D, id, C.paySpan(box.D.cfg, m)); return L.length ? `<p class="note" style="margin-top:14px"><b class="watch">No muster payable for ${plural(L.length, 'day')}:</b> ${C.spans(L).slice(0, 4).map(([a, b]) => (a === b ? day(a) : `${day(a)} to ${day(b)}`)).join(', ')}. Until you upload Zepto’s report for them again, they follow Zepto’s status: present is a full day, HD is half a day.${link ? ' <button class="link" data-do="nav" data-v="attup">Upload it now</button>' : ''}</p>` : ''; };
 export const spanText = m => { const { from, to } = C.paySpan(box.D.cfg, m); return `${day(from)} to ${day(to)} ${to.slice(0, 4)}`; };
 const spanned = () => C.payEnd(box.D.cfg) > 0;
 // `salName` is for headings and files: 'December 2026 (21 Nov to 20 Dec 2026)'.

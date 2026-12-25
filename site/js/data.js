@@ -1,6 +1,6 @@
 // Loads and saves everything. In sample mode (Claude version only) changes stay in memory and are never saved.
 // The online version never shows examples: until the first real store is saved its mode is 'new'.
-import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds, weekStart, daysFrom, paySpan, payMonth } from './core.js';
+import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds, weekStart, daysFrom, paySpan, payMonth, leaveFrom } from './core.js';
 import { sample } from './sample.js';
 
 const LISTS = ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies'];
@@ -21,7 +21,7 @@ const show = () => {
   if (real) { live.noMoney = !box.admin; live.days = Object.values(days); live.handled = Object.assign({}, ...Object.values(handled), box.admin && !box.view ? {} : mine()); box.D = live; box.mode = 'live'; box.sync = ''; }
   else if (seen.stores && cloud) { box.D = live; box.mode = 'new'; box.sync = ''; }
   else if (seen.stores) { if (box.mode !== 'sample') { box.D = { ...empty(), ...sample(new Date()) }; box.mode = 'sample'; } box.sync = ''; }
-  emit(); if (box.mode === 'live') syncFeeds();
+  emit(); if (box.mode === 'live') { leaveDays(); syncFeeds(); }
 };
 const doc = d => ({ ...d.data(), id: d.id });
 
@@ -60,7 +60,13 @@ const asked = {}, begins = m => (a => (a < `${m}-01` ? a : `${m}-01`))(paySpan(l
 export async function needMonth(m) {
   if (box.mode !== 'live' || !box.from || begins(m) >= box.from || asked[m]) return;
   asked[m] = true;
-  try { const s = await db.collection('days').where('date', '>=', weekStart(begins(m))).where('date', '<=', `${m}-${daysIn(m)}`).get(); s.docs.forEach(d => { days[d.id] = doc(d); }); show(); } catch (e) { asked[m] = false; console.warn(e); }
+  try { const s = await db.collection('days').where('date', '>=', weekStart(begins(m))).where('date', '<=', `${m}-${daysIn(m)}`).get(); s.docs.forEach(d => { days[d.id] = doc(d); }); asked[m] = 'in'; show(); } catch (e) { asked[m] = false; console.warn(e); }
+}
+// Paid leave that was not used is kept, so it is counted from the first salary month that is not closed. When that is further back than the days that are here, those months are fetched too. True once they are all here.
+function leaveDays() {
+  if (!box.from || !['stores', 'cfg', 'days', ...(box.admin ? ['closed'] : [])].every(c => seen[c])) return true;
+  const a = leaveFrom(live, iso(new Date())); let all = true; if (a) for (let m = payMonth(live.cfg, a); begins(m) < box.from; m = addMonths(m, 1)) if (asked[m] !== 'in') { all = false; needMonth(m); }
+  return all;
 }
 
 // With an early last day for the salary month, the one before this starts before the reports that are kept.
@@ -131,7 +137,8 @@ const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 let feedTimer, writing = false, again = false; const wrote = {};
 export function syncFeeds() {
   if (!box.admin || box.view || !db.many || ![...LISTS, ...PRIVATE, ...MAPS, 'policy', 'cfg', 'days'].every(c => seen[c])) return;
-  clearTimeout(feedTimer); feedTimer = setTimeout(async () => {
+  clearTimeout(feedTimer); if (!leaveDays()) { feedTimer = setTimeout(syncFeeds, 15000); return; }   // nobody's leave is worked out from half of the days
+  feedTimer = setTimeout(async () => {
     if (writing) { again = true; return; }
     writing = true;
     try {
