@@ -159,7 +159,7 @@ export function render(force) {
   const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); }
   if (box.view) lookOnly(main);
   for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
-  dress(main); if (V.after[ui.view]) V.after[ui.view]();
+  dress(main); if (V.after[ui.view]) V.after[ui.view](); if (V.always) V.always();
   if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k)) k.focus({ preventScroll: true }); }
   snap();
 }
@@ -175,7 +175,7 @@ function lookOnly(m) {
   for (const e of m.querySelectorAll('[data-do],[data-ch]')) { if (!EDITS.has(e.dataset.do || e.dataset.ch)) continue; if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'file') { e.disabled = true; continue; } const b = e.type === 'file' ? e.closest('label') || e : e; if (b.matches('.btn,.link,label') || b.closest('.quick,.fb')) b.remove(); else { delete b.dataset.do; b.disabled = true; b.querySelectorAll('svg.i:last-child').forEach(x => x.parentNode === b && x.remove()); } }
   m.querySelectorAll('[data-pay]').forEach(e => { e.disabled = true; }); m.querySelectorAll('.acts,.quick').forEach(e => { if (!e.children.length) e.remove(); });
 }
-const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', bulkup: 'Many days', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving', roster: 'Roster', biz: 'Business details', paidlist: 'Salary paid', many: 'Add many' };
+const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', bulkup: 'Many days', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', alerts: 'Alerts', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving', roster: 'Roster', biz: 'Business details', paidlist: 'Salary paid', many: 'Add many' };
 // how: nothing opens the screen on top of this one, 'tab' is the bottom bar, 'swap' takes the place of this screen.
 export function go(view, o = {}, how) {
   if (box.view && view === 'report') { const r = o.rep || {}; view = 'day'; o = { day: r.date || ui.day || today(), dayShift: r.shift || null, ...(r.storeId ? { store: r.storeId } : {}) }; }   // looking only: the saved reports, not the form

@@ -10,6 +10,7 @@ const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, cost
 
 // `admin` is true for an owner. A store manager gets one store, without pay, money, letters or settings.
 export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null, view: false, main: true, only: null };   // main: the account that adds owners. only: the stores of an owner who is tied to some   // view: an owner who may look at everything and send messages, but not change anything
+box.got = k => !!seen[k];   // has this list arrived?
 const changed = () => { if (!box.admin && box.cloud && box.cloud.touch) box.cloud.touch(); };   // a manager's change also updates the staff apps
 let db = null, cloud = false, emit = () => {}, live = empty(), days = {}, handled = {}, seen = {}, chain = {};
 export const onChange = fn => { emit = fn; };
@@ -41,7 +42,7 @@ export async function start(online) {
   }, fail(c));
   for (const c of MAPS) db.collection(c).onSnapshot(s => { live[c] = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (!s.metadata.fromCache) seen[c] = true; show(); }, fail(c));
   // Help desk tickets have their own table. They are never copied or written from here.
-  if (cloud) db.collection('tickets').onSnapshot(s => { live.tickets = s.docs.map(doc).filter(t => t.last); show(); }, fail('tickets'));
+  if (cloud) db.collection('tickets').onSnapshot(s => { live.tickets = s.docs.map(doc).filter(t => t.last); if (!s.metadata.fromCache) seen.tickets = true; show(); }, fail('tickets'));
   db.doc('policy/rules').onSnapshot(s => { live.policy = s.exists ? s.data() : null; if (!s.metadata.fromCache) seen.policy = true; show(); }, fail('policy'));
   db.doc('settings/app').onSnapshot(s => { live.cfg = mergeCfg(s.exists ? s.data() : {}); if (!s.metadata.fromCache) seen.cfg = true; show(); early(); }, fail('settings'));
   db.collection('handled').onSnapshot(s => { handled = Object.fromEntries(s.docs.map(d => [d.id, d.data().items || {}])); show(); }, fail('handled'));
