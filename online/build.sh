@@ -1,6 +1,6 @@
 #!/bin/bash
 # build.sh <supabase url> <publishable key>: makes the folder that goes online.
-set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist; cp -r ../app/js ../app/css ../app/art ../app/vendor dist/; cp web/online.js web/cloud.js dist/js/; echo "export const sample = () => { throw new Error('The online app has no examples'); };" > dist/js/sample.js; cp web/online.css dist/css/; cp web/icon-*.png web/staff-*.png web/_headers dist/; cp -r web/.well-known dist/; [ ! -f web/store-staff.apk ] || cp web/store-staff.apk dist/
+set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist; cp -r ../app/js ../app/css ../app/art ../app/vendor dist/; cp web/online.js web/cloud.js dist/js/; echo "export const sample = () => { throw new Error('The online app has no examples'); };" > dist/js/sample.js; cp web/online.css dist/css/; cp web/icon-*.png web/staff-*.png web/_headers dist/; cp -r web/.well-known dist/; mkdir -p dist/service; cp functions/join/publish/core.js "dist/service/$(grep -o 'core-[0-9a-f]*\.js' functions/join/publish/link.js)"; [ ! -f web/store-staff.apk ] || cp web/store-staff.apk dist/
 echo "export * from '@supabase/supabase-js'" > ../test/sb-entry.js; (cd ../test && npx esbuild sb-entry.js --bundle --format=esm --minify --target=es2020 --outfile=../online/dist/vendor/supabase.js --log-level=error)
 V=$(cat dist/js/*.js dist/css/*.css | sha256sum | cut -c1-12); sed "s/__V__/$V/" web/sw.js > dist/sw.js
 python3 - "$1" "$2" <<'P'
