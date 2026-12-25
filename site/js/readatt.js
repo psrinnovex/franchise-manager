@@ -52,10 +52,10 @@ export function planAtt(D, st, R, { today, only = '', who = {} } = {}) {
     if (!S.length) { extra.push({ k: g.k, name: g.name, code: g.code, role, team: workType(role) || 'other', joined, active: last.active, n: g.rows.length, came: g.rows.filter(r => C.zeptoMark(r.z) === 'P').length }); continue; }
     for (const s of S) {
       if (taken.has(s.id)) continue; taken.add(s.id); const days = {}, n = { P: 0, H: 0, A: 0, L: 0, O: 0 };
-      for (const r of g.rows) { const a = C.dayMark(D.cfg, { h: r.h, z: r.z, pay: r.pay, team: s.team }); if (a) days[r.d] = { a, h: r.h, w: r.w, z: r.z }; }
+      for (const r of g.rows) { const k = C.dayMark(D.cfg, { h: r.h, z: r.z, pay: r.pay, team: s.team }), a = k === 'L' ? 'A' : k; if (a) days[r.d] = { a, h: r.h, w: r.w, z: r.z }; }
       // Not in the report between two of their own days: they were off Zepto's list, so the day is not paid.
       for (let d = g.rows[0].d; d < last.d; d = C.addDays(d, 1)) if (!g.rows.some(r => r.d === d)) days[d] = { a: 'A', h: null, w: null, z: '-' };
-      for (const d in days) n[days[d].a]++; const came = Object.keys(days).filter(d => days[d].a === 'P' || days[d].a === 'H').sort()[0] || '';
+      for (const d in days) n[C.zeptoMark(days[d].z) === 'L' && days[d].a === 'A' ? 'L' : days[d].a]++; const came = Object.keys(days).filter(d => days[d].a === 'P' || days[d].a === 'H').sort()[0] || '';
       // A joining date is filled when it is empty. One that is later than a day they already worked cannot be right.
       const early = !!(s.joined && joined && joined < s.joined && came && came < s.joined);
       people.push({ s, name: g.name, code: g.code, was: s.joined || '', joined, fill: !s.joined && !!joined, early, codeFill: !s.code && !!g.code, twin: S.length > 1, days, n });
