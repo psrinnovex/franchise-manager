@@ -9,6 +9,8 @@ const week = (l, s) => (s ? `${day(l, s)} – ${day(l, addDays(s, 6))}` : ''), m
 const span = (l, d) => (d.from ? (d.to && d.to !== d.from ? `${day(l, d.from)} – ${day(l, d.to)}` : day(l, d.from)) : '');
 const hour = (l, s) => { const [h, m] = String(s || '0:0').split(':').map(Number); return new Date(2026, 0, 1, h, m).toLocaleTimeString(LOCALE[l], { hour: 'numeric', minute: '2-digit' }); };
 const dots = (...a) => a.filter(Boolean).join('. ') + (a.filter(Boolean).length ? '.' : ''), n0 = n => Number(n || 0).toLocaleString('en-IN'), many = (n, w) => `${n0(n)} ${w}${Number(n) === 1 ? '' : 's'}`;
+// The store report comes once a day for the whole store. Its name in the records is '*'.
+const STORE_REP = ['Store report', 'स्टोर रिपोर्ट', 'ಅಂಗಡಿ ವರದಿ', 'స్టోర్ రిపోర్ట్'], repOf = s => (s === '*' ? STORE_REP[0] : `${s} report`);
 const shift = s => (/shift$/i.test(s || '') ? s : `${s} shift`), late = n => (n < 0 ? 'has expired' : n === 0 ? 'is due today' : n === 1 ? 'is due tomorrow' : `is due in ${n} days`);
 
 // One text for each language, in the order of LANGS.
@@ -37,8 +39,8 @@ const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '').replace(/^[
 
 const O = {
   req: d => [`${d.n} asks for ${REQ[d.t] || 'help'}`, dots(span(0, d), d.st, 'Tap to answer')],
-  rep: d => [`${d.s} report has come`, dots(day(0, d.date), d.o ? `${n0(d.o)} orders` : '', `From ${d.n}`, d.st)], repchg: d => [`${d.s} report was changed`, dots(day(0, d.date), d.o ? `${n0(d.o)} orders` : '', `By ${d.n}`, d.st)],
-  replate: d => [`${d.s} report is missing`, dots(day(0, d.date), d.st, 'Nobody has sent it yet')], letok: d => [`${d.n} accepted the offer letter`, dots(d.st)],
+  rep: d => [`${repOf(d.s)} has come`, dots(day(0, d.date), d.o ? `${n0(d.o)} orders` : '', `From ${d.n}`, d.st)], repchg: d => [`${repOf(d.s)} was changed`, dots(day(0, d.date), d.o ? `${n0(d.o)} orders` : '', `By ${d.n}`, d.st)],
+  replate: d => [`${repOf(d.s)} is missing`, dots(day(0, d.date), d.st, 'Nobody has sent it yet')], letok: d => [`${d.n} accepted the offer letter`, dots(d.st)],
   bank: d => [`Check ${d.n}’s bank details`, dots(`${d.by || 'The manager'} changed them`, 'Confirm with the person before you pay')], stadded: d => ['New staff added', dots(`${d.by} added ${d.n}`, d.st)], stleft: d => [`${d.n} has left`, dots(`Marked by ${d.by}`, d.st)], stnotice: d => [`${d.n} is leaving`, dots(`Noted by ${d.by}`, d.st)],
   rosin: d => ['Roster uploaded', dots(week(0, d.w), `By ${d.n || 'the store'}`, d.st)], attin: d => ['Attendance uploaded', dots(`By ${d.n || 'the store'}`, d.st)], rosmiss: d => ['Next week has no roster yet', dots(week(0, d.w), d.st)],
   lic: d => [`${d.t} ${late(d.days)}`, dots(d.st)], task: d => ['Task due today', dots(d.t, d.st)], salday: d => [`Salary day is ${d.days ? 'tomorrow' : 'today'}`, dots(`${mon(0, d.m)} salary`, 'Check that everyone is paid')],
@@ -48,7 +50,7 @@ const O = {
 export function say(lang, kind, d = {}) {
   const l = S.letter[lang] ? lang : 0; if (kind === 'note') return [d.t || '', d.b || ''];
   if (O[kind]) return O[kind](d); const w = S[kind]; if (!w) return ['Store', SEE[l]];
-  const v = { m: mon(l, d.m), w: week(l, d.w), s: l ? d.s : kind === 'start' ? shift(d.s) : d.s, at: hour(l, d.at), date: day(l, d.date), n: d.side === 'o' ? OWNER[l] : d.n, x: d.x || SEE[l], r: span(l, d) || ANSWER[l] };
+  const v = { m: mon(l, d.m), w: week(l, d.w), s: d.s === '*' ? STORE_REP[l] : l ? d.s : kind === 'start' ? shift(d.s) : d.s, at: hour(l, d.at), date: day(l, d.date), n: d.side === 'o' ? OWNER[l] : d.n, x: d.x || SEE[l], r: span(l, d) || ANSWER[l] };
   return w[l].map(x => fill(x, v));
 }
 // Alerts of the same thing replace each other on the phone, so a chat does not fill the screen.

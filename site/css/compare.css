@@ -44,3 +44,13 @@ button.mday{width:100%;text-align:left;grid-template-columns:74px minmax(0,1fr) 
 summary>.rk{flex:1;color:var(--ink)}.list summary>.row{color:var(--ink)}.mdet summary{color:var(--ink)}.shc .btn:not(.main):not(.line):not(.on){background:var(--bg)}.pays select{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px}
 .tock{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;background:var(--act);color:#170f22;border-radius:14px;padding:14px 16px;margin-bottom:22px;font-size:16px;line-height:1.3}.tock b{font-size:20px}.tock svg{width:28px;height:28px}
 .pfv .foot{flex-wrap:wrap}.pfv .foot .btn{flex:none}
+
+/* the store report: big boxes, two in a row */
+.dgrid{display:grid;gap:14px;margin-top:16px}.dcard{background:var(--bg);box-shadow:var(--sh);border-radius:var(--r);padding:16px}.dcard h3{margin:0 0 12px;font-size:19px}details.dcard summary{min-height:36px;color:inherit}details.dcard summary h3{margin:0}details.dcard[open] summary{margin-bottom:12px}
+.dnums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}.dnums label{display:grid;gap:5px;font-weight:400;grid-row:span 3;grid-template-rows:auto auto auto;grid-template-rows:subgrid;align-content:start}.dnums label>b{font-size:15.5px;font-weight:600;line-height:1.25;align-self:end}.dnums small{color:var(--mut);font-size:13.5px;line-height:1.25}
+.dnb{display:flex;align-items:center;gap:6px;height:50px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px}.dnb:focus-within{outline:3px solid var(--btn);outline-offset:-1px}.dnb i{font-style:normal;color:var(--mut);font-size:16px;flex:none}.dnums .dnb input[data-dn]{flex:1;width:100%;min-width:0;height:46px;border:0!important;background:none!important;padding:0!important;margin:0;font-size:19px;font-weight:600;color:inherit;outline:0!important;box-shadow:none!important;border-radius:0!important}
+.dsum{font-weight:600;margin-top:12px!important}.dsum:empty{display:none}#me .dcard{margin-top:14px}
+@media(min-width:760px){.dnums{grid-template-columns:repeat(4,minmax(0,1fr))}#me .dnums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.quick.four{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:560px){.quick.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card>.pfrow:first-child{border-top:0;padding-top:0}
+@media(max-width:759px){.figs.flips>:last-child:nth-child(odd){grid-column:1/-1}}
