@@ -8,6 +8,7 @@ import { readDoc, found, mix, sameName, years, gather, showsAadhaar } from './re
 import { upright, plenty, bankPhoto, homePhoto } from './readphoto.js';
 import { findQr } from './qr.js';
 import { apart } from './home.js';
+import { codeIn } from './codebox.js';
 import { PAPER, strip, fill } from './proof.js';
 import { dress } from './kit.js';
 
@@ -27,7 +28,8 @@ const BK = ['acct', 'ifsc', 'holder', 'bank', 'upi'], UID = /uidai|unique identi
 const asPrinted = async (q, pic, step) => { const r = fromQr(q); if (q.extra) try { const U = await upright(pic, step), h = U && (await homePhoto(U.canvas, U.words, step)); if (h && h.pin && r.got.address.endsWith(h.pin)) r.got.address = q.home(h.text) || r.got.address; } catch (e) { if (e && e.kind) throw e; console.warn('home', e); } return r; };
 export async function readPhoto(src, step) {
   let pic = await shrunk(src), n = 0, best = null, all = '', at = {}, from = src; const go = p => step(n, p);
-  try { const q = await findQr(pic, false); if (q && q.got.address) return asPrinted(q, pic, go); } catch (e) { if (e && e.kind) throw e; console.warn('qr', e); }
+  // A square code that can be seen is opened first, also when it needs patience: it is quicker and surer than reading the words.
+  const code = codeIn(pic), sees = !!code && code.even > 0.7; try { const q = await findQr(pic, sees); if (q && q.got.address) return asPrinted(q, pic, go); } catch (e) { if (e && e.kind) throw e; console.warn('qr', e); }
   const take = (t, o) => { const r = readDoc(t); if (r.kind || Object.keys(r.got).length) at = o; all += '\n' + t; best = mix(best, r); return r; }, look = async o => { const w = await photoWords(from, go, o); n++; take(w.text, o); return w; }, done = () => found(best) >= 1 || (best.kind && !best.weak && !CARD.includes(best.kind)), bankish = () => !best.card && (best.kind === 'bank' || best.signs >= 5);
   // An Aadhaar card has no account number: a number on it that looks like one is dropped.
   const whole = r => { if (r.kind === 'aadhaar') for (const k of BK) { delete r.got[k]; r.unsure = r.unsure.filter(u => u !== k); } return { ...r, closed: r.kind === 'aadhaar' || UID.test(all) || showsAadhaar(all) || !!r.got.aadhaar || !!r.card }; };
@@ -42,7 +44,7 @@ export async function readPhoto(src, step) {
   }
   // An Aadhaar card: its square code is looked for more slowly, because it is always spelled right. Without it the printed address is read by itself, away from everything beside it.
   if (best.kind === 'aadhaar' || /\baddress\b|\b[SDWC]\s*\/\s*O\b/i.test(all)) {
-    step(n, 0.5); const q = await findQr(pic, true).catch(e => (console.warn('qr', e), null)); if (q) { const r = await asPrinted(q, pic, go); return whole({ ...r, got: { ...best.got, ...r.got } }); }
+    step(n, 0.5); const q = sees ? null : await findQr(pic, true).catch(e => (console.warn('qr', e), null)); if (q) { const r = await asPrinted(q, pic, go); return whole({ ...r, got: { ...best.got, ...r.got } }); }
     if (best.kind === 'aadhaar' && !best.got.address && /\baddress\b/i.test(all)) best.back = true;
     if (best.kind === 'aadhaar' && (best.got.address || /address|\b[SDWC]\s*\/\s*O\b|unique identif/i.test(all))) { if (!U) U = await upright(pic, go, up); n++; const h = U && (await homePhoto(U.canvas, U.words, go).catch(e => { if (e && e.kind) throw e; console.warn('home', e); return null; })); for (const k of ['address', 'parent', 'parentOf', 'careOf']) if (h || k === 'address') delete best.got[k]; if (h) { if (h.address) { best.got.address = h.address; delete best.back; if (!h.sure) best.unsure.push('address'); } if (h.who) h.side === 'C' ? (best.got.careOf = big(h.who)) : Object.assign(best.got, { parent: big(h.who), parentOf: h.side }); } }
   }
@@ -72,6 +74,8 @@ export async function readAll(files, most = 8) {
 }
 const pics = L => `<div class="pcs">${L.map((d, i) => `<figure>${isPhoto(d.file) ? `<button type="button" data-do="pczoom" data-i="${i}" aria-label="Make it larger"><img src="${URL.createObjectURL(d.file)}" alt=""></button>` : `<span class="pdfx">${ic('report')}PDF</span>`}<figcaption><select class="in" data-pk="${i}" aria-label="What is this paper">${opt('', 'What is it?', d.kind)}${KIND.map(([k, l]) => opt(k, l, d.kind)).join('')}</select></figcaption></figure>`).join('')}</div>`;
 A.pczoom = el => el.closest('figure').classList.toggle('zoom');
+// Which papers a person has given. An Aadhaar card that shows the address is the address proof too, as the offer letter says.
+export const given = (docs, L) => { for (const d of L) { if (d.kind && d.kind !== 'resign') docs[d.kind] = true; if (d.kind === 'aadhaar' && d.got && d.got.address) docs.address = true; } return docs; };
 const kept = d => !!d.kind && d.kind !== 'aadhaar' && !d.closed;
 
 /* ---------- bank papers ---------- */
@@ -110,7 +114,7 @@ function review(s, L) {
   form({ title: s.name, intro: n ? 'Yellow boxes were filled from the paper. Compare them with the photo, then save.' : 'No details were found on this paper. You can type them here, or save only the copy.', v, ok: 'Save',
     f: [...show.map(([k, p, w]) => ({ k, l: LAB[k], p, wide: !!w })), { k: 'hp', t: 'head', l: 'About the person', h: 'Used in the offer letter, the payslip and the employee register.' }, { k: 'parent', l: LAB.parent, wide: true }, { k: 'parentOf', l: 'Who is it', t: 'select', o: PARENT }, { k: 'gender', l: 'Gender', t: 'select', o: SEX }, { k: 'born', l: 'Date of birth', t: 'date', wide: true }, { k: 'address', l: LAB.address, t: 'textarea' }],
     done: async v => {
-      const r = C.cleanIds({ ...old, ...v }); if (r.error) return r.error; const p = C.staffOf(box.D, s.id) || s, docs = { ...(p.docs || {}) }; for (const d of L) if (d.kind && d.kind !== 'resign') docs[d.kind] = true; if (r.ids.acct) docs.bank = true;
+      const r = C.cleanIds({ ...old, ...v }); if (r.error) return r.error; const p = C.staffOf(box.D, s.id) || s, docs = { ...(p.docs || {}) }; given(docs, L); if (r.ids.acct) docs.bank = true;
       const changed = C.IDS.some(k => (r.ids[k] || '') !== (old[k] || '')); if (!(await save(async () => { if (changed) await put('ids', s.id, r.ids); await put('staff', s.id, { ...p, docs, parent: v.parent, address: v.address, born: v.born, gender: v.gender, ...about(v, p.title) }); }, changed ? `Saved. ${C.isSupport(s) ? 'The details are in.' : `${first(s)} can see it now.`}` : 'Saved'))) return; close(); await keep(s, L); render(true);
     } });
   const g = $('#dlg .g2'); g.insertAdjacentHTML('beforebegin', `${pics(L)}<p class="mut sm" id="pckeep"></p>${notes.map(x => `<p class="note">${x}</p>`).join('')}`); dress($('#dlg'));
@@ -141,7 +145,7 @@ export function moreBad(s, more) { if (!more || !more.L || !more.ids) return '';
 // Saves what fillFrom gave back: the numbers and the copies.
 export async function saveMore(s, more) {
   if (!more || !more.L) return; const old = box.D.ids[s.id] || {}; let r = C.cleanIds({ ...old, ...more.ids }); const bad = r.error; if (bad) { const { acct, ifsc, holder, ...rest } = more.ids; r = C.cleanIds({ ...old, ...rest }); } if (!r.error && C.IDS.some(k => (r.ids[k] || '') !== (old[k] || ''))) await put('ids', s.id, r.ids); if (bad) toast(`${bad} Add it on their page.`, true);
-  const docs = { ...(s.docs || {}) }; for (const d of more.L) if (d.kind && d.kind !== 'resign') docs[d.kind] = true; if (!r.error && r.ids.acct) docs.bank = true; await put('staff', s.id, { ...s, docs }); keep(s, more.L).catch(e => console.warn(e));
+  const docs = { ...(s.docs || {}) }; given(docs, more.L); if (!r.error && r.ids.acct) docs.bank = true; await put('staff', s.id, { ...s, docs }); keep(s, more.L).catch(e => console.warn(e));
 }
 async function keep(s, L) {
   if (!box.cloud) return; const K = L.filter(d => kept(d) && !d.error); let bad = '';
@@ -169,7 +173,7 @@ A.papersmany = async el => {
     for (const e of E) { const d = L[e.dataset.pm], w = e.querySelector('[data-pw]').value, err = e.querySelector('[data-pe]'); err.hidden = true; d.kind = e.querySelector('[data-pk]').value; if (w === '-') continue; const vals = Object.fromEntries([...e.querySelectorAll('[data-pv]')].map(x => [x.dataset.pv, x.value.trim()]).filter(x => x[1])); if (!w) { if (Object.keys(vals).length || kept(d)) { err.textContent = 'Choose whose paper this is, or leave it out.'; err.hidden = false; bad++; } continue; } (by[w] ??= { v: {}, L: [], e: err }); Object.assign(by[w].v, vals); if (d.got.bank && vals.ifsc) by[w].v.bank = d.got.bank; if (d.got.upi) by[w].v.upi ??= d.got.upi; by[w].L.push(d); }
     for (const id in by) { const { parent, address, ...nums } = by[id].v, G = gather(by[id].L); by[id].home = about({ parent, parentOf: G.got.parentOf, address, born: G.born, gender: G.gender }, (C.staffOf(box.D, id) || {}).title); by[id].v = nums; const r = C.cleanIds({ ...(box.D.ids[id] || {}), ...by[id].v }); if (r.error) { by[id].e.textContent = r.error; by[id].e.hidden = false; bad++; } else by[id].ids = r.ids; }
     if (bad) { const x = E.find(e => !e.querySelector('[data-pe]').hidden); x.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } if (!Object.keys(by).length) return close(); el.disabled = true;
-    const ok = await save(async () => { for (const id in by) { const s = C.staffOf(box.D, id), old = box.D.ids[id] || {}, docs = { ...(s.docs || {}) }; for (const d of by[id].L) if (d.kind && d.kind !== 'resign') docs[d.kind] = true; if (C.IDS.some(k => (by[id].ids[k] || '') !== (old[k] || ''))) await put('ids', id, by[id].ids); await put('staff', id, { ...s, docs, ...by[id].home }); } }, `Saved for ${plural(Object.keys(by).length, 'person').replace('persons', 'people')}`); if (!ok) return (el.disabled = false); close(); for (const id in by) await keep(C.staffOf(box.D, id), by[id].L); render(true);
+    const ok = await save(async () => { for (const id in by) { const s = C.staffOf(box.D, id), old = box.D.ids[id] || {}, docs = { ...(s.docs || {}) }; given(docs, by[id].L); if (C.IDS.some(k => (by[id].ids[k] || '') !== (old[k] || ''))) await put('ids', id, by[id].ids); await put('staff', id, { ...s, docs, ...by[id].home }); } }, `Saved for ${plural(Object.keys(by).length, 'person').replace('persons', 'people')}`); if (!ok) return (el.disabled = false); close(); for (const id in by) await keep(C.staffOf(box.D, id), by[id].L); render(true);
   };
 };
 // The small pictures of the copies load after the page is drawn.
