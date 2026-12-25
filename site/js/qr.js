@@ -9,7 +9,7 @@ function person(x) {
   // The post office and the taluk are left out when they only repeat the town in another spelling.
   const parts = [['house', x.house], ['street', x.street], ['lm', x.lm], ['loc', x.loc], ['vtc', x.vtc], ['po', x.po], ['sub', x.sub], ['dist', x.dist], ['state', x.state]].map(([k, t]) => [k, tidy(t)]).filter(p => p[1]), g = String(x.gender || '')[0], home = seen => { const list = exactHome({ parts }, seen); return list.length > 1 ? cap(list.join(', ')).replace(/\bPo\b/g, 'PO') + (/^\d{6}$/.test(x.pc) ? ` - ${x.pc}` : '') : ''; }, adr = home('');
   // home: the same address, held against what is printed on the card. extra: it holds a post office or taluk that the card may not print.
-  return Object.defineProperties({ name: cap(tidy(x.name)), birth: date(x.dob), gender: /[MFmf]/.test(g) ? g.toUpperCase() : g ? 'O' : '', got: { ...(/^\d{4}$/.test(x.last4) ? { aadhaar: x.last4 } : {}), ...careOf(x.co), ...(adr ? { address: adr } : {}) } }, { home: { value: home }, extra: { value: ['po', 'sub'].some(k => { const p = parts.find(q => q[0] === k); return p && adr.toLowerCase().includes(p[1].toLowerCase()) && !parts.some(q => !['po', 'sub'].includes(q[0]) && q[1].toLowerCase() === p[1].toLowerCase()); }) } });
+  return Object.defineProperties({ name: cap(tidy(x.name)), birth: date(x.dob), gender: /[MFmf]/.test(g) ? g.toUpperCase() : g ? 'O' : '', got: { ...(/^\d{4}$/.test(x.last4) ? { aadhaar: x.last4 } : {}), ...careOf(x.co), ...(adr ? { address: adr } : {}) } }, { home: { value: home }, extra: { value: exactHome({ parts }).length > exactHome({ parts: parts.filter(q => !['po', 'sub'].includes(q[0])) }).length } });
 }
 /* text: what the code says. The old code is XML. The new one is one very long number: gzip data, its fields parted by the byte 255. */
 export async function openQr(text) {
@@ -17,6 +17,8 @@ export async function openQr(text) {
   if (!/^\d{400,8000}$/.test(t)) return null;
   let h = BigInt(t).toString(16); if (h.length % 2) h = '0' + h; const b = new Uint8Array(h.length / 2); for (let i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i * 2, 2), 16);
   let raw = null; const { gunzipSync, unzlibSync, inflateSync } = await import('../vendor/fflate.js'); for (const f of [gunzipSync, unzlibSync, inflateSync]) if (f) try { raw = f(b); if (raw && raw.length > 100) break; } catch { raw = null; } if (!raw) return null;
+  // The code ends with a check sum over everything in it. One wrong letter, and nothing is taken.
+  if (b[0] === 31 && b[1] === 139 && b.length > 18) { const want = (b[b.length - 8] | (b[b.length - 7] << 8) | (b[b.length - 6] << 16) | (b[b.length - 5] << 24)) >>> 0; let c = ~0; for (const x of raw) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0); } if ((~c >>> 0) !== want) return null; }
   const F = []; let from = 0; for (let i = 0; i < raw.length && F.length < 19; i++) if (raw[i] === 255) { F.push(new TextDecoder('iso-8859-1').decode(raw.subarray(from, i))); from = i + 1; }
   const o = /^V\d/.test(F[0]) ? 1 : 0; if (F.length < o + 16 || !/^\d{4}/.test(F[o + 1])) return null;
   const [, ref, name, dob, gender, co, dist, lm, house, loc, pc, po, state, street, sub, vtc] = F.slice(o); return person({ last4: ref.slice(0, 4), name, dob, gender, co, dist, lm, house, loc, pc, po, state, street, sub, vtc });
