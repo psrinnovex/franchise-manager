@@ -1,12 +1,15 @@
 // The square code on an Aadhaar card holds the name, birth date, gender, "care of" and the whole address, so nothing has to be guessed from a photo.
 // It is opened on this phone only. Of the number, only the last 4 digits are in the new codes, and only those are ever given back.
+import { exactHome } from './home.js';
 const cap = s => String(s || '').toLowerCase().replace(/(^|[\s.,'/(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()), tidy = s => String(s || '').replace(/\s+/g, ' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '');
 const date = t => { const m = String(t || '').match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/), n = String(t || '').match(/^(\d{4})-(\d\d)-(\d\d)$/); return n ? n[0] : m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 // "S/O: Ramesh Kumar", "D/O Ramesh" or only a name.
 export function careOf(t) { const s = tidy(t), m = s.match(/^([SDWCH])\s*[/.]?\s*[O0]\s*[:.,-]?\s*(.+)$/i); if (!s) return {}; if (!m) return { parent: cap(s), parentOf: 'C' }; const k = m[1].toUpperCase(); return { parent: cap(tidy(m[2])), parentOf: k === 'H' ? 'C' : k }; }
 function person(x) {
-  const parts = [x.house, x.street, x.lm, x.loc, x.vtc, x.po && x.po !== x.vtc ? x.po : '', x.sub && x.sub !== x.vtc && x.sub !== x.dist ? x.sub : '', x.dist, x.state].map(tidy).filter(Boolean), seen = new Set(), list = parts.filter(p => { const k = p.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }), g = String(x.gender || '')[0];
-  return { name: cap(tidy(x.name)), birth: date(x.dob), gender: /[MFmf]/.test(g) ? g.toUpperCase() : g ? 'O' : '', got: { ...(/^\d{4}$/.test(x.last4) ? { aadhaar: x.last4 } : {}), ...careOf(x.co), ...(list.length > 1 ? { address: cap(list.join(', ')).replace(/\bPo\b/g, 'PO') + (/^\d{6}$/.test(x.pc) ? ` - ${x.pc}` : '') } : {}) } };
+  // The post office and the taluk are left out when they only repeat the town in another spelling.
+  const parts = [['house', x.house], ['street', x.street], ['lm', x.lm], ['loc', x.loc], ['vtc', x.vtc], ['po', x.po], ['sub', x.sub], ['dist', x.dist], ['state', x.state]].map(([k, t]) => [k, tidy(t)]).filter(p => p[1]), g = String(x.gender || '')[0], home = seen => { const list = exactHome({ parts }, seen); return list.length > 1 ? cap(list.join(', ')).replace(/\bPo\b/g, 'PO') + (/^\d{6}$/.test(x.pc) ? ` - ${x.pc}` : '') : ''; }, adr = home('');
+  // home: the same address, held against what is printed on the card. extra: it holds a post office or taluk that the card may not print.
+  return Object.defineProperties({ name: cap(tidy(x.name)), birth: date(x.dob), gender: /[MFmf]/.test(g) ? g.toUpperCase() : g ? 'O' : '', got: { ...(/^\d{4}$/.test(x.last4) ? { aadhaar: x.last4 } : {}), ...careOf(x.co), ...(adr ? { address: adr } : {}) } }, { home: { value: home }, extra: { value: ['po', 'sub'].some(k => { const p = parts.find(q => q[0] === k); return p && adr.toLowerCase().includes(p[1].toLowerCase()) && !parts.some(q => !['po', 'sub'].includes(q[0]) && q[1].toLowerCase() === p[1].toLowerCase()); }) } });
 }
 /* text: what the code says. The old code is XML. The new one is one very long number: gzip data, its fields parted by the byte 255. */
 export async function openQr(text) {
@@ -26,5 +29,6 @@ export async function findQr(canvas, slow) {
     const cw = W * w, ch = H * h, z = size / Math.max(cw, ch), c = document.createElement('canvas'); c.width = Math.round(cw * z); c.height = Math.round(ch * z); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, W * x, H * y, cw, ch, 0, 0, c.width, c.height);
     const q = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' }), r = q && (await openQr(q.data)); if (r) return r; await new Promise(k => setTimeout(k));
   }
-  return null;
+  // A worn or squeezed code needs the patient reader.
+  const { openHard } = await import('./qrhard.js'), x = await openHard(canvas); return x ? openQr(x) : null;
 }

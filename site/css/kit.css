@@ -190,6 +190,8 @@ input.odd{border-color:var(--fix)!important;box-shadow:0 0 0 2px color-mix(in sr
 .mdet{background:var(--bg);border:0;border-radius:var(--r);box-shadow:var(--sh);padding:2px 16px;margin-bottom:10px}.mrow .mdet{box-shadow:none;padding:0;margin:4px 0 -8px;background:none}.mdet .mid:last-child{border-bottom:0}
 .mcal{background:var(--bg);border-radius:var(--r);box-shadow:var(--sh);padding:12px}.mkey{padding:0 4px}
 .mletter{background:var(--bg);margin:14px 16px 0;border-radius:var(--r);box-shadow:var(--sh);border:0}
+/* The letter on the owner's side is white paper with dark ink in dark mode too: `color-scheme` keeps every colour in it the light one. It is shown whole, not in a box that scrolls by itself. */
+.paper.mletter{color-scheme:light;background:#fffdf8;color:#1a1423;margin-inline:0;padding:22px 18px;overflow-wrap:anywhere}
 .mup label{background:var(--bg);box-shadow:var(--sh)}.mchk{border-top-color:var(--line)}
 .mempty{background:var(--bg);margin:18px 16px 0;border-radius:var(--r);box-shadow:var(--sh)}.mempty.big{margin-top:80px}
 .mbtn.ghost{background:var(--bg)}.msec .mbtn,.mbtn{border-radius:15px}
@@ -290,6 +292,7 @@ body.staff .chf{left:50%;right:auto;transform:translateX(-50%);width:min(100%,56
 .okn{background:color-mix(in srgb,var(--good) 11%,var(--bg))!important}.okn svg{width:20px;height:20px;vertical-align:-4px;margin-right:5px}
 .bill .g2,.bill .note,.bill .acc,.bill .pcs{margin-top:14px}.bill .fh{margin:12px 0 -8px}.bill .acc{box-shadow:none;background:var(--panel)}.bill .pcs{grid-template-columns:1fr 1fr}.bill .pcs figure>button{height:170px}.pair .fl{font-size:14.5px;line-height:1.2;min-height:2.4em;display:flex;flex-direction:column;justify-content:end;align-items:flex-start;text-align:left}
 .sgn{background:#fff;border-radius:12px;padding:14px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line);margin-top:10px}.sgn img{max-width:240px;max-height:80px;display:block}
+.fillb{display:grid;gap:12px;padding-top:6px}.fillb h3{margin:4px 0 0}.fillb .note{margin:0}
 .fillp{margin:4px 0 16px;display:grid;gap:8px}.fillp .btn{width:100%;justify-content:center}.fillp .off{opacity:.55;pointer-events:none}
 .up3{grid-template-columns:repeat(3,minmax(0,1fr))}.up3 label,.up3 .upb{padding:14px 6px;align-content:start}.up3 b{font-size:15.5px}
 .mp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}.mp .sw{min-height:0}.mp>p{grid-column:1/-1;margin-left:58px}.mp .btn{min-height:42px;padding:0 16px}

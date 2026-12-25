@@ -7,7 +7,7 @@ import { supportForm } from './support.js';
 import { oddDays, oddRow } from './attup.js';
 import { rosterCard } from './rosters.js';
 import { fromStaff } from './addmany.js';
-import { fillFrom, saveMore, PARENT, SEX } from './papers.js';
+import { fillFrom, saveMore, moreBad, PARENT, SEX } from './papers.js';
 import { V, A, ui, esc, inr, n0, n1, day, dayName, ic, stores, scope, oneStore, empty, message, form, open, close, confirm, go, render, save, toast, today, seg, team, payMonthSelect, spanText, monthName, plural, opt, hint, tabs, paged, search, cheer } from './ui.js';
 
 const TABS = [['rank', 'Ranking'], ['attend', 'Attendance'], ['list', 'People'], ['warn', 'Warnings']];
@@ -84,7 +84,7 @@ function staffForm(p) {
     { k: 'joined', l: 'Joined on', t: 'date' }, { k: 'code', l: 'Zepto ID or name', h: 'As it shows in Zepto’s files, if different' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number', h: 'Bonus included. You can add more later' }] : []),
     { k: 'hp', t: 'head', l: 'About the person', h: 'You can leave these empty and add them later. Photos of the Aadhaar and PAN fill them by themselves.' }, { k: 'parent', l: 'Father’s, mother’s or spouse’s name', wide: true }, { k: 'parentOf', l: 'Who is it', t: 'select', o: PARENT }, { k: 'gender', l: 'Gender', t: 'select', o: SEX }, { k: 'born', l: 'Date of birth', t: 'date', wide: true }, { k: 'address', l: 'Home address', t: 'textarea' }, { k: 'edu', l: 'Education', p: 'SSLC, PUC, degree' }, { k: 'skill', l: 'Skill level', t: 'select', o: [['', 'Not chosen'], ['US', 'Unskilled'], ['SS', 'Semi-skilled'], ['S', 'Skilled'], ['HS', 'Highly skilled']], h: 'For the employee register and the minimum wage. Ask your CA which one fits each job.' },
   ],
-  done: async v => { const { mode, amount, ...s } = v; if (await save(async () => { const doc = { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s }; if (doc.todo && s.team !== 'other') delete doc.todo; await put('staff', id, doc); await saveMore({ ...doc, id }, more); if (own) await put('pay', id, { mode, amount: amount || 0, ot: null, pf: false, esi: false }); }, 'Saved')) { close(); render(true); if (!p && box.cloud) box.cloud.invite(id); } } });
+  done: async v => { const bad = moreBad(p, more); if (bad) return bad; const { mode, amount, ...s } = v; if (await save(async () => { const doc = { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s }; if (doc.todo && s.team !== 'other') delete doc.todo; await put('staff', id, doc); await saveMore({ ...doc, id }, more); if (own) await put('pay', id, { mode, amount: amount || 0, ot: null, pf: false, esi: false }); }, 'Saved')) { close(); render(true); if (!p && box.cloud) box.cloud.invite(id); } } });
   fillFrom(p, more);
 }
 
