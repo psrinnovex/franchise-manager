@@ -61,6 +61,12 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 
 - `photoRows` in `core.js` uses the place of each word, so a number that could not be read leaves an empty box and never moves the others. The photo is read three times, and `vote` marks each number that did not come out the same.
 
+## Adding many people
+
+- `readpeople.js` finds out what each column of a list is, by its headings, in any order: name, work type, pay, mobile, and the other details such as address, PAN and bank. A heading can also be the work type itself, such as Packers and Putaway with names below. `people.js` then checks each detail. Zepto's own roles are known too: FR_Associate and FR_Packer are packers, FR_IB Associate is putaway.
+- Someone who is in the app already (same mobile, Zepto ID or name) is not added twice: only empty details are filled. The same name with another number is switched off until someone switches it on.
+- No shift is asked for. A new person has none until the roster gives it: `shiftOn` for one day, and `rosterMoves` when one shift fills the week. Until then `noShift` lists them in the shift report, and nobody is marked present by themselves.
+
 ## Rosters
 
 - A shift incharge or manager uploads the week (Excel, CSV, PDF, photo) or taps it in. `readroster.js` reads it, `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
