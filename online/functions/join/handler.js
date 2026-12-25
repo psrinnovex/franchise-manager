@@ -15,12 +15,14 @@ async function all(make) { const out = []; for (let i = 0; ; i += 1000) { const 
 const india = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
 // The same records the owner's app works from, for one store.
 async function load(admin, C, store) {
-  const now = india(), since = C.weekStart(`${C.addMonths(C.monthOf(C.iso(now)), -1)}-01`), D = { days: [], replies: [], cfg: {}, policy: null };
+  const now = india(), D = { days: [], replies: [], cfg: {}, policy: null };
   for (const c of LISTS) D[c] = []; for (const c of MAPS) D[c] = {};
   const docs = f => all(() => f(admin.from('docs').select('coll,id,data').eq('gone', false)).order('coll').order('id'));
-  const [a, days, rep] = await Promise.all([docs(q => q.in('coll', [...LISTS, ...MAPS, 'settings'])), docs(q => q.eq('coll', 'days').eq('data->>storeId', store).gte('data->>date', since)), all(() => admin.from('shared').select('coll,id,data').eq('coll', 'replies').eq('gone', false).in('data->>kind', ['letter', 'request']).order('id'))]);
+  const [a, rep] = await Promise.all([docs(q => q.in('coll', [...LISTS, ...MAPS, 'settings'])), all(() => admin.from('shared').select('coll,id,data').eq('coll', 'replies').eq('gone', false).in('data->>kind', ['letter', 'request']).order('id'))]);
   for (const r of a) { if (MAPS.includes(r.coll)) D[r.coll][r.id] = r.data; else if (r.coll === 'settings') { if (r.id === 'app') D.cfg = r.data; } else D[r.coll].push({ ...r.data, id: r.id }); }
-  D.days = days.map(r => ({ ...r.data, id: r.id })); D.replies = rep.map(r => ({ ...r.data, id: r.id })); D.cfg = C.mergeCfg(D.cfg);
+  D.replies = rep.map(r => ({ ...r.data, id: r.id })); D.cfg = C.mergeCfg(D.cfg);
+  // How far back the reports are needed depends on the salary month in the settings.
+  D.days = (await docs(q => q.eq('coll', 'days').eq('data->>storeId', store).gte('data->>date', C.daysFrom(C.iso(now), D.cfg)))).map(r => ({ ...r.data, id: r.id }));
   D.stores = D.stores.filter(s => s.id === store); D.staff = D.staff.filter(s => s.storeId === store);
   return { D, now, st: D.stores[0] };
 }

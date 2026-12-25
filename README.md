@@ -15,7 +15,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never saved. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql` and `008-bills-pay-owners.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql` and `009-attendance-log.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 
@@ -39,6 +39,18 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 - `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled.
 - The business name, GSTIN, addresses and the signature are never in this code. The owner adds them in the app, from an old invoice PDF. The signature is printed only after the owner switches it on.
 - `test/core4.test.mjs`, `test/new6.py` and `test/attack6.mjs` check all of this with made-up data.
+
+## The salary month
+- A salary month runs from the 21st to the 20th and has the name of the month it ends in: 21 October to 20 November is November, paid on 6 December. `payEnd` (20) and `payDay` (6) are in More, Rules, Salary. 0 is the calendar month.
+- `paySpan`, `payMonth` and `payDate` in `core.js` are the only places that know the dates. Salary, payslips, registers, weekly incentives (by their Sunday), final pay, housekeeping and the staff app all use them. Every day is in one salary month only.
+- Zepto's bill, GST, the profit and the monthly store report stay on the calendar month. The salary list of the same name is taken off a bill. While a month runs, the profit counts salaries for the days so far.
+
+## Zepto's attendance report
+- Staff, Attendance, Upload Zepto's report (`attup.js`, read by `readatt.js`): one row for each person and day, headings in any order. Owners with full control and store managers can upload. The same days can be uploaded again.
+- The hours in Thor decide: `fullHrs` (7) or more is a full day, from `halfHrs` (3.5) half a day, below that no pay. Without hours, and for incharges, housekeeping and guards, Zepto's own mark counts. WO is a weekly off, L a paid leave, Pending stays open.
+- Marks are kept in the record of the day: `att[person] = {a, h, w, z, fix, note}`. `fix` is a mark set by hand and always wins. Zepto's report wins over the shift report. An approved paid leave stays paid.
+- `DH_` people (Zepto's own roll) and `FLEX` people are left out, and also the days someone worked on Zepto's roll before coming over.
+- Joining dates and Zepto IDs are filled only when empty. A joining date later than a day the person already worked is put right.
 
 ## Salary paid, payslips and registers
 

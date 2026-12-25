@@ -1,6 +1,6 @@
 // Loads and saves everything. In sample mode (Claude version only) changes stay in memory and are never saved.
 // The online version never shows examples: until the first real store is saved its mode is 'new'.
-import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds, weekStart } from './core.js';
+import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds, weekStart, daysFrom, paySpan, payMonth } from './core.js';
 import { sample } from './sample.js';
 
 const LISTS = ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies'];
@@ -13,8 +13,7 @@ export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, s
 const changed = () => { if (!box.admin && box.cloud && box.cloud.touch) box.cloud.touch(); };   // a manager's change also updates the staff apps
 let db = null, cloud = false, emit = () => {}, live = empty(), days = {}, handled = {}, seen = {}, chain = {};
 export const onChange = fn => { emit = fn; };
-// Reports are kept from the start of last month, and from the Monday before it, because prizes are counted by the week.
-export const daysFrom = today => weekStart(`${addMonths(monthOf(today), -1)}-01`);
+export { daysFrom };
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 const show = () => {
@@ -44,7 +43,7 @@ export async function start(online) {
   // Help desk tickets have their own table. They are never copied or written from here.
   if (cloud) db.collection('tickets').onSnapshot(s => { live.tickets = s.docs.map(doc).filter(t => t.last); show(); }, fail('tickets'));
   db.doc('policy/rules').onSnapshot(s => { live.policy = s.exists ? s.data() : null; if (!s.metadata.fromCache) seen.policy = true; show(); }, fail('policy'));
-  db.doc('settings/app').onSnapshot(s => { live.cfg = mergeCfg(s.exists ? s.data() : {}); if (!s.metadata.fromCache) seen.cfg = true; show(); }, fail('settings'));
+  db.doc('settings/app').onSnapshot(s => { live.cfg = mergeCfg(s.exists ? s.data() : {}); if (!s.metadata.fromCache) seen.cfg = true; show(); early(); }, fail('settings'));
   db.collection('handled').onSnapshot(s => { handled = Object.fromEntries(s.docs.map(d => [d.id, d.data().items || {}])); show(); }, fail('handled'));
   box.from = daysFrom(iso(new Date()));
   db.collection('days').where('date', '>=', box.from).onSnapshot(s => {
@@ -56,13 +55,16 @@ export async function start(online) {
 const mine = () => { try { return JSON.parse(localStorage.getItem('done') || '{}'); } catch { return {}; } };
 function offline() { box.D = { ...empty(), ...sample(new Date()) }; box.mode = 'sample'; box.canSave = false; emit(); }
 
-// Older months are fetched only when someone opens them.
-const asked = {};
+// Older months are fetched only when someone opens them. A salary month can begin in the month before, so both beginnings count.
+const asked = {}, begins = m => (a => (a < `${m}-01` ? a : `${m}-01`))(paySpan(live.cfg, m).from);
 export async function needMonth(m) {
-  if (box.mode !== 'live' || !box.from || `${m}-01` >= box.from || asked[m]) return;
+  if (box.mode !== 'live' || !box.from || begins(m) >= box.from || asked[m]) return;
   asked[m] = true;
-  try { const s = await db.collection('days').where('date', '>=', weekStart(`${m}-01`)).where('date', '<=', `${m}-${daysIn(m)}`).get(); s.docs.forEach(d => { days[d.id] = doc(d); }); show(); } catch (e) { asked[m] = false; console.warn(e); }
+  try { const s = await db.collection('days').where('date', '>=', weekStart(begins(m))).where('date', '<=', `${m}-${daysIn(m)}`).get(); s.docs.forEach(d => { days[d.id] = doc(d); }); show(); } catch (e) { asked[m] = false; console.warn(e); }
 }
+
+// With an early last day for the salary month, the one before this starts before the reports that are kept.
+const early = () => { const t = iso(new Date()); if (box.from && daysFrom(t, live.cfg) < box.from) { delete asked[addMonths(payMonth(live.cfg, t), -1)]; needMonth(addMonths(payMonth(live.cfg, t), -1)); } };
 
 // Every month from a day up to now, for counting a long notice period.
 export const needFrom = async d => { if (box.from) for (let m = monthOf(d); `${m}-01` < box.from; m = addMonths(m, 1)) await needMonth(m); };

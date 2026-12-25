@@ -52,7 +52,7 @@ function past(s) {
   return `<section class="sec"><h2>All bills</h2><div class="list people">${L.map(b => { const v = C.invoiceFor(box.D, s.id, b.month), p = C.profit(box.D, s.id, b.month, today()); return `<button class="row" data-do="billopen" data-m="${b.month}"><span><b>${monthName(b.month, true)}</b><br><span class="mut sm">${v ? esc(v.no) : '<span class="watch">No invoice yet</span>'}${b.got ? ', money came' : ''}</span></span><span class="r"><b>${inr(b.net)}</b><br><span class="sm ${p.profit < 0 ? 'fix' : 'good'}">profit ${inr(p.profit)}</span></span></button>`; }).join('')}</div></section>`;
 }
 A.billopen = el => { ui.billMonth = el.dataset.m; needMonth(el.dataset.m); render(true); scrollTo(0, 0); };
-A.billsal = el => { ui.store = el.dataset.s; ui.month = el.dataset.m; ui.moneyTab = 'salary'; needMonth(ui.month); render(true); scrollTo(0, 0); };
+A.billsal = el => { ui.store = el.dataset.s; ui.pm = el.dataset.m; ui.moneyTab = 'salary'; needMonth(ui.pm); render(true); scrollTo(0, 0); };
 
 /* ---------- reading the bill ---------- */
 let stop = false;

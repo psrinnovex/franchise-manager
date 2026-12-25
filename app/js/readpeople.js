@@ -9,7 +9,7 @@ const digits = v => str(v).replace(/\D/g, ''), letters = v => /\p{L}/u.test(str(
 
 /* ---------- the work type ---------- */
 // Zepto's own roles: FR_IB Associate is putaway, and FR_Associate, FR_Associate_R and FR_Packer are packers.
-const WORK = [['si', /in ?charge|\bsi\b|super ?vis|\blead(er)?\b/], ['putaway', /^fr ib\b/], ['packer', /pack|pick|^fr associate\b/], ['putaway', /\bput/], ['house', /house ?keep|\bhouse$|clean|sweep/], ['guard', /guard|security|watch ?m[ae]n/]];
+const WORK = [['si', /in ?charge|\bsi\b|super ?vis|\blead(er)?\b/], ['putaway', /^fr ib\b/], ['packer', /pack|pick|^fr associate\b/], ['putaway', /\bput/], ['house', /house ?keep|\bhouse$|clean|sweep/], ['guard', /guard|security|watch ?m[ae]n|loss prevention/]];
 // "Picker", "Put away", "Shift in-charge": the team, 'other' for any other work, or null when nothing is written.
 export const workType = v => { const w = low(v); return !letters(w) ? null : (WORK.find(([, re]) => re.test(w)) || ['other'])[0]; };
 // A heading that is itself a work type, such as "Packers", "PUTAWAY:" or "Packing team (12)".

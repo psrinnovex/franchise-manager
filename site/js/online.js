@@ -113,7 +113,7 @@ async function staff(id, who) {
   me.logout = logout; me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
   let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; } else refreshMe(); };
   // At the start of a new week or month, or after an update of the app, the record is worked out again.
-  let asked = 0; const stale = f => { return !f || !f.rules || !f.rules.prizes || !f.months[C.monthOf(C.iso(new Date()))] || (f.week[0] || {}).from !== C.weekStart(C.iso(new Date())); };
+  let asked = 0; const stale = f => { return !f || !f.rules || !f.rules.prizes || f.pm !== C.payMonth(f.rules, C.iso(new Date())) || (f.week[0] || {}).from !== C.weekStart(C.iso(new Date())); };
   const renew = () => { if (stale(me.feed) && Date.now() - asked > 6e5) { asked = Date.now(); call({ do: 'refresh' }); } };
   db.doc(`feed/${id}`).onSnapshot(s => { me.feed = s.exists ? s.data() : null; paint('feed'); renew(); });
   db.doc(`ids/${id}`).onSnapshot(s => { me.ids = s.exists ? s.data() : null; paint('ids'); }); db.doc(`managers/${id}`).onSnapshot(s => { me.boss = s.exists; paint('boss'); });

@@ -281,3 +281,10 @@ body.staff .chf{left:50%;right:auto;transform:translateX(-50%);width:min(100%,56
 .rv{text-align:right;white-space:pre-line;max-width:70%}
 textarea.read,select.read{border-color:#e6b400!important;box-shadow:0 0 0 2px rgba(255,210,30,.55)!important}
 .foot label.btn{flex:1 0 100%}.pays .mid{padding-inline:0}
+/* attendance report */
+.amk{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13.5px;font-weight:700;font-style:normal;line-height:1.3;white-space:nowrap;background:var(--panel);color:var(--mut)}.amk.P{background:color-mix(in srgb,var(--good) 20%,var(--bg));color:var(--good)}.amk.H{background:color-mix(in srgb,var(--watch) 26%,var(--bg));color:var(--ink)}.amk.A{background:color-mix(in srgb,var(--fix) 16%,var(--bg));color:var(--fix)}
+.atf{display:flex!important;align-items:center;justify-content:center;gap:12px;min-height:76px;border:2px dashed light-dark(#cdbfe6,#4b3870)!important;border-radius:16px;cursor:pointer;font-size:17px;background:none;padding:12px}.hrule{margin-top:12px}
+.hr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;margin-bottom:10px}.hr3 div{display:grid;gap:7px;justify-items:center;padding:12px 4px;border-radius:14px;background:var(--panel)}.hr3 div>b{font-size:17.5px;line-height:1.1;white-space:nowrap}.hr3.five{grid-template-columns:repeat(6,minmax(0,1fr))}.hr3.five div{grid-column:span 2}.hr3.five div:nth-child(n+4){grid-column:span 3}.hr3.five div>b{font-size:27px}
+.oddr{width:100%;text-align:left;gap:10px;align-items:center}.oddr>span:first-child{flex:1;min-width:0}.cnts{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:150px}.cnts .amk{padding:3px 8px}.atx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.cal th small{display:block;font-size:10.5px;font-weight:600;color:var(--mut);line-height:1}.cal th.now{color:var(--btn)}.cal td.bef{opacity:.4}
+.mcal em{display:block;font-style:normal;font-size:10px;line-height:1;font-weight:600;opacity:.85}.mspan{display:block;opacity:.85}.mcalh{margin:0 0 8px;padding:0;font-weight:600}

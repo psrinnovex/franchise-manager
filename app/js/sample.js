@@ -1,6 +1,6 @@
 // Made-up stores, staff and numbers, shown until real stores are added. Never saved.
 import { lettersFields } from './letter.js';
-import { addDays, iso, toDate, mergeCfg, DEFAULT_SHIFTS, DEFAULT_CHECKS, monthOf, addMonths, weekStart } from './core.js';
+import { addDays, iso, toDate, mergeCfg, DEFAULT_SHIFTS, DEFAULT_CHECKS, monthOf, addMonths, weekStart, daysFrom, payMonth } from './core.js';
 
 export function sample(now) {
   let seed = 7;
@@ -17,7 +17,7 @@ export function sample(now) {
   let k = 0;
   const name = () => { const n = `${first[k % first.length]} ${last[(k * 5 + Math.floor(k / first.length)) % last.length]}`; k++; return n; };
   const D = { stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, policy: null, cfg: mergeCfg({}) };
-  const start = `${addMonths(monthOf(today), -1)}-01`, skill = {};
+  const start = daysFrom(today), skill = {};
   for (const s of S) {
     D.stores.push({ id: s.id, name: s.name, active: true, since: start, shifts: DEFAULT_SHIFTS, targets: { orders: s.orders, ipp: s.ipp, ontime: 95, defects: 3, stockLoss: 500, chillerMax: 5, freezerMax: -18 } });
     D.money[s.id] = { perOrder: s.id === 's3' ? 26 : 24, pct: 0, fixed: 0, minimum: s.id === 's3' ? 710000 : 0, lossShare: 100, costs: [{ name: 'Rent', amount: s.id === 's1' ? 165000 : s.id === 's2' ? 140000 : 95000 }, { name: 'Electricity', amount: s.id === 's1' ? 88000 : s.id === 's2' ? 76000 : 52000 }, { name: 'Security', amount: 32000 }, { name: 'Packing and cleaning', amount: 18000 }] };
@@ -71,7 +71,7 @@ export function sample(now) {
     const od = D.days.filter(d => d.storeId === s.id && d.date >= lastWeek && d.date <= addDays(lastWeek, 6)).flatMap(d => Object.values(d.shifts)).reduce((t, x) => t + (x.orders || 0), 0), due = Math.max(od * D.money[s.id].perOrder, D.money[s.id].minimum * 7 / 31);
     D.payouts.push({ id: `y${s.id}`, storeId: s.id, from: lastWeek, to: addDays(lastWeek, 6), received: Math.round(due * (s.id === 's1' ? 0.955 : 0.995)), deducted: Math.round(due * (s.id === 's1' ? 0 : 0.005)), date: addDays(lastWeek, 8) });
   }
-  D.advances.push({ id: 'a1', staffId: by('s1', 'Morning', 'packer', 2).id, month: monthOf(today), amount: 3000, date: addDays(today, -8) });
+  D.advances.push({ id: 'a1', staffId: by('s1', 'Morning', 'packer', 2).id, month: payMonth(null, today), amount: 3000, date: addDays(today, -8) });
   D.costs.push({ id: 'c1', storeId: 's2', name: 'Chiller repair', amount: 14500, date: `${monthOf(today)}-0${Math.min(9, toDate(today).getDate())}` });
   D.closed[`s1_${addMonths(monthOf(today), -1)}`] = { sample: true }; D.closed[`s2_${addMonths(monthOf(today), -1)}`] = { sample: true }; D.closed[`s3_${addMonths(monthOf(today), -1)}`] = { sample: true };
   const T = now.getTime(), H = 36e5, who = (s, sh, t, i) => by(s, sh, t, i).id, ravi = who('s1', 'Morning', 'packer', 0);
