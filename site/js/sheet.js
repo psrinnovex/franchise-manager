@@ -78,10 +78,11 @@ export const isPhoto = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$
 let worker = null;
 const drawn = async file => { const url = URL.createObjectURL(file), img = new Image(); img.src = url; try { await img.decode(); } catch { throw E('image'); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); } return img; };
 // digits: only numbers are looked for. plain: the picture as it is, best for a screenshot. Without it the light is levelled first, best for a photo with shadows.
-// `src` is a photo file or a drawn page. turn: 0, 90, 180 or 270. mode: '6' for a table or form, '11' for words spread over a card.
+// `src` is a photo file or a drawn page. part: [left, top, right, bottom] from 0 to 1, to read only that much of it. turn: 0, 90, 180 or 270. mode: '6' for a table or form, '11' for words spread over a card.
 export const photoText = async (src, onStep, o) => (await photoWords(src, onStep, o)).text;
-export async function photoWords(src, onStep = () => {}, { turn = 0, mode = '6', wide = 1900, digits = false, plain = false } = {}) {
-  const img = src instanceof Blob ? await drawn(src) : src, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, side = turn % 180 !== 0, tw = side ? ih : iw, th = side ? iw : ih;
+export async function photoWords(src, onStep = () => {}, { turn = 0, mode = '6', wide = 1900, digits = false, plain = false, part = null } = {}) {
+  let img = src instanceof Blob ? await drawn(src) : src, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height; if (part) { const [a, b, c, e] = part, q = document.createElement('canvas'); q.width = Math.max(1, Math.round((c - a) * iw)); q.height = Math.max(1, Math.round((e - b) * ih)); q.getContext('2d').drawImage(img, a * iw, b * ih, (c - a) * iw, (e - b) * ih, 0, 0, q.width, q.height); img = q; iw = q.width; ih = q.height; }
+  const side = turn % 180 !== 0, tw = side ? ih : iw, th = side ? iw : ih;
   const k = Math.min(3, Math.max(0.2, wide / Math.max(tw, 700))), h = Math.min(6000, Math.round(th * k)), w = Math.round(tw * k), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
   g.save(); g.translate(w / 2, h / 2); g.rotate((turn * Math.PI) / 180); g.drawImage(img, side ? -h / 2 : -w / 2, side ? -w / 2 : -h / 2, side ? h : w, side ? w : h); g.restore();
   // Plain grey, dark words on a light page, with each part of the picture levelled on its own so shadows and coloured bars do not matter.
@@ -103,7 +104,7 @@ async function readAt(c, onStep, mode, letters) {
   if (!worker) { const at = new URL('../vendor/ocr/', import.meta.url).href; const T = await import('../vendor/ocr/tesseract.esm.min.js'), mk = T.createWorker || T.default.createWorker; worker = await mk('eng', 1, { workerPath: at + 'worker.min.js', corePath: at, langPath: at, workerBlobURL: false, logger: m => m.status === 'recognizing text' && worker && worker.step && worker.step(m.progress) }).catch(e => { console.warn(e); throw E('net'); }); worker.mode = ''; }
   const now = mode + letters; if (worker.mode !== now) { await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '200', preserve_interword_spaces: '1', tessedit_char_whitelist: letters }); worker.mode = now; }
   worker.step = onStep; const { data } = await worker.recognize(c, {}, { text: true, blocks: true }), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
-  return { text: data.text || '', lines };
+  return { text: data.text || '', lines, w: c.width, h: c.height };
 }
 // For table.js: a picture that is already black on white. digits: numbers with commas and points only.
 export const drawnPicture = src => (src instanceof Blob ? drawn(src) : src), readCanvas = async (c, onStep, { digits = false, mode = '6' } = {}) => (await readAt(c, onStep, mode, digits ? '0123456789,.-' : '')).lines;
