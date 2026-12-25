@@ -17,7 +17,7 @@ def work(a):
         b.close()
     return out
 def plain(s): return re.sub(r'\b(PO|DIST): ','',s).lower()
-def want(s): return re.sub(r'^[SDWC]/O: [^,]+, ','',s)
+def want(s): return re.sub(r',+ ?,',',',re.sub(r'^[SDWC]/O:? [^,]+, ','',s)).replace(',,',',')
 def dup(s):   # the same place twice in a row counts once
     o=[]; [o.append(x) for x in re.split(r', | - ',plain(s)) if x not in o]; return o
 if __name__=='__main__':

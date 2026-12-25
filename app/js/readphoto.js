@@ -3,7 +3,7 @@
 import { photoWords, readCanvas } from './sheet.js';
 import { level, closeUp } from './level.js';
 import { bankIn, rowsFrom, settle, lookAt } from './bankread.js';
-import { block, agree, tellHome } from './home.js';
+import { block, agree, steady, tellHome } from './home.js';
 
 // How many real words and numbers were read: a photo that lies on its side or upside down gives almost none.
 export const plenty = r => r.lines.flat().filter(w => w.c > 65 && /^[A-Za-z]{4,}[:.,]?$|^\d{5,}$/.test(w.t)).length;
@@ -35,7 +35,13 @@ export async function bankPhoto(canvas, first, step = () => {}) {
 /* ---------- the address ---------- */
 export async function homePhoto(canvas, first, step = () => {}) {
   let b = null, S = null; const seek = w => { const q = block(rowsFrom(w.lines)); if (q && (!b || q.score > b.score)) { b = q; S = w; } }; if (first) seek(first); if (!b || !b.pin) seek(await photoWords(canvas, step, { mode: '6', wide: 1500 })); if (!b || !b.pin) seek(await photoWords(canvas, step, { mode: '6', wide: 2200 })); if (!b) return null;
-  const k = canvas.width / S.w, m = canvas.height / S.h, h = b.h, P = [Math.max(0, (b.x0 - h * 0.35) * k), Math.max(0, (b.y0 - h * 0.7) * m), Math.min(canvas.width, (b.x1 + h * 1.6) * k), Math.min(canvas.height, (b.y1 + h * (b.pin ? 0.7 : 4)) * m)], c = document.createElement('canvas'); c.width = Math.round(P[2] - P[0]); c.height = Math.round(P[3] - P[1]); c.getContext('2d', { willReadFrequently: true }).drawImage(canvas, P[0], P[1], c.width, c.height, 0, 0, c.width, c.height);
-  const H = h * m, L = []; for (const [tall, plain] of [[30, false], [30, true], [42, false], [24, true], [42, true]]) { const z = Math.min(3, tall / H), r = await photoWords(c, step, { mode: '6', plain, wide: z * Math.max(c.width, 700) }), g = H * (r.w / c.width); L.push(rowsFrom(r.lines).map(q => { const W = [q.W.find(w => w.x0 < g * 5)].filter(Boolean); if (!W.length) return null; for (const w of q.W.slice(q.W.indexOf(W[0]) + 1)) { if (w.x0 - W[W.length - 1].x1 > g * 2.4) break; W.push(w); } return { y: (Math.min(...W.map(w => w.y0)) + Math.max(...W.map(w => w.y1))) / 2 / r.h, W: W.map(w => ({ t: w.t, c: w.c, x0: w.x0 / r.w, x1: w.x1 / r.w })) }; }).filter(q => q && q.W.some(w => /[A-Za-z0-9]{2}/.test(w.t)))); }
-  const A = agree(L), t = tellHome(A.text); return t.pin ? { ...t, sure: A.sure && !!t.state, text: A.text } : null;
+  const k = canvas.width / S.w, m = canvas.height / S.h, h = b.h, P = [Math.max(0, (b.x0 - h * 0.35) * k), Math.max(0, (b.y0 - h * 0.7) * m), Math.min(canvas.width, (b.x1 + h * 1.6) * k), Math.min(canvas.height, (b.y1 + h * (b.pin ? 0.7 : 4)) * m)], c0 = document.createElement('canvas'); c0.width = Math.round(P[2] - P[0]); c0.height = Math.round(P[3] - P[1]); c0.getContext('2d', { willReadFrequently: true }).drawImage(canvas, P[0], P[1], c0.width, c0.height, 0, 0, c0.width, c0.height);
+  // The card may be bent or seen from the side, so these few lines are made level once more by themselves.
+  let c = c0, big = 1; const v = level(c0); if (v) { const a = [v.angle, v.other].find(x => Math.abs(x) < 9), q = a === undefined ? null : a === v.angle ? v : level(c0, { angle: a, seen: v.seen }); if (q && Math.abs(a) > 0.3) { c = q.canvas; big = q.scale; } }
+  const H = h * m * big, L = [], line = (r, W) => { const g = H * (r.w / c.width), M = []; for (const w of W) { if (!M.length ? w.x0 > g * 5 : w.x0 - M[M.length - 1].x1 > g * 2.4) { if (M.length) break; continue; } M.push(w); } return M.map(w => ({ t: w.t, c: w.c, x0: w.x0 / r.w, x1: w.x1 / r.w })); }, wide = tall => Math.min(3, tall / H) * Math.max(c.width, 700);
+  for (const [tall, plain] of [[30, false], [30, true], [42, false]]) { const r = await photoWords(c, step, { mode: '6', plain, wide: wide(tall) }); L.push(rowsFrom(r.lines).map(q => ({ y: (Math.min(...q.W.map(w => w.y0)) + Math.max(...q.W.map(w => w.y1))) / 2 / r.h, W: line(r, q.W) })).filter(q => q.W.some(w => /[A-Za-z0-9]{2}/.test(w.t)))); }
+  // Then every line by itself, also the ones between that no look has seen: short lines that stand close to the next one are often passed over.
+  const Y = steady(L); if (Y.length > 1) { const gap = (Y[Y.length - 1] - Y[0]) / (Y.length - 1), one = []; for (const [tall, plain, more] of [[34, false, 0.56], [34, true, 0.56], [26, false, 0.62], [44, false, 0.5]]) { const q = []; for (const y of Y) { const r = await photoWords(c, step, { mode: '7', plain, wide: wide(tall), part: [0, Math.max(0, y - gap * more), 1, Math.min(1, y + gap * more)] }), W = line(r, r.lines.flat().filter(w => /[A-Za-z0-9-]/.test(w.t)).sort((p, z) => p.x0 - z.x0)); if (W.length) q.push({ y, W }); } one.push(q); } L.push(...one); }
+  const A = agree(L, Y);
+  const t = tellHome(A.text); return t.pin ? { ...t, sure: A.sure && !!t.state, text: A.text } : null;
 }
