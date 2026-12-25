@@ -34,8 +34,10 @@ def tap(p,scope):
 def ready(p): p.context.grant_permissions(['notifications'],origin=U.rstrip('/'))
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    # as if the new Android apps are on the site already
+    NEWAPK="Object.defineProperty(window,'FM',{get(){return this.__fm},set(v){this.__fm={...v,apk:2,ownerapk:2}}});"
     def login(path,user,pw1,name,dark=False,seen='.mhero h1',init=''):
-        shot.URL=U+path; p=page(b,dark=dark,init=FAKE%(name,PORT)+init); p.wait_for_selector('#o-pass'); p.fill('#o-id' if path=='staff' else '#o-mail',user); p.fill('#o-pass',pw1); p.click('.mbtn'); p.wait_for_selector(seen,timeout=20000); p.wait_for_timeout(1200); return p
+        shot.URL=U+path; p=page(b,dark=dark,init=FAKE%(name,PORT)+NEWAPK+init); p.wait_for_selector('#o-pass'); p.fill('#o-id' if path=='staff' else '#o-mail',user); p.fill('#o-pass',pw1); p.click('.mbtn'); p.wait_for_selector(seen,timeout=20000); p.wait_for_timeout(1200); return p
     ID=lambda k:psql(f"select login_id from members where staff_id='{ids[k]['id']}'")
     # ---- staff ----
     s=login('staff',ID('p'),'packer-pass-11','p'); ready(s); s.wait_for_timeout(200); s.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); s.wait_for_timeout(500)
