@@ -26,11 +26,16 @@ function ready() {
   const s = saved(), d = { people: {} };
   // Keep what is on screen while it is being edited, or until a newer save arrives.
   if (r.key === key() && r.draft && (r.dirty || ((s && s.done) || 0) <= (r.base || 0))) return;
-  for (const [id, m] of C.people(s)) d.people[id] = { ...m };
-  if (!s || !s.done) box.D.staff.filter(p => p.storeId === r.storeId && p.active !== false && !C.isSupport(p) && C.shiftOn(box.D, p, r.date).shift === r.shift).forEach(p => { d.people[p.id] ??= { a: C.firstMark(box.D, p, r.date) }; });
+  // Who came is decided in Attendance. A person with numbers here was at work, whatever it says.
+  for (const [id, m] of C.people(s)) { const k = known(id); d.people[id] = { ...m, a: C.did(m) ? (C.worked(m) ? m.a : 'P') : k || m.a }; }
+  const day = box.D.days.find(x => x.storeId === r.storeId && x.date === r.date), else1 = new Set(Object.entries((day && day.shifts) || {}).filter(([n]) => n !== r.shift).flatMap(([, x]) => C.people(x).filter(([, m]) => C.did(m)).map(x => x[0])));
+  box.D.staff.filter(p => p.storeId === r.storeId && p.active !== false && !C.isSupport(p) && !(s && s.done && p.team === 'si') && !else1.has(p.id) && C.shiftOn(box.D, p, r.date).shift === r.shift).forEach(p => { d.people[p.id] ??= { a: known(p.id) || 'P' }; });
   for (const [k] of TOTAL) d[k] = s && C.has(s[k]) ? s[k] : '';
   Object.assign(r, { draft: d, key: key(), read: [], odd: [], dirty: false, base: (s && s.done) || 0 });
 }
+const known = id => { const p = C.staffOf(box.D, id); return p ? C.knownMark(box.D, p, R().date) : ''; };
+const here = id => { const m = R().draft.people[id]; return C.worked(m) || C.did(m); };   // has a card with boxes
+const AWAY = { O: 'weekly off', L: 'on leave', A: 'absent' };
 const asShift = () => ({ ...R().draft, done: 1 });
 const val = v => (v == null ? '' : v);
 // What is still to type. It shows once there is something in the report, and every missing box is marked.
@@ -39,14 +44,15 @@ const begun = () => { const d = R().draft; return TOTAL.some(([k]) => val(d[k]) 
 const gapList = () => (begun() ? C.gaps(box.D, st(), R().shift, asShift()) : []), boxId = ([a, k]) => (a === 't' ? `t-${k}` : `p-${a}-${k}`);
 const names = L => `${L.slice(0, 8).map(g => `<button data-do="gapto" data-to="${esc(boxId(g))}">${g[0] === 't' ? LABEL[g[1]] : `${esc((C.staffOf(box.D, g[0]) || {}).name || '')}: ${SHORT[g[1]] || g[1]}`}</button>`).join('')}${L.length > 8 ? `<span>and ${L.length - 8} more</span>` : ''}`;
 const oddCard = () => { const L = R().odd || []; return !L.length ? '' : `<div class="gap odd"><b>${plural(L.length, 'number')} not clear in the photo</b><p>Look at the photo and check ${L.length === 1 ? 'it' : 'each one'}. The mark goes when you open the box.</p><div class="gapc">${names(L.map(k => k.split('.')))}</div></div>`; };
-const gapCard = L => oddCard() + (!L.length ? (begun() && !(R().odd || []).length ? `<p class="gapok">${ic('ok')}Nothing is missing. Check the numbers, then save.</p>` : '') : `<div class="gap"><b>${plural(L.length, 'box').replace('boxs', 'boxes')} still empty</b><p>Type what the file or photo did not have. Write 0 if there was none.</p><div class="gapc">${names(L)}</div></div>`);
+const quiet = () => { const L = begun() ? C.noNumbers(box.D, asShift()) : []; return L.length ? `<p class="mut sm" style="margin-top:10px"><b>No numbers yet:</b> ${esc(L.slice(0, 8).map(id => C.staffOf(box.D, id).name).join(', '))}${L.length > 8 ? ` and ${L.length - 8} more` : ''}. Leave them empty if they did not come.</p>` : ''; };
+const gapCard = L => oddCard() + (!L.length ? (begun() && !(R().odd || []).length ? `<p class="gapok">${ic('ok')}Nothing is missing. Check the numbers, then save.</p>` : '') : `<div class="gap"><b>${plural(L.length, 'box').replace('boxs', 'boxes')} still empty</b><p>Type what the file or photo did not have. Write 0 if there was none.</p><div class="gapc">${names(L)}</div></div>`) + quiet();
 A.gapto = el => { const e = document.getElementById(el.dataset.to); if (e) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); } };
 
 const person = id => {
   const p = C.staffOf(box.D, id), m = R().draft.people[id]; if (!p) return '';
   const f = [...FIELDS[p.team], ...(p.team === 'packer' && C.bothJobs(st(), R().shift) ? NIGHT : [])], rd = k => (R().odd.includes(`${id}.${k}`) ? ' class="read odd"' : R().read.includes(`${id}.${k}`) ? ' class="read"' : '');
   const ipp = p.team === 'packer' ? C.ippOf(m, st(), R().shift) : null;
-  return `<div class="per" data-p="${esc(id)}" data-a="${esc(m.a)}"><div class="row"><b>${esc(p.name)}</b><div class="att" role="group" aria-label="Attendance for ${esc(p.name)}">${Object.keys(C.MARKS).map(a => `<button data-do="att" data-a="${a}" aria-pressed="${m.a === a}" aria-label="${C.MARKS[a]}" title="${C.MARKS[a]}">${a}</button>`).join('')}</div></div>
+  return `<div class="per" data-p="${esc(id)}" data-a="${esc(m.a)}"><div class="row"><b>${esc(p.name)}</b></div>
   ${f.length ? `<div class="nums">${f.map(([k, l]) => `<label>${l}<input id="p-${esc(id)}-${k}" inputmode="decimal" data-in="${k}" value="${esc(val(m[k]))}"${rd(k)}></label>`).join('')}${f.length > 3 ? '' : `<span class="ipp">${p.team === 'packer' ? `IPP<b>${ipp ? Math.round(ipp) : '–'}</b>` : ''}</span>`}</div>` : ''}
   <details><summary>Hours, overtime${p.team === 'other' ? '' : ', false scan'}</summary><div class="g2" style="padding-bottom:6px"><label class="f">Hours worked<input id="p-${esc(id)}-hrs" inputmode="decimal" data-in="hrs" value="${esc(val(m.hrs))}" placeholder="${C.hoursOf({ a: m.a }, st(), R().shift)}"></label><label class="f">Overtime hours<input id="p-${esc(id)}-ot" inputmode="decimal" data-in="ot" value="${esc(val(m.ot))}" placeholder="0"></label>${p.team === 'other' ? '' : `<label class="sw w"><input type="checkbox" data-in="breach"${m.breach ? ' checked' : ''}><span>Safety breach or false scan<br><small class="mut sm" style="font-weight:400">No incentive this month</small></span></label>`}<button class="link fix" data-do="unperson">Remove from this shift</button></div></details></div>`;
 };
@@ -54,9 +60,9 @@ const person = id => {
 V.report = () => {
   if (!stores().length) return V.today();
   ready();
-  const r = R(), s = saved(), d = r.draft, ids = Object.keys(d.people).filter(id => C.staffOf(box.D, id)), pct = C.num((box.D.money[r.storeId] || {}).pct) > 0;
+  const r = R(), s = saved(), d = r.draft, ids = Object.keys(d.people).filter(id => C.staffOf(box.D, id) && here(id)), away = Object.keys(d.people).filter(id => C.staffOf(box.D, id) && !here(id)).sort((a, b) => C.staffOf(box.D, a).name.localeCompare(C.staffOf(box.D, b).name)), pct = C.num((box.D.money[r.storeId] || {}).pct) > 0;
   const by = C.TEAMS.map(t => [t, ids.filter(id => C.staffOf(box.D, id).team === t).sort((a, b) => C.staffOf(box.D, a).name.localeCompare(C.staffOf(box.D, b).name))]).filter(x => x[1].length);
-  const extra = box.D.staff.filter(p => p.storeId === r.storeId && p.active !== false && !C.isSupport(p) && !ids.includes(p.id)), free = s && s.done ? [] : C.noShift(box.D, st(), r.date).filter(p => !ids.includes(p.id));
+  const extra = box.D.staff.filter(p => p.storeId === r.storeId && p.active !== false && !C.isSupport(p) && !ids.includes(p.id)), free = s && s.done ? [] : C.noShift(box.D, st(), r.date).filter(p => !d.people[p.id]);
   return `<div class="wrap"><section class="sec"><div class="head"><h1>Shift report</h1>${(s && s.done || r.base) && !r.dirty ? `<span class="tag good" id="savedtag">${ic('ok')} Saved</span>` : ''}</div>
   <div class="g2"><label class="f w">Store<select class="in" id="r-store" data-ch="rstore">${stores().map(x => opt(x.id, x.name, r.storeId)).join('')}</select></label><label class="f">Date<input type="date" id="r-date" data-ch="rdate" value="${r.date}" max="${today()}"></label><label class="f">Shift<select class="in" id="r-shift" data-ch="rshift">${C.shiftsOf(st()).map(x => opt(x.name, x.name, r.shift)).join('')}</select></label></div>
   ${s && s.done && s.by && s.by.k === 's' ? `<div class="note" style="margin-top:14px"><b>${esc(s.by.name)} sent this report</b> on ${new Date(s.done).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. ${s.ok ? 'You have checked it.' : 'It already counts for scores and pay.'}${(o => (!s.ok && o.length ? `<br><b class="fix">Looks odd:</b> ${esc(o.join(' '))}` : ''))(C.oddText(C.oddities(box.D, st(), r.shift, s)))}${s.ok || r.dirty ? '' : `<div class="acts"><button class="btn main" data-do="rok">Numbers are right</button></div>`}</div>` : ''}
@@ -66,9 +72,10 @@ V.report = () => {
   ${box.cloud && box.cloud.proof ? `<div class="pfrow"><h3>Proof${box.admin || box.D.cfg.proof === false ? '' : hint('At least one photo or file of the Zepto screen is needed. The owners check it.')}</h3><label class="link" tabindex="0">${ic('plus')}Add only as proof<input type="file" accept="${ACCEPT}" multiple data-ch="addproof" hidden></label></div>${proofs().length ? strip(proofs(), where(), 'data-do') : `<p class="mut sm">${box.admin || box.D.cfg.proof === false ? 'None yet.' : '<b class="watch">None yet.</b> One photo or file is needed.'}</p>`}` : ''}
   <details class="more1"><summary>Other ways</summary><div class="acts"><button class="btn half" data-do="paste">${ic('paste')}Paste message</button><button class="btn" data-do="getform">${ic('send')}Send blank form</button><button class="btn" data-do="nav" data-v="bulkup">Many days in one file${ic('next')}</button></div></details></div>
   ${C.bothJobs(st(), r.shift) && !st().closes && box.admin ? `<p class="note" style="margin-top:12px">Tell the app when this store closes at night, so packing speed counts only packing time. <button class="link" data-do="editstore" data-s="${esc(st().id)}">Set the time</button></p>` : ''}</section>
-  ${by.map(([t, x], i) => `<section class="sec"><h2>${team(t)}${C.TEAM_NAME[t]} <span class="mut" style="font-weight:400">${x.length}</span>${hint(`${i ? '' : 'P present, H half day, A absent, L paid leave, O weekly off.'}${t === 'si' ? ' Shift incharges are scored on the shift’s own numbers, so there is nothing to type here.' : ''}`.trim())}</h2><div class="people">${x.map(person).join('')}</div></section>`).join('') || empty('No staff in this shift yet', 'Add your staff once. After that they appear here by themselves.', '<button class="btn main" data-do="bulk">Add staff</button>')}
+  ${by.map(([t, x], i) => `<section class="sec"><h2>${team(t)}${C.TEAM_NAME[t]} <span class="mut" style="font-weight:400">${x.length}</span>${hint(`${i ? '' : 'Who came is taken from Attendance. Type only the numbers here.'}${t === 'si' ? ' Shift incharges are scored on the shift’s own numbers, so there is nothing to type here.' : ''}`.trim())}</h2><div class="people">${x.map(person).join('')}</div></section>`).join('') || empty('No staff in this shift yet', 'Add your staff once. After that they appear here by themselves.', '<button class="btn main" data-do="bulk">Add staff</button>')}
+  ${away.length ? `<p class="mut sm" id="away" style="margin-top:14px"><b>Not here, from Attendance:</b> ${away.map(id => `${esc(C.staffOf(box.D, id).name)} (${AWAY[d.people[id].a] || 'absent'})`).join(', ')}. <button class="link" data-do="toatt">Open Attendance</button></p>` : ''}
   ${free.length ? `<div class="note" style="margin-top:14px"><b>${free.length === 1 ? '1 person has' : `${free.length} people have`} no shift for this day:</b> ${esc(free.slice(0, 6).map(p => p.name).join(', '))}${free.length > 6 ? ` and ${free.length - 6} more` : ''}. Shifts come from the roster. If someone came, add them below.<div class="acts"><button class="btn" data-do="nav" data-v="roster">Open roster</button></div></div>` : ''}
-  ${extra.length ? `<label class="f" style="margin-top:14px;max-width:420px">Someone else came<select class="in" id="r-add" data-ch="radd"><option value="">Choose a name</option>${extra.map(p => opt(p.id, `${p.name}, ${[C.shiftOn(box.D, p, r.date).shift, C.TEAM_ONE[p.team].toLowerCase()].filter(Boolean).join(' ')}`, '')).join('')}</select></label>` : ''}
+  ${extra.length ? `<label class="f" style="margin-top:14px;max-width:420px">Someone else came<select class="in" id="r-add" data-ch="radd"><option value="">Choose a name</option>${extra.map(p => opt(p.id, `${p.name}, ${away.includes(p.id) ? AWAY[d.people[p.id].a] || 'absent' : [C.shiftOn(box.D, p, r.date).shift, C.TEAM_ONE[p.team].toLowerCase()].filter(Boolean).join(' ')}`, '')).join('')}</select></label>` : ''}
   <section class="sec"><h2>Whole shift${hint('Orders, items and wrong items add up from the packers. Type here only to correct them, or when the file has only totals.')}</h2><div class="card"><div class="g2">${TOTAL.filter(([k]) => k !== 'sales' || pct).map(([k, l]) => `<label class="f">${l}<input id="t-${k}" inputmode="decimal" data-t="${k}" value="${esc(val(d[k]))}" placeholder="0"${r.odd.includes('t.' + k) ? ' class="read odd"' : r.read.includes('t.' + k) ? ' class="read"' : ''}></label>`).join('')}</div></div></section><div class="pad"></div></div>
   <div class="save"><div><p id="live"></p><button class="btn on" data-do="savereport">Save report</button></div></div>`;
 };
@@ -91,9 +98,9 @@ document.addEventListener('input', e => {
   if (el.dataset.t) d[el.dataset.t] = el.value; else if (el.dataset.in) { const id = el.closest('.per').dataset.p, m = d.people[id]; m[el.dataset.in] = el.type === 'checkbox' ? el.checked : el.value; const b = $('.ipp b', el.closest('.per')); if (b) { const v = C.ippOf(m, st(), R().shift); b.textContent = v ? Math.round(v) : '–'; } } else return;
   sure(el); el.classList.remove('read'); R().dirty = true; live(); const tag = $('#savedtag'); if (tag) tag.remove();
 });
-A.att = el => { const p = el.closest('.per'); R().draft.people[p.dataset.p].a = p.dataset.a = el.dataset.a; p.querySelectorAll('.att button').forEach(b => b.setAttribute('aria-pressed', b === el)); R().dirty = true; live(); };
+A.toatt = () => go('staff', { staffTab: 'attend', am: C.payMonth(box.D.cfg, R().date), store: R().storeId });
 A.unperson = el => { delete R().draft.people[el.closest('.per').dataset.p]; R().dirty = true; render(true); };
-A.radd = el => { if (el.value) { R().draft.people[el.value] = { a: 'P' }; R().dirty = true; render(true); } };
+A.radd = el => { if (el.value) { R().draft.people[el.value] = { ...R().draft.people[el.value], a: 'P' }; R().dirty = true; render(true); } };
 const swap = fn => { const old = { storeId: R().storeId, date: R().date, shift: R().shift }, next = () => { R().said = ''; R().draft = null; fn(); render(true); }; if (R().dirty) { confirm('You have numbers here that are not saved. Leave this shift without saving?', 'Leave', next); Object.assign(R(), old); render(true); } else next(); };
 A.rstore = el => { const v = el.value; swap(() => { R().storeId = v; R().shift = C.shiftsOf(C.storeOf(box.D, v))[0].name; }); };
 A.rdate = el => { const v = el.value; if (v && v <= today()) swap(() => { R().date = v; }); else toast('Choose today or an earlier date', true); };
@@ -112,11 +119,11 @@ A.savereport = () => {
   if (odd.length) confirm(`Please look again. ${odd.slice(0, 4).join(' ')} Save anyway?`, 'Save anyway', write); else write();
 };
 async function write() {
-  const r = R(), d = r.draft, old = saved(), t = C.totals(box.D, st(), r.shift, asShift()), full = t.orders != null, people = {};
+  const r = R(), d = r.draft, old = saved(), t = C.totals(box.D, st(), r.shift, asShift()), full = t.orders != null, people = {}, marks = C.reportMarks(id => (C.staffOf(box.D, id) || {}).team, d.people, Object.fromEntries(Object.keys(d.people).map(id => [id, known(id)])));
   for (const id in (old && old.people) || {}) people[id] = null;
-  for (const id in d.people) { const m = d.people[id], on = C.worked(m); people[id] = Object.fromEntries(KEEP.map(k => [k, k === 'a' ? m.a : k === 'breach' ? !!(on && m.breach) : on && C.has(m[k]) ? C.num(m[k]) : null])); }
+  for (const id in marks) { const m = { ...d.people[id], a: marks[id] }, on = C.worked(m); people[id] = Object.fromEntries(KEEP.map(k => [k, k === 'a' ? m.a : k === 'breach' ? !!(on && m.breach) : on && C.has(m[k]) ? C.num(m[k]) : null])); }
   const sh = { done: full ? Date.now() : (old && old.done) || 0, by: { k: box.admin ? 'o' : 'm', id: null, name: box.admin ? null : (box.me || {}).name || 'Manager' }, ok: null, people, ...Object.fromEntries(TOTAL.map(([k]) => [k, C.has(d[k]) ? C.num(d[k]) : null])) };
-  if (await save(() => saveDay(r.storeId, r.date, { shifts: { [r.shift]: sh } }), full ? 'Report saved. Scores, pay and profit are updated.' : 'Attendance saved. Add the orders to finish the report.')) { r.dirty = false; r.read = []; r.said = ''; r.base = Math.max(r.base || 0, sh.done); render(true); }
+  if (await save(() => saveDay(r.storeId, r.date, { shifts: { [r.shift]: sh } }), full ? 'Report saved. Scores, pay and profit are updated.' : 'Saved. Add the orders to finish the report.')) { r.dirty = false; r.read = []; r.said = ''; r.base = Math.max(r.base || 0, sh.done); render(true); }
 }
 
 /* ---------- filling it in automatically ---------- */

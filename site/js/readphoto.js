@@ -1,0 +1,41 @@
+// Reads a photo of a paper closely: turns it upright, finds where the numbers stand, and looks at them again, enlarged, in several ways.
+// Everything runs on this phone. The rules for what the words mean are in bankread.js, home.js and readid.js.
+import { photoWords, readCanvas } from './sheet.js';
+import { level, closeUp } from './level.js';
+import { bankIn, rowsFrom, settle, lookAt } from './bankread.js';
+import { block, agree, tellHome } from './home.js';
+
+// How many real words and numbers were read: a photo that lies on its side or upside down gives almost none.
+export const plenty = r => r.lines.flat().filter(w => w.c > 65 && /^[A-Za-z]{4,}[:.,]?$|^\d{5,}$/.test(w.t)).length;
+/* The paper by itself, upright and level. known: the words were readable as the photo is, so it is only a little askew. Gives {canvas, words} or null. */
+export async function upright(pic, step = () => {}, known = false) {
+  const first = level(pic, { wide: true }); if (!first) return null; const near = [first.angle, first.other].find(a => Math.abs(a) < 30); if (known) return { ...(near === first.angle ? first : level(pic, { angle: near ?? 0, seen: first.seen })), words: null };
+  const A = first.sure >= 1.5 ? [first.angle, first.angle + 180, first.other, first.other + 180] : [first.angle, first.other, first.angle + 180, first.other + 180]; let best = null;
+  for (const angle of A) { const l = angle === first.angle ? first : level(pic, { angle, seen: first.seen }), words = await photoWords(l.canvas, step, { mode: '11', wide: 1300 }), n = plenty(words); if (!best || n > best.n) best = { ...l, words, n, angle }; if (n >= 14) break; } return best.n >= 3 ? best : null;
+}
+
+/* ---------- account number and IFSC ---------- */
+const WAYS = [[40, 1, 0], [48, 0, 1], [56, 1, 0], [44, 0, 0]], MORE = [[60, 0, 1], [48, 1, 0], [66, 1, 0], [36, 1, 0]];
+async function looks(canvas, box, key, ways, step) {
+  const Z = closeUp(canvas, [box], ways), out = []; for (const letters of ['', key === 'ifsc' ? '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ' : '0123456789 ']) { const T = await readCanvas(Z.canvas, step, { letters }), rows = Z.at.map(() => ''); for (const w of T) { if (!w.length) continue; const y = (w[0].y0 + w[0].y1) / 2, k = Z.at.findIndex(a => y >= a.top - 6 && y <= a.bottom + 6); if (k >= 0) rows[k] += (rows[k] ? '   ' : '') + w.map(x => x.t).join(' '); } out.push(...rows.map(r => (key === 'code' ? (r.replace(/[OoQD]/g, '0').match(/\d{3,6}/) || [''])[0] : lookAt(r, key)))); } return out;
+}
+/* canvas: the level paper. first: words that were read from it already. Gives what settle gives. */
+export async function bankPhoto(canvas, first, step = () => {}) {
+  const L = [], add = w => L.push({ w, b: bankIn(rowsFrom(w.lines)) }), look = async o => add(await photoWords(canvas, step, o)), all = () => L.map(x => x.b);
+  // The place of a number: from the reading whose label fits best.
+  const spot = key => { let b = null; for (const { w, b: q } of L) for (const x of key === 'code' ? (q.code ? [q.code] : []) : [...q[key], ...(q.spots[key] ? [q.spots[key]] : [])]) if (!b || x.w > b.x.w) b = { x, w, q }; if (!b || b.x.w < 1) return null; const { x, w, q: w0 } = b, R = x.row, a = R.x[x.a], e = R.xe[x.e - 1], W = R.W.filter(q => q.x1 > a - 1 && q.x0 < e + 1); if (!W.length) return null; const y0 = Math.min(...W.map(q => q.y0)), y1 = Math.max(...W.map(q => q.y1)), h = Math.min(y1 - y0, R.w * 1.6), k = canvas.width / w.w, m = canvas.height / w.h, next = R.W.filter(q => q.x0 > e + 1).map(q => q.x0)[0]; 
+    // The first digits may have been missed, so the box starts further to the left, but not before the label or its ":".
+    const lab = R.L ? Math.max(0, ...R.L.filter(l => l.e <= x.a).map(l => R.xe[l.e - 1] + h * 0.25)) : 0; let left = a - h * 0.5; if (key !== 'code') { const c = Math.max(0, ...w0.colons.filter(q => q < a - h * 0.1 && q > a - h * 5).map(q => q + h * 0.4)), marks = R.W.filter(q => q.x1 < a && !/[A-Za-z0-9]/.test(q.t)).map(q => q.x1 + h * 0.1), stop = Math.max(lab, c, ...marks); left = Math.min(a - h * 0.25, Math.max(stop, a - h * 2.6)); } return [left * k, (y0 - h * 0.45) * m, Math.min(e + h * 0.9, next ? next - h * 0.15 : 1e9) * k, (y1 + h * 0.45) * m]; };
+  if (first) add(first); await look({ mode: '6', wide: 1300 }); if (!first) await look({ mode: '11', wide: 1300 }); if (settle(all()).card) return settle(all());
+  if (!spot('acct') || !spot('ifsc')) { await look({ mode: '6', wide: 1900 }); if (!spot('acct') || (!spot('ifsc') && !spot('code'))) await look({ mode: '11', wide: 1900, plain: true }); }
+  const near = { acct: [], ifsc: [], code: [] }; for (const key of ['acct', 'ifsc']) { const b = spot(key); if (b) near[key].push(...(await looks(canvas, b, key, WAYS, step))); } if (!spot('ifsc')) { const b = spot('code'); if (b) near.code.push(...(await looks(canvas, b, 'code', WAYS, step))); }
+  let r = settle(all(), 2, near); for (const key of ['acct', 'ifsc']) if (r.unsure.includes(key) && near[key].length && !(key === 'ifsc' && r.old)) near[key].push(...(await looks(canvas, spot(key), key, MORE, step))); r = settle(all(), 2, near); r.text = L.map(x => x.w.text).join('\n'); if (globalThis.DBG) r.near = near; return r;
+}
+
+/* ---------- the address ---------- */
+export async function homePhoto(canvas, first, step = () => {}) {
+  let b = null, S = null; const seek = w => { const q = block(rowsFrom(w.lines)); if (q && (!b || q.score > b.score)) { b = q; S = w; } }; if (first) seek(first); if (!b || !b.pin) seek(await photoWords(canvas, step, { mode: '6', wide: 1500 })); if (!b || !b.pin) seek(await photoWords(canvas, step, { mode: '6', wide: 2200 })); if (!b) return null;
+  const k = canvas.width / S.w, m = canvas.height / S.h, h = b.h, P = [Math.max(0, (b.x0 - h * 0.35) * k), Math.max(0, (b.y0 - h * 0.7) * m), Math.min(canvas.width, (b.x1 + h * 1.6) * k), Math.min(canvas.height, (b.y1 + h * (b.pin ? 0.7 : 4)) * m)], c = document.createElement('canvas'); c.width = Math.round(P[2] - P[0]); c.height = Math.round(P[3] - P[1]); c.getContext('2d', { willReadFrequently: true }).drawImage(canvas, P[0], P[1], c.width, c.height, 0, 0, c.width, c.height);
+  const H = h * m, L = []; for (const [tall, plain] of [[30, false], [30, true], [42, false], [24, true], [42, true]]) { const z = Math.min(3, tall / H), r = await photoWords(c, step, { mode: '6', plain, wide: z * Math.max(c.width, 700) }), g = H * (r.w / c.width); L.push(rowsFrom(r.lines).map(q => { const W = [q.W.find(w => w.x0 < g * 5)].filter(Boolean); if (!W.length) return null; for (const w of q.W.slice(q.W.indexOf(W[0]) + 1)) { if (w.x0 - W[W.length - 1].x1 > g * 2.4) break; W.push(w); } return { y: (Math.min(...W.map(w => w.y0)) + Math.max(...W.map(w => w.y1))) / 2 / r.h, W: W.map(w => ({ t: w.t, c: w.c, x0: w.x0 / r.w, x1: w.x1 / r.w })) }; }).filter(q => q && q.W.some(w => /[A-Za-z0-9]{2}/.test(w.t)))); }
+  const A = agree(L), t = tellHome(A.text); return t.pin ? { ...t, sure: A.sure && !!t.state, text: A.text } : null;
+}
