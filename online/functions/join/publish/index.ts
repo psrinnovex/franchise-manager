@@ -14,7 +14,7 @@ const mailbox = id => `${id.toLowerCase()}@id.pshr-franchise-manager.netlify.app
 const weak = (p, id) => p.length < 8 || p.length > 72 || /^(.)\1+$/.test(p) || /^(12345678|87654321|password|qwertyui)/i.test(p) || p.toUpperCase().includes(id.slice(2));
 
 /* ---------- keeping the staff apps up to date ---------- */
-const LISTS = ['stores', 'staff', 'advances', 'warnings'], MAPS = ['pay', 'money', 'closed', 'letters', 'wins', 'rosters'];
+const LISTS = ['stores', 'staff', 'advances', 'warnings'], MAPS = ['pay', 'money', 'closed', 'letters', 'wins', 'rosters', 'wages', 'biz'];
 async function all(make) { const out = []; for (let i = 0; ; i += 1000) { const { data, error } = await make().range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
 const india = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
 // The same records the owner's app works from, for one store.
@@ -42,9 +42,11 @@ async function feeds(admin, C, store) {
 // Proof files: who may add, see or remove them for one store, day and part of the day (a shift, or the checklist).
 const KINDS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'text/csv': 'csv', 'text/plain': 'txt', 'application/vnd.ms-excel': 'xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx' };
 const rostered = async (admin, C, store, s, st, date, slot) => { const k = `${store}_${C.weekStart(date)}`, { data } = await admin.from('docs').select('data').eq('coll', 'rosters').eq('id', k).eq('gone', false).maybeSingle(); return !!data && C.shiftOn({ stores: [{ ...st, id: store }], rosters: { [k]: data.data } }, s, date).shift === slot; };
+// An owner can be tied to some stores. Then only those stores answer.
+const theirs = (m, store) => m.role !== 'owner' || !m.stores || m.stores.includes(store);
 async function proof(admin, rpc, C, m, boss, b) {
   const owner = m.role === 'owner', store = owner || boss ? String(b.store || m.store_id || '') : m.store_id, date = String(b.date || ''), slot = String(b.slot || ''), today = C.iso(india()), box = admin.storage.from('proof');
-  if (!store || (!owner && store !== m.store_id) || !/^\d{4}-\d\d-\d\d$/.test(date) || date > today) return { error: 'shift' };
+  if (!store || !theirs(m, store) || (!owner && store !== m.store_id) || !/^\d{4}-\d\d-\d\d$/.test(date) || date > today) return { error: 'shift' };
   const { data: st } = await admin.from('docs').select('data').eq('coll', 'stores').eq('id', store).eq('gone', false).maybeSingle(), names = st ? C.shiftsOf(st.data).map(x => x.name) : []; if (slot !== 'checks' && !names.includes(slot)) return { error: 'shift' };
   if (!owner && !boss) { const { data: p } = await admin.from('docs').select('data').eq('coll', 'staff').eq('id', m.staff_id).maybeSingle(), s = p && p.data; if (!s || s.team !== 'si' || !C.reportDays(today).includes(date) || (slot !== 'checks' && names.includes(s.shift) && s.shift !== slot && !(await rostered(admin, C, store, { ...s, id: m.staff_id }, st.data, date, slot)))) return { error: 'shift' }; m.name = s.name; }
   else if (boss) { const { data: p } = await admin.from('docs').select('data').eq('coll', 'staff').eq('id', m.staff_id).maybeSingle(); m.name = p && p.data.name; }
@@ -64,7 +66,7 @@ async function extra(admin, rpc, m, boss, b) {
   const owner = m.role === 'owner', box = admin.storage.from('proof'), help = b.area === 'help', id = String((help ? b.ticket : b.person) || ''); if (!/^[A-Za-z0-9_-]{1,60}$/.test(id)) return { error: 'file' };
   const one = async (coll, i) => { const { data } = await admin.from('docs').select('data').eq('coll', coll).eq('id', i).eq('gone', false).maybeSingle(); return data && data.data; };
   if (help) { if (!(await rpc('help_who', { u: m.user_id, ticket: id }))) return { error: 'shift' }; }
-  else { const p = await one('staff', id); if (!p || (!owner && !(boss && p.storeId === m.store_id && (id === m.staff_id || !(await one('managers', id)))))) return { error: 'shift' }; }
+  else { const p = await one('staff', id); if (!p || !theirs(m, p.storeId) || (!owner && !(boss && p.storeId === m.store_id && (id === m.staff_id || !(await one('managers', id)))))) return { error: 'shift' }; }
   const dir = `${help ? 'help' : 'papers'}/${id}`, list = async () => { if (!help) return ((await one('papers', id)) || {}).list || []; const { data } = await admin.from('help').select('data').eq('coll', 'chats').eq('gone', false).eq('data->>t', id).not('data->file', 'is', null).order('id'); return (data || []).map(r => r.data.file); };
   if (b.do === 'put-url') { const ext = KINDS[b.type]; if (!['jpg', 'png', 'webp', 'pdf'].includes(ext) || !(b.size > 0) || b.size > 10485760 || (!help && b.kind === 'aadhaar')) return { error: 'file' }; const path = `${dir}/${Date.now().toString(36)}${pick(6, 'abcdefghijkmnpqrstuvwxyz23456789')}.${ext}`, { data, error } = await box.createSignedUploadUrl(path); if (error) { console.error('put-url', error.message); return { error: 'busy' }; } return { ok: true, path, token: data.token }; }
   if (b.do === 'look') { const L = await list(); if (!L.length) return { ok: true, files: [] }; const { data, error } = await box.createSignedUrls(L.map(x => x.p), 900); if (error) { console.error('look', error.message); return { error: 'busy' }; } return { ok: true, files: L.map((x, i) => ({ ...x, url: data[i] && data[i].signedUrl })) }; }
@@ -83,7 +85,7 @@ async function extra(admin, rpc, m, boss, b) {
 // The owners, the store's manager and its shift incharge may open and add them. Removing: an owner, or whoever added it.
 async function rosterPhotos(admin, C, m, boss, b) {
   const owner = m.role === 'owner', store = owner ? String(b.store || '') : m.store_id, week = String(b.week || ''), box = admin.storage.from('proof'), now = C.weekStart(C.iso(india()));
-  if (!/^[A-Za-z0-9_-]{1,60}$/.test(store || '') || !/^\d{4}-\d\d-\d\d$/.test(week) || C.weekStart(week) !== week) return { error: 'shift' };
+  if (!/^[A-Za-z0-9_-]{1,60}$/.test(store || '') || !/^\d{4}-\d\d-\d\d$/.test(week) || C.weekStart(week) !== week || !theirs(m, store)) return { error: 'shift' };
   const one = async (coll, i) => { const { data } = await admin.from('docs').select('data').eq('coll', coll).eq('id', i).eq('gone', false).maybeSingle(); return data && data.data; }, st = await one('stores', store); if (!st) return { error: 'shift' };
   if (!owner) { const p = await one('staff', m.staff_id); if (!p || p.active === false || p.storeId !== store || (!boss && p.team !== 'si')) return { error: 'shift' }; }
   const names = C.shiftsOf(st).map(x => x.name), dir = `roster/${store}/${week}`, me = owner ? 'owner' : m.staff_id;
@@ -139,7 +141,7 @@ async function handle(req, admin, visitor, C) {
   // The shift incharge opens or sends their own shift's report. Every check runs here, not on the phone.
   if (['sheet', 'report', 'refresh', 'checks', 'tick', 'put-url', 'put-done', 'put-del', 'look', 'proof-clean', 'help-del', 'roster', 'roster-save'].includes(b.do)) {
     const me = await user(); if (!me) return J({ error: 'login' }, 401);
-    const { data: m, error } = await admin.from('members').select('user_id,role,staff_id,store_id,must_change,level').eq('user_id', me.id).maybeSingle();
+    const { data: m, error } = await admin.from('members').select('user_id,role,staff_id,store_id,must_change,level,stores').eq('user_id', me.id).maybeSingle();
     if (error) { console.error('members', error.message); return J({ error: 'busy' }, 500); } if (!m || m.must_change) return J({ error: 'login' }, 403);
     // An owner who may only look cannot add, change or remove anything here. Photos in the help desk are messages.
     if (m.role === 'owner' && m.level !== 'full' && !['look', 'refresh', 'roster'].includes(b.do) && !(b.area === 'help' && /^put-(url|done)$/.test(b.do))) return J({ error: 'view' }, 403);
@@ -161,13 +163,13 @@ async function handle(req, admin, visitor, C) {
         return J({ ok: true, n });
       }
       if (b.do === 'refresh') {
-        const store = m.role === 'owner' ? String(b.store || '') : m.store_id; if (!store) return J({ error: 'shift' }, 400);
+        const store = m.role === 'owner' ? String(b.store || '') : m.store_id; if (!store || !theirs(m, store)) return J({ error: 'shift' }, 400);
         if (m.role !== 'owner' && !b.now && Date.now() - (lately.get(store) || 0) < 10000) return J({ ok: true, n: 0 });
         lately.set(store, Date.now()); return J({ ok: true, n: await feeds(admin, C, store) });
       }
       // The week's roster: the shift incharge and the manager for their own store, an owner for any store.
       if (b.do === 'roster' || b.do === 'roster-save') {
-        const store = m.role === 'owner' ? String(b.store || '') : m.store_id, { D, now, st } = await load(admin, C, store), p = D.staff.find(s => s.id === m.staff_id && s.active !== false); if (!st) return J({ error: 'shift' }, 403);
+        const store = m.role === 'owner' ? String(b.store || '') : m.store_id; if (!theirs(m, store)) return J({ error: 'shift' }, 403); const { D, now, st } = await load(admin, C, store), p = D.staff.find(s => s.id === m.staff_id && s.active !== false); if (!st) return J({ error: 'shift' }, 403);
         let via = 'owner'; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); if (!p || (!data && p.team !== 'si')) return J({ error: 'shift' }, 403); if (!data || b.app === 'staff') via = 'staff'; }
         if (b.do === 'roster') return J({ ok: true, sheet: C.rosterSheet(D, st, /^\d{4}-\d\d-\d\d$/.test(b.week || '') ? b.week : C.iso(now), C.iso(now)) });
         const x = C.cleanRoster(D, st, b, C.iso(now)); if (x.error) return J(x, 400); const s = await rpc('roster_save', { u: m.user_id, store: st.id, week: x.week, part: x.part, via }); if (s.error) return J(s, 500);

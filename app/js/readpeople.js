@@ -1,8 +1,8 @@
-// Reads a list of people from the rows of an Excel or CSV file, or from pasted text.
+// Reads a list of people from the rows of an Excel or CSV file, a PDF, a photographed list, or pasted text.
 // The headings say what each column is, in any order: Name, Work type, Monthly pay, Mobile. The work type can also be the
 // heading itself: names under "Packers" and "Putaway", side by side or one below the other. A shift is never read here,
 // because it comes from the roster. Only rows go in and people come out, so it can be tested on its own.
-import { TEAMS, TEAM_ONE, SUPPORT, readDate } from './core.js';
+import { TEAMS, TEAM_ONE, PAN, IFSC, readDate } from './core.js';
 
 const low = v => String(v ?? '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}%₹ ]/gu, ' ').replace(/\s+/g, ' ').trim(), str = v => String(v ?? '').replace(/\s+/g, ' ').trim(), blank = v => str(v) === '';
 const digits = v => str(v).replace(/\D/g, ''), letters = v => /\p{L}/u.test(str(v));
@@ -29,6 +29,9 @@ export function headKind(v) {
   return null;
 }
 const KNOWN = ['name', 'first', 'last', 'team', 'phone', 'pay', 'daily', 'joined', 'code', 'shift'];
+// The other details of a person. They are kept as they are written, and people.js checks each one.
+const MORE = [['aadhaar', /aadh?aa?r|\buid\b|adhar/], ['pan', /\bpan\b/], ['ifsc', /ifsc/], ['upi', /\bupi\b/], ['uan', /\buan\b/], ['esi', /\besic?\b/], ['holder', /holder|name (on|as per|in) .*(bank|account)/], ['acct', /account|\ba ?c( no| number)?$|\bacc no|\bbank a ?c/], ['bank', /^bank|branch/], ['parent', /father|mother|parent|spouse|husband|wife|guardian/], ['address', /address/], ['born', /birth|\bdob\b/], ['gender', /gender|\bsex\b/], ['edu', /educat|qualif/], ['off', /week(ly)? ?off|off day/], ['code', /^(emp(loyee)?|staff|associate) ?(id|code|no|number)$/]];
+export const moreKind = v => { if (typeof v === 'number') return null; const w = low(v); return !letters(w) || w.length > 60 || digits(v).length > 6 || /nominee|emergency|alternat|\bold\b|previous/.test(w) ? null : (MORE.find(([, re]) => re.test(w)) || [null])[0]; };
 // Is this row a heading? Gives {cols} for ordinary headings, {groups} when the headings are work types, {team} for one work type on its own line.
 function heading(r) {
   const c = r.map((v, i) => [i, v]).filter(x => !blank(x[1])), said = c.filter(x => letters(x[1])); if (!said.length) return null;
@@ -41,10 +44,11 @@ function heading(r) {
     const groups = work.map(([i, team]) => ({ team, name: i })); for (const [i, k] of kinds) { const g = groups.filter(g => g.name < i).pop(); if (g && KNOWN.includes(k) && g[k] === undefined) g[k] = i; } return { groups };
   }
   if (!((has('name') && (c.length > 1 || /name/.test(low(c[0][1])))) || has('first') || known.size >= 2)) return null;
-  const all = {}; for (const [i, k] of kinds) if (KNOWN.includes(k)) (all[k] ??= []).push(i); return { cols: all };
+  const all = {}, more = {}; for (const [i, k] of kinds) { const m = k === null || k === 'skip' || k === 'shift' ? moreKind(r[i]) : null; if (m) more[m] ??= i; else if (KNOWN.includes(k)) (all[k] ??= []).push(i); } return { cols: all, more };
 }
 
 /* ---------- one cell ---------- */
+const MOBILE = /^[6-9]\d{9}$/;
 const NONE = /^(n ?a|nil|none|no|tbd)?$/;
 function readPhone(v) {
   if (blank(v) || NONE.test(low(v))) return { t: '' }; const one = typeof v === 'number' ? String(Math.round(v)) : str(v).split(/\s*(?:[\/,;]|\bor\b)\s*/i)[0]; let d = digits(one); if (d.length > 10) d = d.replace(/^0*(91)?(?=\d{10}$)/, '');
@@ -58,13 +62,13 @@ const readJoined = (v, today) => { if (blank(v) || NONE.test(low(v))) return { t
 const readName = v => (typeof v === 'number' ? '' : str(v).replace(/^\d{1,3}(\s*[.)-]\s*|\s+)(?=\p{L})/u, '')), isTotal = n => /^(grand )?total\b/i.test(n);
 
 /* rows: cells from a file, or from cellsOf(). opt: {today, shifts: the store's shift names}.
-   Gives {people: [{name, team, pay, daily, phone, joined, code, t: the words as they were written, bad: what is wrong or missing}], shift: was there a shift column}. */
+   Gives {people: [{name, team, pay, daily, phone, joined, code, t: the words as they were written, x: the other details as written, bad: what is wrong or missing}], shift: was there a shift column}. */
 export function readPeople(rows, opt = {}) {
-  const today = opt.today || new Date().toISOString().slice(0, 10), names = (opt.shifts || []).map(low), out = { people: [], shift: false }; let cols = null, groups = null, team = null;
+  const today = opt.today || new Date().toISOString().slice(0, 10), names = (opt.shifts || []).map(low), out = { people: [], shift: false }; let cols = null, groups = null, team = null, more = {};
   const isShift = v => { const w = low(v).replace(/ ?shift$/, ''); return names.includes(w) || /^(morning|afternoon|evening|night|general)$/.test(w); };
   const add = (name, work, x) => {
     const own = blank(work) ? null : workType(work), tm = own || team, ph = readPhone(x.phone), pay = readPay(x.pay), jo = readJoined(x.joined, today), bad = !name ? 'name' : !tm ? 'team' : ph.bad ? 'phone' : pay.bad ? 'pay' : jo.bad ? 'joined' : null;
-    out.people.push({ name, team: tm, pay: pay.v || 0, daily: !!x.daily, phone: ph.v || '', joined: jo.v || '', code: str(x.code), bad, t: { team: tm === 'other' && own ? str(work) : tm ? TEAM_ONE[tm] : str(work), pay: pay.t, phone: ph.t, joined: jo.t } });
+    out.people.push({ name, team: tm, pay: pay.v || 0, daily: !!x.daily, phone: ph.v || '', joined: jo.v || '', code: str(x.code), ...(x.more && Object.keys(x.more).length ? { x: x.more } : {}), bad, t: { team: tm === 'other' && own ? str(work) : tm ? TEAM_ONE[tm] : str(work), pay: pay.t, phone: ph.t, joined: jo.t } });
   };
   // Two columns can have the same meaning. The work is the one headed "Work type" when it is filled in, or the one with the most work types
   // in it, and the pay is the gross amount.
@@ -76,17 +80,19 @@ export function readPeople(rows, opt = {}) {
   rows.forEach((r, n) => {
     if (!r.some(c => !blank(c))) return; const h = heading(r);
     if (n < first && !(h && h.team) && !r.some(v => digits(v).length >= 10)) return;         // a title above the headings
-    if (h && h.team) { team = h.team; groups = null; return; } if (h && h.groups) { groups = h.groups; cols = null; team = null; return; } if (h) { cols = choose(h.cols, r, rows.slice(n + 1)); groups = null; if (cols.shift !== undefined) out.shift = true; if (cols.team !== undefined) team = null; return; }
+    if (h && h.team) { team = h.team; groups = null; return; } if (h && h.groups) { groups = h.groups; cols = null; team = null; return; } if (h) { cols = choose(h.cols, r, rows.slice(n + 1)); more = h.more || {}; groups = null; if (cols.shift !== undefined) out.shift = true; if (cols.team !== undefined) team = null; return; }
     const at = i => (i === undefined ? '' : r[i] ?? '');
     if (groups) { for (const g of groups) { const nm = readName(at(g.name)); if (nm && letters(nm) && !isTotal(nm)) add(nm, TEAM_ONE[g.team], { phone: at(g.phone), pay: at(g.pay ?? g.daily), daily: g.pay === undefined && g.daily !== undefined, joined: at(g.joined), code: at(g.code) }); } return; }
     if (cols && (cols.name !== undefined || cols.first !== undefined)) {
       const nm = cols.name !== undefined ? readName(at(cols.name)) : str(`${readName(at(cols.first))} ${readName(at(cols.last))}`); if (isTotal(nm) || (!letters(nm) && blank(at(cols.phone)) && blank(at(cols.team)))) return;
-      return add(letters(nm) ? nm : '', at(cols.team), { phone: at(cols.phone), pay: at(cols.pay ?? cols.daily), daily: cols.pay === undefined && cols.daily !== undefined, joined: at(cols.joined), code: at(cols.code) });
+      return add(letters(nm) ? nm : '', at(cols.team), { phone: at(cols.phone), pay: at(cols.pay ?? cols.daily), daily: cols.pay === undefined && cols.daily !== undefined, joined: at(cols.joined), code: at(cols.code), more: Object.fromEntries(Object.entries(more).map(([k, i]) => [k, str(at(i))]).filter(x => x[1])) });
     }
     // No headings: the name is the first word, the work is the next, and the numbers tell themselves apart.
+    const x = {}, tight = v => str(v).replace(/\s/g, '').toUpperCase(), mob = r.some(v => MOBILE.test(digits(v).slice(-10)) && digits(v).length <= 12);
+    r = r.filter(v => { const k = blank(v) ? null : PAN.test(tight(v)) ? 'pan' : IFSC.test(tight(v)) ? 'ifsc' : !letters(v) && /^\d{9,18}$/.test(tight(v)) && !(MOBILE.test(digits(v).slice(-10)) && digits(v).length <= 12) && mob ? 'acct' : /^\d{1,4}[-/. ]\w{1,9}[-/. ]\d{2,4}$/.test(str(v)) && readDate(v, today) ? 'joined' : null; if (!k || x[k]) return true; x[k] = str(v); return false; });
     const c = r.filter(v => !blank(v) && !/@/.test(str(v))), phone = c.find(v => digits(v).length >= 10), text = c.filter(v => v !== phone && letters(v) && !readPay(v).v).filter(v => !isShift(v) || (out.shift = true, false)), nm = readName(text.find(v => !workHead(v))), rest = text.filter(v => readName(v) !== nm), work = rest.find(v => !['other', null].includes(workType(v))) ?? rest[0];
     if (!nm || isTotal(nm)) return; const pay = c.filter(v => v !== phone).map(v => readPay(v).v || 0).filter(v => v >= 100).sort((a, b) => b - a)[0];
-    add(nm, work, { phone: phone ?? c.find(v => v !== phone && digits(v).length > 6), pay });
+    const { joined, ...more1 } = x; add(nm, work, { phone: phone ?? c.find(v => v !== phone && digits(v).length > 6), pay, joined, more: more1 });
   });
   return out;
 }
@@ -94,12 +100,5 @@ export function readPeople(rows, opt = {}) {
 /* ---------- text ---------- */
 // The cells of pasted lines. A copy from Excel has tabs; a typed line has commas, and 16,000 stays one number.
 export const cellsOf = text => String(text || '').split(/\r?\n/).map(l => (l.includes('\t') ? l.split('\t') : l.replace(/(^|[^\d])(\d{1,3}(?:,\d{2,3})*,\d{3})(?!\d)/g, (_, a, b) => a + b.replace(/,/g, '')).split(/[,;|]/)).map(c => c.trim())).map(r => (r.length === 1 ? r[0].split(/\s+[-–]\s+/) : r));
-// The people as text with headings, to look at and change before they are saved. Only the columns that hold something are written.
-export function peopleText(L, pay) {
-  const daily = L.some(p => p.daily), X = [['Name', p => p.name], ['Work type', p => p.t.team], ...(pay ? [[daily ? 'Daily pay' : 'Monthly pay', p => p.t.pay]] : []), ['Mobile', p => p.t.phone], ...[['Joined on', p => p.t.joined], ['Zepto ID', p => p.code]].filter(([, f]) => L.some(f))];
-  return [X.map(x => x[0]), ...L.map(p => X.map(([, f]) => String(f(p) || '').replace(/[,;|\t]+/g, ' ').trim()))].map(r => r.join(', ').replace(/[, ]+$/, '')).join('\n');
-}
 const MANY = { packer: ['packer', 'packers'], putaway: ['putaway', 'putaway'], si: ['shift incharge', 'shift incharges'], other: ['other staff', 'other staff'], house: ['housekeeping', 'housekeeping'], guard: ['security guard', 'security guards'] };
 export const countText = L => TEAMS.map(t => [t, L.filter(p => p.team === t).length]).filter(x => x[1]).map(([t, n]) => `${n} ${MANY[t][n === 1 ? 0 : 1]}`).join(', ');
-export const WHY = { name: 'no name', team: 'no work type', phone: 'mobile number needs 10 digits', pay: 'pay is not clear', joined: 'joining date is not clear' };
-export const needsLogin = p => !SUPPORT.includes(p.team);

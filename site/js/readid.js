@@ -83,15 +83,15 @@ const sims = (a, b) => { const T = s => s.toLowerCase().replace(/[^a-z ]/g, ' ')
 function off(a, b) { if (Math.abs(a.length - b.length) > 1) return 9; let i = 0; while (i < a.length && a[i] === b[i]) i++; let j = 0; while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; return Math.max(a.length, b.length) - i - j; }
 // Is this the same person? 1 is the same name, 0 is a different one.
 export const sameName = (a, b) => { const s = sims(a, b); if (s) return s; const i = x => x.toLowerCase().replace(/[^a-z]/g, ''); return i(a) && (i(a).includes(i(b)) || i(b).includes(i(a))) ? 1 : 0; };
-export function findBirth(lines) {
-  const L = lines.filter(l => !/issue|valid|expiry|download|generated|print/i.test(l)); for (const tag of [true, false]) for (let i = 0; i < L.length; i++) { if (tag && !/birth|dob|yob|जन्म/i.test(L[i]) && !/birth|dob/i.test(L[i - 1] || '')) continue; const m = L[i].match(/(\d{2})[/.\-\s](\d{2})[/.\-\s]((?:19|20)\d{2})/); if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] <= 31) return `${m[3]}-${m[2]}-${m[1]}`; const y = tag && L[i].match(/(?:birth|yob)\D{0,6}((?:19|20)\d{2})\b/i); if (y) return `${y[1]}-12-31`; }
+export function findBirth(lines, info = {}) {
+  const L = lines.filter(l => !/issue|valid|expiry|download|generated|print/i.test(l)); for (const tag of [true, false]) for (let i = 0; i < L.length; i++) { if (tag && !/birth|dob|yob|जन्म/i.test(L[i]) && !/birth|dob/i.test(L[i - 1] || '')) continue; const m = L[i].match(/(\d{2})[/.\-\s](\d{2})[/.\-\s]((?:19|20)\d{2})/); if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] <= 31) return `${m[3]}-${m[2]}-${m[1]}`; const y = tag && L[i].match(/(?:birth|yob)\D{0,6}((?:19|20)\d{2})\b/i); if (y) { info.year = true; return `${y[1]}-12-31`; } }
   return '';
 }
 // From "S/O: Ramesh, 12 Lake Road, …, 560001" on an Aadhaar: the parent's name and the address.
 export function findHome(lines) {
   const t = lines.join('\n'), i = t.search(/address\s*:?|\b[SDWC]\s*[/]\s*[O0]\b/i); if (i < 0) return {}; let x = t.slice(i).replace(/^address\s*:?/i, '').replace(/\n/g, ', '); const pin = x.search(/\b[1-9]\d{2}\s?\d{3}\b/); if (pin < 0) return {}; x = x.slice(0, pin + 7);
   const m = x.match(/\b([SDWC])\s*[/]\s*[O0]\s*[:.,-]?\s*([A-Za-z .']{3,40}?)(?=[,;\n]|\s{2,}|$)/i), who = m && nameLike(m[2]), side = m && m[1].toUpperCase(), adr = (m ? x.slice(m.index + m[0].length) : x).replace(/[^\w\s,./#()-]/g, ' ').replace(/\s*,[\s,.]*/g, ', ').replace(/\s+/g, ' ').replace(/^[\s,.:-]+|[\s,.:-]+$/g, '');
-  return { ...(who && side !== 'C' ? { parent: proper(who), parentOf: side === 'D' ? 'D' : side === 'W' ? '' : 'S' } : {}), ...(adr.length > 15 && adr.length < 260 && adr.split(' ').length >= 4 ? { address: adr } : {}) };
+  return { ...(who && side !== 'C' ? { parent: proper(who), parentOf: side } : who ? { careOf: proper(who) } : {}), ...(adr.length > 15 && adr.length < 260 && adr.split(' ').length >= 4 ? { address: adr } : {}) };
 }
 
 /* ---------- which paper is it ---------- */
@@ -103,16 +103,16 @@ export function readDoc(text) {
   const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/[‘’`]/g, "'").replace(/\s+$/, '').trim()).filter(l => l.replace(/\W/g, '').length > 1), all = lines.join('\n'), got = {}, unsure = [], put = (k, r) => { if (r && r.v) { got[k] = r.v; if (!r.sure) unsure.push(k); } };
   let kind = (KINDS.find(([, re]) => re.test(all)) || [])[0] || ''; const pan = findPan(lines), adr = findAadhaar(lines), ifsc = findIfsc(lines);
   if (!kind) kind = pan ? 'pan' : ifsc ? 'bank' : adr && adr.sure ? 'aadhaar' : ''; if (kind === 'aadhaar' && ifsc && !adr) kind = 'bank';
-  let name = '', birth = '';
+  let name = '', birth = ''; const info = {}, sex = kind === 'aadhaar' ? (/\bfemale\b|महिला|ಮಹಿಳೆ|స్త్రీ/i.test(all) ? 'F' : /\bmale\b|पुरुष|ಪುರುಷ|పురుషుడు/i.test(all) ? 'M' : /transgender/i.test(all) ? 'O' : '') : '';
   if (pan && (kind === 'pan' || pan.sure)) put('pan', pan);
   if (adr && (kind === 'aadhaar' || (adr.sure && kind !== 'bank'))) put('aadhaar', adr);
   if (kind === 'pan') {
     // New cards print labels. Old cards print the name, the parent's name and the date, in that order.
     name = after(lines.filter(l => !/father|mother/i.test(l)), /(^|[^a-z])names?\b\s*[:/]?/i, 2); const dad = after(lines, /father'?s?\s*names?|father/i, 2); if (dad && dad !== name) Object.assign(got, { parent: proper(dad) });
     if (!name) { const i = lines.findIndex(l => /income\s*tax|govt|government/i.test(l)), L = lines.slice(i + 1).filter(l => !/perman|account number/i.test(l)).map(nameLike).filter(Boolean); name = L[0] || ''; if (L[1] && !got.parent) got.parent = proper(L[1]); }
-    birth = findBirth(lines);
+    birth = findBirth(lines, info);
   } else if (kind === 'aadhaar') {
-    birth = findBirth(lines); const i = lines.findIndex(l => /birth|dob|yob/i.test(l)); for (let k = i - 1; k >= Math.max(0, i - 4) && i > 0 && !name; k--) name = nameLike(lines[k]); if (!name) name = after(lines, /^to\b[\s,.:]*/i, 3); Object.assign(got, findHome(lines));
+    birth = findBirth(lines, info); const i = lines.findIndex(l => /birth|dob|yob/i.test(l)); for (let k = i - 1; k >= Math.max(0, i - 4) && i > 0 && !name; k--) name = nameLike(lines[k]); if (!name) name = after(lines, /^to\b[\s,.:]*/i, 3); Object.assign(got, findHome(lines));
   } else if (kind === 'bank' || ifsc) {
     const ac = findAccount(lines); put('ifsc', ifsc); put('acct', ac); if (ifsc && bankOf(ifsc.v)) { const br = (all.match(/branch\s*(?:name)?\s*[:-]\s*([A-Za-z][A-Za-z .,-]{2,40}?)(?=\s{2,}|\n|$|ifsc|code)/i) || [])[1]; got.bank = bankOf(ifsc.v) + (br && nameLike(br) ? `, ${proper(tidy(br))}` : ''); }
     name = after(lines, /(account|a\/?c|customer)\s*(holder)?'?s?\s*names?|name of (the )?(account|customer|a\/?c)[a-z ]*|holder'?s? name|^names?\b|\bnames?\s*[:-]/i, 2); if (!name) { const h = lines.map(l => l.match(/^(?:mr|mrs|ms|shri|smt|kum|sri)\.?\s+(.+)/i)).find(Boolean); name = h ? nameLike(h[1]) : ''; } if (name) { got.holder = proper(name); unsure.push('holder'); }
@@ -120,11 +120,18 @@ export function readDoc(text) {
   }
   const near = (re, n) => { for (let i = 0; i < lines.length; i++) if (re.test(lines[i])) for (const l of [lines[i], lines[i + 1] || '']) { const m = l.replace(/(\d)[\s-](?=\d)/g, '$1').match(new RegExp(`(?<!\\d)\\d{${n}}(?!\\d)`)); if (m) return m[0]; } return ''; };
   const uan = near(/\buan\b|universal account/i, 12), esi = near(/insurance (no|number)|\bip (no|number)|\besic?\b/i, 10) || near(/employer.*code|\besic?\b/i, 17); if (uan) { got.uan = uan; if (!kind) kind = 'uan'; } if (esi) { got.esi = esi; if (!kind) kind = 'uan'; }
-  return { kind, got, unsure: [...new Set(unsure)], name: name ? proper(name) : '', birth };
+  return { kind, got, unsure: [...new Set(unsure)], name: name ? proper(name) : '', birth, ...(info.year ? { yob: true } : {}), ...(sex ? { gender: sex } : {}) };
 }
 // How much of what this kind of paper should give was found. The reader tries again, turned or in another way, until it is 1.
 export const WANT = { pan: ['pan'], aadhaar: ['aadhaar'], bank: ['acct', 'ifsc'] };
 export const found = r => { const w = WANT[r.kind]; return w ? w.filter(k => r.got[k] && !(r.unsure.includes(k) && k !== 'holder')).length / w.length + w.filter(k => r.got[k]).length * 0.01 : r.kind ? 0.5 : Object.keys(r.got).length ? 0.4 : 0; };
 // Two readings of the same paper: keeps the surer value of each field.
-export function mix(a, b) { if (!a) return b; if (!b) return a; const kind = a.kind || b.kind, got = { ...b.got, ...a.got }, unsure = []; for (const k in got) { const ua = !(k in a.got) || a.unsure.includes(k), ub = !(k in b.got) || b.unsure.includes(k); if (ua && !ub) got[k] = b.got[k]; if (ua && ub && !(a.got[k] && a.got[k] === b.got[k])) { if (a.unsure.includes(k) || b.unsure.includes(k)) unsure.push(k); } } return { kind, got, unsure, name: a.name || b.name, birth: a.birth || b.birth }; }
+export function mix(a, b) { if (!a) return b; if (!b) return a; const kind = a.kind || b.kind, got = { ...b.got, ...a.got }, unsure = []; for (const k in got) { const ua = !(k in a.got) || a.unsure.includes(k), ub = !(k in b.got) || b.unsure.includes(k); if (ua && !ub) got[k] = b.got[k]; if (ua && ub && !(a.got[k] && a.got[k] === b.got[k])) { if (a.unsure.includes(k) || b.unsure.includes(k)) unsure.push(k); } } return { kind, got, unsure, name: a.name || b.name, birth: a.birth && !a.yob ? a.birth : b.birth && !b.yob ? b.birth : a.birth || b.birth, ...((a.birth && !a.yob) || (b.birth && !b.yob) || !(a.birth || b.birth) ? {} : { yob: true }), ...(a.gender || b.gender ? { gender: a.gender || b.gender } : {}), ...(a.qr || b.qr ? { qr: true } : {}) }; }
+/* Everything the papers of one person say, joined. The father on a PAN card comes first, then S/O or D/O on the Aadhaar, then W/O, then C/O. */
+export function gather(L) {
+  const got = {}, odd = new Set(); for (const d of L) for (const k in d.got) { if (['parent', 'parentOf', 'careOf'].includes(k)) continue; if (!got[k] || (odd.has(k) && !d.unsure.includes(k)) || (d.qr && k === 'address')) { got[k] = d.got[k]; d.unsure.includes(k) ? odd.add(k) : odd.delete(k); } }
+  const sex = L.map(d => d.gender).find(Boolean) || '', of = (f, r) => L.filter(d => d.got.parent && f(d)).map(d => ({ v: d.got.parent, of: d.got.parentOf || '', r, qr: d.qr })), P = [...of(d => d.kind !== 'pan' && ['S', 'D'].includes(d.got.parentOf), 1), ...of(d => d.kind === 'pan', 2), ...of(d => d.got.parentOf === 'W', 3), ...of(d => d.got.parentOf === 'C', 4), ...L.filter(d => d.got.careOf).map(d => ({ v: d.got.careOf, of: 'C', r: 5 }))].sort((a, b) => a.r - b.r || !!b.qr - !!a.qr)[0], pan = L.find(d => d.kind === 'pan' && d.got.parent);
+  if (P) { got.parent = pan && P.r === 1 && !P.qr && sameName(pan.got.parent, P.v) >= 0.5 ? pan.got.parent : P.v; got.parentOf = P.of || (sex === 'F' ? 'D' : 'S'); }
+  const b = L.filter(d => d.birth).sort((a, c) => !!a.yob - !!c.yob)[0]; return { got, odd, gender: sex, born: b && !b.yob ? b.birth : '', year: b ? b.birth : '', name: (L.find(d => d.qr && d.name) || L.find(d => d.name) || {}).name || '' };
+}
 export const years = (birth, today) => { const [y, m, d] = birth.split('-').map(Number), [a, b, c] = today.split('-').map(Number); return a - y - (b < m || (b === m && c < d) ? 1 : 0); };

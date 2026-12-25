@@ -4,9 +4,11 @@ import { box } from './data.js';
 import { V, A, ui, esc, day, ic, stores, oneStore, empty, opt, render, today, team, hint } from './ui.js';
 import { rosterHTML, rosterDirty, setWeek, firstWeek } from './roster.js';
 import { tr } from './lang.js';
+import { bring } from './addmany.js';
 
 const week = () => (ui.rosWeek ??= (s => firstWeek(today(), w => !s || !!C.rosterOf(box.D, s.id, w)))(oneStore()));
-const addPeople = L => A.bulk(null, ['Name, Work type, Zepto ID', ...L.map(p => `${p.name.replace(/,/g, ' ')}, ${p.team ? C.TEAM_ONE[p.team] : ''}, ${p.code}`)].join('\n'));
+// Names in the photo that are not staff yet go to the screen that adds people, and the way back leads here again.
+const addPeople = L => bring(L.map(p => ({ name: p.name, ...(p.team ? { team: p.team } : {}), ...(p.code ? { code: p.code } : {}) })), 'roster');
 V.roster = () => {
   const s = oneStore(); if (!s) return `<div class="wrap">${empty('No store yet', 'Add a store first.')}</div>`; setWeek(week());
   return `<div class="wrap"><section style="padding-top:12px"><button class="link" data-do="nav" data-v="staff">${ic('back')}Staff</button><h1>Roster${hint('Each person’s shift for every day of the week. It fills the shift reports, shows in each person’s app, and once the week begins it also becomes the usual shift of everyone who has one shift all week.')}</h1>${stores().length > 1 ? `<label class="f" style="margin-top:14px;max-width:420px">Store<select class="in" id="rs-store" data-ch="rosstore">${stores().map(x => opt(x.id, x.name, s.id)).join('')}</select></label>` : ''}</section>

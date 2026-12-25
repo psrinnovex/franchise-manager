@@ -14,10 +14,10 @@ export const NEED = [['name', 'Full name'], ['parent', 'Parent’s name'], ['add
 export function lettersFields(D, s, own = {}, today) {
   const st = C.storeOf(D, s.storeId) || {}, set = { ...LETTER_DEFAULTS, ...(D.cfg.letter || {}) }, sl = st.letter || {}, pay = C.rateOn(D.pay[s.id] || {}, s.joined && s.joined > today ? s.joined : today), sh = C.shiftsOf(st).find(x => x.name === s.shift) || C.shiftsOf(st)[0], amt = C.num(pay.amount) * (pay.mode === 'daily' ? 26 : 1), att = C.attOf(D.cfg, pay);
   const f = {
-    title: s.title || (s.parentOf === 'D' ? 'Ms.' : 'Mr.'), name: s.name, parent: s.parent ? `${s.parentOf === 'D' ? 'D/o' : 'S/o'} ${s.parent}` : '', address: s.address || '', phone: s.phone || '',
+    title: s.title || (s.parentOf === 'D' || s.parentOf === 'W' || s.gender === 'F' ? 'Ms.' : 'Mr.'), name: s.name, parent: s.parent ? `${C.REL[s.parentOf] || 'S/o'} ${s.parent}` : '', address: s.address || '', phone: s.phone || '',
     designation: s.job || JOB_OF[s.team], reporting: set.reporting, date: dmy(today), ref: '', interview: '', joining: dmy(s.joined), reportTime: s.shift ? time(sh.start) : set.reportTime, lastDate: s.joined ? dmy(C.addDays(s.joined, 7)) : '',
     probation: set.probation, extend: set.extend, basic: amt ? rs(amt - att) : '', attbonus: att ? rs(att) : '', gross: amt ? rs(amt) : '', incentive: set.incentive, payDay: C.ordinal(D.cfg.payDay), shift: s.shift ? `${sh.name}, ${time(sh.start)} to ${time(sh.end)}` : 'as given in the roster', hours: set.hours, break: set.break, days: set.days, off: C.has(s.off) && s.off !== '' ? WD[C.num(s.off)] : 'by roster',
-    casual: set.casual, earned: set.earned, absent: set.absent, notice1: set.notice1, notice2: set.notice2, owner: set.owner, court: set.court, branch: sl.branch || st.name || '', branchAddress: sl.address || '', city: sl.city || 'Bengaluru', pin: sl.pin || '', sealed: '',
+    casual: set.casual, earned: set.earned, absent: set.absent, notice1: set.notice1, notice2: set.notice2, owner: C.employer(D, s.storeId).owner || set.owner, court: set.court, branch: sl.branch || st.name || '', branchAddress: sl.address || '', city: sl.city || 'Bengaluru', pin: sl.pin || '', sealed: '',
   };
   for (const k in own) if (own[k] !== undefined && own[k] !== '') f[k] = own[k];
   f.first = (own.first || f.name || '').split(' ')[0]; if (!f.interview) f.interview = f.date;

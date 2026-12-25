@@ -8,7 +8,9 @@ import './check.js';
 import './files.js';
 import './bulk.js';
 import './staff.js';
+import './addmany.js';
 import './money.js';
+import './billing.js';
 import './more.js';
 import './logs.js';
 import './support.js';
@@ -21,7 +23,7 @@ import { waiting, watchTick } from './team.js';
 const MENU = [['today', 'Today', 'today'], ['report', 'Report', 'report'], ['staff', 'Staff', 'staff'], ['money', 'Money', 'money'], ['more', 'More', 'more']];
 const MANAGER = [MENU[0], MENU[1], ['compare', 'Compare', 'compare'], MENU[2], MENU[4]];
 const LOOK = MENU.map(m => (m[0] === 'report' ? ['day', 'Reports', 'report'] : m));
-const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff', desk: 'more', ticket: 'more', support: 'staff', exits: 'staff', leave: 'staff', roster: 'staff' };
+const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff', desk: 'more', ticket: 'more', support: 'staff', exits: 'staff', leave: 'staff', roster: 'staff', biz: 'more', paidlist: 'money', many: 'staff' };
 
 const OUT = ['loading', 'error', 'locked', 'new'];
 V.frame = () => {
@@ -29,7 +31,7 @@ V.frame = () => {
   const list = box.view ? LOOK : box.admin ? MENU : MANAGER, cur = list.some(m => m[0] === ui.view) ? ui.view : list.some(m => m[0] === ui.tab) ? ui.tab : UNDER[ui.view] || ui.view, n = OUT.includes(box.mode) ? 0 : openCount(), more = OUT.includes(box.mode) ? 0 : (box.admin ? waiting() : 0) + newHelp();
   const html = list.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && more ? `<i aria-label="${more} waiting">${more}</i>` : ''}</button>`).join(''), nav = $('#nav'); if (nav.dataset.was !== html) { nav.innerHTML = html; nav.dataset.was = html; } nav.style.setProperty('--n', list.length); nav.style.setProperty('--i', Math.max(0, list.findIndex(x => x[0] === cur)));
   const L = stores(); if (ui.store !== 'all' && !L.some(s => s.id === ui.store)) ui.store = 'all';
-  const one = ['roster', 'support', 'ticket', 'leave', 'store', 'checks', 'plan', 'person', 'letter', 'day', 'compare', 'pays', 'files', 'bulkup', 'prizes', 'goals'].includes(ui.view) || (ui.view === 'staff' && ui.staffTab === 'attend') || (ui.view === 'money' && ui.moneyTab === 'salary');
+  const one = ['roster', 'support', 'ticket', 'leave', 'store', 'checks', 'plan', 'person', 'letter', 'day', 'compare', 'pays', 'files', 'bulkup', 'prizes', 'goals', 'biz', 'paidlist', 'many'].includes(ui.view) || (ui.view === 'staff' && ui.staffTab === 'attend') || (ui.view === 'money' && ['salary', 'payout'].includes(ui.moneyTab));
   V.pick = () => L.length > 1 && !OUT.includes(box.mode) && ui.view !== 'report' && !one ? `<select class="in" id="pickstore" aria-label="Store" data-ch="scope">${opt('all', 'All stores', ui.store)}${L.map(s => opt(s.id, s.name, ui.store)).join('')}</select>` : '';
   const note = $('#note'); note.hidden = box.mode !== 'sample';
   if (box.mode === 'sample') note.innerHTML = `<div><span><b>Sample stores.</b> ${box.canSave ? 'Made-up numbers to try. Nothing here is saved.' : 'Made-up numbers. Open this in Claude while signed in to use your own.'}</span>${box.canSave ? '<button data-do="begin">Add my store</button>' : ''}</div>`;

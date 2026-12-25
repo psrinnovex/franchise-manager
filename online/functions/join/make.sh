@@ -3,7 +3,7 @@
 # The service logs the fingerprint of core.js when it starts, whole and in pieces of 400 letters. They must be the ones that this prints.
 # "code" is the fingerprint of the rest: run publish/index.ts with Deno here and compare.
 set -e; cd "$(dirname "$0")"; ES=${ESBUILD:-/home/claude/test/node_modules/.bin/esbuild}; mkdir -p publish
-"$ES" core-part.js --bundle --format=esm --minify --target=es2022 --outfile=/tmp/core.min.js --log-level=warning
+"$ES" core-part.js --bundle --format=esm --minify --charset=utf8 --target=es2022 --outfile=/tmp/core.min.js --log-level=warning
 python3 - <<'PY'
 import re, hashlib
 s = open('/tmp/core.min.js').read().strip(); m = re.search(r'export\{([^}]*)\};?$', s)

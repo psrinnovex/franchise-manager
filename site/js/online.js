@@ -92,11 +92,11 @@ async function logout() { await Promise.race([seen('out'), new Promise(r => setT
 let uid = '';
 async function enter() {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return welcome();
-  uid = session.user.id; const who = () => sb.from('members').select('role,staff_id,must_change,level').eq('user_id', session.user.id).maybeSingle();
+  uid = session.user.id; const who = () => sb.from('members').select('role,staff_id,must_change,level,stores,main').eq('user_id', session.user.id).maybeSingle();
   const { data: m, error } = await who();
   if (error) { door('team-other', t('jhead'), `<section><p class="mtip" style="margin-inline:0">${t('jnet')}</p><button class="mbtn" id="o-again">${t('jgo')}</button></section>`); $('#o-again').onclick = enter; return; }
   if (!m) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return welcome(); }
-  if (m.role === 'owner') return owner(null, who, m.level);
+  if (m.role === 'owner') return owner(null, who, m);
   if (m.must_change) return newPassword();
   if (app !== 'owner') return staff(m.staff_id, who);
   const boss = await sb.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle();
@@ -125,14 +125,15 @@ async function staff(id, who) {
 }
 
 /* ---------- the owner's app, and the same app for one store's manager ---------- */
-async function owner(boss, who, level) {
+async function owner(boss, who, own = {}) {
+  const { level, stores = null, main = false } = own;
   staffMode(false); seen(fresh1 ? 'in' : 'open'); root.innerHTML = '';
   const { box, daysFrom } = await import('./data.js'), { confirm, render, A, today, open, copy } = await import('./ui.js'), C = await import('./core.js');
   let list = {}; const load = async () => { const { data } = await sb.rpc('access_list'); if (data) { list = Object.fromEntries(data.map(x => [x.staff_id, x])); render(); } };
   const day = x => new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  box.saveFile = saveBlob; let gone = false; box.view = !boss && level === 'view'; document.body.classList.toggle('look', box.view);
+  box.saveFile = saveBlob; let gone = false; box.view = !boss && level === 'view'; box.main = !boss && main; box.only = stores; document.body.classList.toggle('look', box.view);
   // When another owner changes what this one may do, the app opens again with it.
-  if (!boss) { const same = async () => { const { data, error } = await who(); if (!error && (!data || data.level !== level)) location.reload(); }; setInterval(() => document.hidden || same(), 60000); document.addEventListener('visibilitychange', () => document.hidden || same()); }
+  if (!boss) { const same = async () => { const { data, error } = await who(); if (!error && (!data || data.level !== level || String(data.stores || '') !== String(stores || '') || data.main !== main)) location.reload(); }; setInterval(() => document.hidden || same(), 60000); document.addEventListener('visibilitychange', () => document.hidden || same()); }
   if (boss) {
     box.admin = false; box.me = { id: boss, get name() { return (C.staffOf(box.D, boss) || {}).name || ''; } }; document.body.classList.add('manager'); let wait; const push = () => { clearTimeout(wait); wait = setTimeout(async () => { const r = await call({ do: 'refresh', now: 1 }); if (r.error) wait = setTimeout(push, 20000); }, 1200); };
     box.touchLater = push; const still = async () => { if (gone) return; const { data, error } = await who(), m = !error && data && !data.must_change && (await sb.from('docs').select('id').eq('coll', 'managers').eq('id', boss).eq('gone', false).maybeSingle()); if (!error && (!m || (!m.error && !m.data))) { gone = true; logout(); } }; setInterval(() => document.hidden || still(), 60000); document.addEventListener('visibilitychange', () => document.hidden || still());
@@ -164,11 +165,11 @@ async function owner(boss, who, level) {
       if (has(id)) confirm(`Make a new password for ${s.name}? The old one stops, and their phone is logged out.`, 'Make it', go); else go(); },
     many: async ids => { const ok = []; let bad = ''; for (const [i, id] of ids.entries()) { toast(`Making login ${i + 1} of ${ids.length}`); const x = await make(id); if (x.ok) ok.push(id); else { bad = why(x.error); if (x.error === 'net' || x.error === 'owner') break; } } await load(); if (bad) toast(`${ok.length} of ${ids.length} made. ${bad}`, true); else $('#toast').hidden = true; showLogins(ok); } };
   A.endlogin = el => confirm('Stop their login? Their phone is logged out within a minute, and nothing more reaches it.', 'Stop login', async () => { const { error } = await sb.rpc('end_login', { person: el.dataset.id }); toast(error ? 'It did not work. Try again.' : 'Their login has stopped', !!error); if (!error) fresh.delete(el.dataset.id); load(); });
-  window.STORE_DB = connect(sb, { colls: boss ? ['stores', 'staff', 'replies', 'ids', 'managers', 'settings', 'days', 'pay', 'advances', 'papers', 'final', 'tickets', 'rosters', 'notices'] : ['papers', 'final', 'tickets', 'rosters', 'stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'policy', 'settings', 'handled', 'days'], days: daysFrom(today()), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = 'No internet. You are looking at the last saved numbers.'; } });
+  window.STORE_DB = connect(sb, { colls: boss ? ['stores', 'staff', 'replies', 'ids', 'managers', 'settings', 'days', 'pay', 'advances', 'papers', 'final', 'tickets', 'rosters', 'notices'] : ['papers', 'final', 'tickets', 'rosters', 'stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'policy', 'settings', 'handled', 'bills', 'invoices', 'wages', 'biz', 'days'], days: daysFrom(today()), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = 'No internet. You are looking at the last saved numbers.'; } });
   box.cloud.desk = deskOf(window.STORE_DB); box.cloud.roster = (store, week, part) => call({ do: 'roster-save', store, week, part });
-  box.cloud.owner = { list: async () => { const { data, error } = await sb.rpc('owner_list'); return error ? [] : data; }, set: async (who, lvl) => !(await sb.rpc('owner_level', { who, lvl })).error,
+  box.cloud.owner = { list: async () => { const { data, error } = await sb.rpc('owner_list'); return error ? [] : data; }, set: async (who, lvl, st) => !(await sb.rpc('owner_set', { who, lvl, st: st || null })).error, drop: async who => !(await sb.rpc('owner_drop', { who })).error,
     // The link holds a random code. Only its fingerprint is kept, so the link cannot be read back later.
-    link: async lvl => { const b = crypto.getRandomValues(new Uint8Array(32)), c = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(x => x.toString(16).padStart(2, '0')).join(''), { error } = await sb.rpc('owner_link', { h, lvl }); return error ? '' : `${location.origin}/owner#join=${c}`; } }; box.install = install; box.uid = uid; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
+    link: async (lvl, st) => { const b = crypto.getRandomValues(new Uint8Array(32)), c = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(x => x.toString(16).padStart(2, '0')).join(''), { error } = await sb.rpc('owner_link', { h, lvl, st: st || null }); return error ? '' : `${location.origin}/owner#join=${c}`; } }; box.install = install; box.uid = uid; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
   const see = A.person; A.person = el => { see(el); load(); };
 }
 sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT' && document.body.dataset.in) location.reload(); });

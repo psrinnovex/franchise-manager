@@ -4,7 +4,8 @@ import { box, put, remove, newId } from './data.js';
 import { exitChip, onNotice } from './leave.js';
 import { supportForm } from './support.js';
 import { rosterCard } from './rosters.js';
-import { readPeople, cellsOf, peopleText, countText, needsLogin, WHY } from './readpeople.js';
+import { fromStaff } from './addmany.js';
+import { fillFrom, saveMore, PARENT, SEX } from './papers.js';
 import { V, A, ui, esc, inr, n0, n1, day, dayName, ic, stores, scope, oneStore, empty, message, form, open, close, confirm, go, render, save, toast, today, seg, team, monthSelect, monthName, plural, opt, hint, tabs, paged, search, cheer } from './ui.js';
 
 const TABS = [['rank', 'Ranking'], ['attend', 'Attendance'], ['list', 'People'], ['warn', 'Warnings']];
@@ -71,12 +72,14 @@ A.pfind = el => { ui.find = el.value; render(true); }; A.pteam = el => { ui.ft =
 const allShifts = () => [...new Set(stores().flatMap(s => C.shiftsOf(s).map(x => x.name)))];
 function staffForm(p) {
   if (p && C.isSupport(p)) return supportForm(p);
-  const id = p ? p.id : newId(), v = { ...(p || { storeId: (oneStore() || {}).id, team: 'packer', shift: '', joined: today() }), mode: 'monthly' }, own = !p && box.admin;
+  const id = p ? p.id : newId(); let more = {}; const v = { ...(p || { storeId: (oneStore() || {}).id, team: 'packer', shift: '', joined: today() }), mode: 'monthly' }, own = !p && box.admin;
   form({ title: p ? p.name : 'Add a person', tip: p ? '' : 'For housekeeping staff and security guards, use Housekeeping, security on the People page.', v, f: [
     { k: 'name', l: 'Name', req: true, wide: true }, ...(box.admin ? [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), wide: true }] : []), { k: 'team', l: 'Team', t: 'select', o: C.TEAMS.filter(t => !C.SUPPORT.includes(t)).map(t => [t, C.TEAM_ONE[t]]) }, { k: 'shift', l: 'Usual shift', t: 'select', o: [['', 'By roster'], ...allShifts().map(s => [s, s])] }, { k: 'phone', l: 'Mobile number' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])] },
     { k: 'joined', l: 'Joined on', t: 'date' }, { k: 'code', l: 'Zepto ID or name', h: 'As it shows in Zepto’s files, if different' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number', h: 'Bonus included. You can add more later' }] : []),
+    { k: 'hp', t: 'head', l: 'About the person', h: 'You can leave these empty and add them later. Photos of the Aadhaar and PAN fill them by themselves.' }, { k: 'parent', l: 'Father’s, mother’s or spouse’s name', wide: true }, { k: 'parentOf', l: 'Who is it', t: 'select', o: PARENT }, { k: 'gender', l: 'Gender', t: 'select', o: SEX }, { k: 'born', l: 'Date of birth', t: 'date', wide: true }, { k: 'address', l: 'Home address', t: 'textarea' }, { k: 'edu', l: 'Education', p: 'SSLC, PUC, degree' }, { k: 'skill', l: 'Skill level', t: 'select', o: [['', 'Not chosen'], ['US', 'Unskilled'], ['SS', 'Semi-skilled'], ['S', 'Skilled'], ['HS', 'Highly skilled']], h: 'For the employee register and the minimum wage. Ask your CA which one fits each job.' },
   ],
-  done: async v => { const { mode, amount, ...s } = v; if (await save(async () => { await put('staff', id, { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s }); if (own) await put('pay', id, { mode, amount: amount || 0, ot: null, pf: false, esi: false }); }, 'Saved')) { close(); if (!p && box.cloud) box.cloud.invite(id); } } });
+  done: async v => { const { mode, amount, ...s } = v; if (await save(async () => { const doc = { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s }; if (doc.todo && s.team !== 'other') delete doc.todo; await put('staff', id, doc); await saveMore({ ...doc, id }, more); if (own) await put('pay', id, { mode, amount: amount || 0, ot: null, pf: false, esi: false }); }, 'Saved')) { close(); render(true); if (!p && box.cloud) box.cloud.invite(id); } } });
+  fillFrom(p, more);
 }
 
 /* ---------- salary: each person has their own ---------- */
@@ -100,30 +103,7 @@ A.paymode = el => { (ui.pays ??= {})[el.dataset.id] = { ...(ui.pays[el.dataset.i
 A.savepays = async () => { const e = ui.pays || {}, from = ui.payFrom || monthFirst(), L = Object.keys(e).filter(id => C.staffOf(box.D, id)); if (await save(async () => { for (const id of L) { const old = box.D.pay[id] || {}, r = C.ratesOf(old).pop(), amount = e[id].amount !== undefined ? C.num(e[id].amount) : C.num(r.amount); await put('pay', id, C.newPay(old, { ...r, from: undefined, mode: e[id].mode || r.mode || 'monthly', amount, ...(amount < C.num(r.att) ? { att: null } : {}), pf: !!old.pf, esi: !!old.esi }, from)); } }, `Saved for ${plural(L.length, 'person').replace('persons', 'people')}`)) { ui.pays = null; render(true); } };
 A.addstaff = () => (stores().length ? staffForm(null) : toast('Add a store first', true));
 A.editstaff = el => staffForm(C.staffOf(box.D, el.dataset.id));
-/* Many people at once, pasted or from a file. The headings say which column is the name, the work type, the pay and the mobile
-   number, and what was understood is shown before it is saved. The shift is not asked for: it comes from the roster. */
-A.bulk = (el, ready) => {
-  if (!stores().length) return toast('Add a store first', true);
-  const names = () => { const s = C.storeOf(box.D, document.getElementById('f-storeId').value); return C.shiftsOf(s).map(x => x.name); }, read = rows => readPeople(rows, { today: today(), shifts: names() }), people = n => plural(n, 'person').replace('persons', 'people'), own = L => L.map(p => (!box.admin && p.bad === 'pay' ? { ...p, bad: null } : p));
-  form({ title: 'Add many people', intro: `Upload an Excel or CSV file, or paste a list with headings: Name, Work type, ${box.admin ? 'Monthly pay, ' : ''}Mobile. Shifts come from the roster.${box.cloud ? ' Then you get each person’s Staff ID and first password to copy.' : ''}`,
-    tip: 'The columns can be in any order, and other columns are left out.\nWork type is packer, putaway, shift incharge, housekeeping or security. Any other word is kept as other staff.\nThe work type can also be the heading: names under Packers, and names under Putaway.',
-    f: [{ k: 'storeId', l: 'Store', t: 'select', o: stores().map(s => [s.id, s.name]), d: (oneStore() || {}).id, wide: true }, { k: 'text', l: 'List', t: 'textarea', req: true, p: box.admin ? 'Name, Work type, Monthly pay, Mobile\nRavi Kumar, Packer, 16000, 98450 00001\nAnjali Rao, Putaway, 15500, 98450 00002' : 'Name, Work type, Mobile\nRavi Kumar, Packer, 98450 00001\nAnjali Rao, Putaway, 98450 00002' }], ok: 'Add them', done: async v => {
-      const L = own(read(cellsOf(v.text)).people), bad = L.filter(p => p.bad), made = []; if (!L.length) return 'No names were found. Put one person on each line, under the headings.';
-      if (bad.length) return `Fix ${bad.length === 1 ? 'this one' : `these ${bad.length}`}: ${bad.slice(0, 4).map(p => `${p.name || 'a line'} (${WHY[p.bad]})`).join(', ')}${bad.length > 4 ? ` and ${bad.length - 4} more` : ''}.${bad.some(p => p.bad === 'team') ? ' Write the work type next to the name, or put a line that says only Packers or Putaway above the names.' : ''}`;
-      if (await save(async () => { for (const [i, p] of L.entries()) { const id = newId(); await put('staff', id, { name: p.name, team: p.team, shift: '', storeId: v.storeId, active: true, joined: p.joined, ...(p.phone ? { phone: p.phone } : {}), ...(p.code ? { code: p.code } : {}), ts: Date.now() + i }); if (box.admin && p.pay) await put('pay', id, { mode: p.daily ? 'daily' : 'monthly', amount: p.pay, ot: null, pf: false, esi: false }); if (needsLogin(p)) made.push(id); } }, `${people(L.length)} added. Their shifts come from the roster`)) { ui.rep.draft = null; close(); if (made.length && box.cloud) box.cloud.many(made); }
-    } });
-  const text = document.getElementById('f-text'), l = document.createElement('label'), said = document.createElement('p'); l.className = 'btn'; l.tabIndex = 0; l.style.justifySelf = 'start'; l.innerHTML = 'Upload Excel or CSV<input type="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt" hidden>'; said.className = 'sm w'; said.style.marginTop = '6px'; said.id = 'bk-said'; said.setAttribute('role', 'status'); text.closest('label').after(l, said); text.spellcheck = false;
-  // Says at once how the list was understood, so a wrong heading is seen before anything is saved.
-  const tell = () => { const X = read(cellsOf(text.value)), L = own(X.people), bad = L.filter(p => p.bad), by = Object.keys(WHY).map(k => [k, bad.filter(p => p.bad === k).length]).filter(x => x[1]); said.innerHTML = !L.length ? '' : `<b class="${bad.length ? '' : 'good'}">${people(L.length)}</b>: ${esc(countText(L) || 'no work type yet')}.${by.map(([k, n]) => `<br><b class="fix">${n}: ${WHY[k]}</b>`).join('')}${X.shift ? '<br><span class="mut">The shift column is left out. Shifts come from the roster.</span>' : ''}`; };
-  if (typeof ready === 'string') { text.value = ready; text.style.minHeight = `${Math.min(300, 40 + 26 * ready.split('\n').length)}px`; tell(); }
-  text.addEventListener('input', tell); document.getElementById('f-storeId').addEventListener('change', tell);
-  l.querySelector('input').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return; let T; try { T = await (await import('./sheet.js')).fileTables(f); } catch (x) { return toast(x && x.kind === 'old' ? 'This is an old Excel file. Save it as .xlsx or CSV first.' : 'That file could not be opened.', true); }
-    const X = T.map(read).filter(x => x.people.length).sort((a, b) => b.people.length - a.people.length); if (!X.length) return toast('No names were found in that file.', true);
-    text.value = peopleText(X[0].people, box.admin); text.style.minHeight = `${Math.min(300, 40 + 26 * (X[0].people.length + 1))}px`; text.scrollTop = 0; tell(); if (X[0].shift && !/shift column/.test(said.innerHTML)) said.insertAdjacentHTML('beforeend', '<br><span class="mut">The shift column is left out. Shifts come from the roster.</span>');
-    toast(X.length > 1 ? `${people(X[0].people.length)} read from the longest sheet. The other sheets are not read.` : `${people(X[0].people.length)} read. Check them, then tap Add them.`);
-  };
-};
+A.bulk = () => (fromStaff(), stores().length ? go('many') : toast('Add a store first', true));
 
 /* ---------- warnings ---------- */
 const TYPES = ['Mobile use', 'Smoking or gutka', 'Dress code', 'Late or absent', 'False scan', 'Safety', 'Other'];
