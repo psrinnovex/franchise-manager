@@ -8,6 +8,10 @@ const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: 
 const env = k => Deno.env.get(k) || '', secret = (() => { try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); if (k.default) return k.default; } catch { /* older projects */ } return env('SUPABASE_SERVICE_ROLE_KEY'); })();
 const SITE = 'https://pshr-franchise-manager.netlify.app';
 
+// A mark of every word it can send, in all four languages. Opening the address in a browser shows it, so a published copy can be compared with this one.
+const KINDS = 'letter rules warn ids prize test paid slip ros shift start repdue repok rosdue hans hdone reqyes reqno note req rep repchg replate letok bank stadded stleft stnotice rosin attin rosmiss lic task salday morning hask hmsg hissue'.split(' ');
+const mark = crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([0, 1, 2, 3].map(l => ['', 'o'].map(side => KINDS.map(k => { const w = say(l, k, { side, n: 'N', st: 'ST', t: 'leave', b: 'B', by: 'BY', o: 1234, r: 2, p: 1, h: 3, days: 5, s: 'Morning' }); return k === 'start' ? [w[0].split(/:| at /)[0], w[1]] : w; })))))).then(b => [...new Uint8Array(b)].slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''));
+
 // The database calls this the moment something happened, with a word only it knows. What a phone gets: the words in that person's language,
 // and the screen that a tap opens. It is locked for that phone.
 async function push(rpc, k) {
@@ -27,7 +31,7 @@ async function push(rpc, k) {
 }
 
 Deno.serve(async req => {
-  if (req.method === 'OPTIONS') return J({}); if (req.method !== 'POST') return J({ error: 'method' }, 405);
+  if (req.method === 'OPTIONS') return J({}); if (req.method !== 'POST') return J({ error: 'method', words: await mark }, 405);
   let b; try { const t = await req.text(); if (t.length > 2000) throw 0; b = JSON.parse(t) || {}; } catch { return J({ error: 'bad' }, 400); }
   const admin = createClient(env('SUPABASE_URL'), secret, { auth: { persistSession: false, autoRefreshToken: false } }), rpc = async (f, a) => { const { data, error } = await admin.rpc(f, a); if (error) { console.error(f, error.message); return { error: 'busy' }; } return data; };
   if (b.do === 'push') { const x = typeof b.k === 'string' && /^[0-9a-f]{64}$/.test(b.k) ? await push(rpc, b.k) : { error: 'key' }; return J(x, x.error ? (x.error === 'key' ? 403 : 500) : 200); }
