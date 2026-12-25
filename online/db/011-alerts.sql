@@ -13,7 +13,7 @@ end $$;
 -- One line of settings: where the service is, the word that proves a call comes from this database, and the sending keys. The service makes the keys itself, once.
 create table private.push_conf (one boolean primary key default true check (one), url text not null, secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), pub text, priv jsonb,
   hosts text not null default '^https://([a-z0-9-]+\.)*(googleapis\.com|google\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)/');
-insert into private.push_conf (url) values ('https://sqbuzoqezdxqefxnmmdh.supabase.co/functions/v1/join');
+insert into private.push_conf (url) values ('https://sqbuzoqezdxqefxnmmdh.supabase.co/functions/v1/alerts');
 -- A phone that has alerts on. When a login is stopped or gets a new password, its phones go with it.
 create table private.push_subs (endpoint text not null check (length(endpoint) between 20 and 1000), app text not null check (app in ('owner', 'staff')), u uuid not null references public.members (user_id) on delete cascade,
   p256dh text not null, auth text not null, lang smallint not null default 0, at timestamptz not null default now(), primary key (endpoint, app));

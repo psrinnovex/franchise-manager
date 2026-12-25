@@ -21,9 +21,9 @@ const chips = () => `<div class="mlangs">${LANGS.map((l, i) => `<button type="bu
 const pick = again => root.querySelectorAll('[data-l]').forEach(b => (b.onclick = () => { lang = Number(b.dataset.l); try { localStorage.setItem('staff-lang', LANGS[lang][0]); } catch {} again(); }));
 const say = m => { const e = $('#m-err'); if (e) e.textContent = m; };
 const busy = (b, on) => { b.disabled = on; b.style.opacity = on ? 0.6 : 1; };
-async function call(body) {
+async function call(body, service = 'join') {
   const me = (await sb.auth.getSession()).data.session;
-  const r = await fetch(`${url}/functions/v1/join`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: key, ...(me ? { authorization: `Bearer ${me.access_token}` } : {}) }, body: JSON.stringify(body) }).catch(() => null);
+  const r = await fetch(`${url}/functions/v1/${service}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: key, ...(me ? { authorization: `Bearer ${me.access_token}` } : {}) }, body: JSON.stringify(body) }).catch(() => null);
   if (!r) return { error: 'net' }; const j = await r.json().catch(() => ({ error: 'busy' }));
   if (j.access_token) { const { error } = await sb.auth.setSession(j); if (error) return { error: 'busy' }; }
   return j;

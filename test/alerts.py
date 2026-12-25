@@ -12,7 +12,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self,*a): pass
     def do_POST(self): box.append((self.path,self.rfile.read(int(self.headers['content-length'])))); self.send_response(201); self.end_headers()
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=srv.serve_forever,daemon=True).start(); PORT=srv.server_port
-psql(f"update private.push_conf set url='{U}functions/v1/join', hosts='^http://127\\.0\\.0\\.1:{PORT}/'; "); psql('delete from alerts'); psql('delete from private.push_subs')
+psql(f"update private.push_conf set url='{U}functions/v1/alerts', hosts='^http://127\\.0\\.0\\.1:{PORT}/'; "); psql('delete from alerts'); psql('delete from private.push_subs')
 FAKE="""(()=>{const N='%s',b=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');let s=null;
 PushManager.prototype.getSubscription=async function(){return s};PushManager.prototype.subscribe=async function(o){if(!o.userVisibleOnly||o.applicationServerKey.length!==65)throw new Error('bad');const k=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),a=crypto.getRandomValues(new Uint8Array(16));window.__phone={d:(await crypto.subtle.exportKey('jwk',k.privateKey)).d,p:b(await crypto.subtle.exportKey('raw',k.publicKey)),a:b(a)};const e='http://127.0.0.1:%d/push/'+N;s={endpoint:e,options:{applicationServerKey:null},unsubscribe:async()=>{s=null;return true},toJSON:()=>({endpoint:e,keys:{p256dh:window.__phone.p,auth:window.__phone.a}})};return s}})();"""
 def opened(p,raw):   # another library unlocks it, with the secret that only this phone has

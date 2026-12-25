@@ -1,5 +1,5 @@
 // The numbers printed in RFC 8291, section 5 and appendix A: our packing must give exactly the same message.
-import { seal, u8, b64, newKeys, send } from '../online/functions/join/push.js'; import http from 'node:http'; import crypto2 from 'node:crypto';
+import { seal, u8, b64, newKeys, send } from '../online/functions/alerts/push.js'; import http from 'node:http'; import crypto2 from 'node:crypto';
 let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : x); };
 const asPub = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8', asPriv = 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', ua = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth = 'BTBZMqHH6r4Tts7J_aSIgg', salt = 'DGv6ra1nlYgDCS1FRnbzlw';
 const raw = u8(asPub), jwk = { kty: 'EC', crv: 'P-256', x: b64(raw.slice(1, 33)), y: b64(raw.slice(33)) }, E = { name: 'ECDH', namedCurve: 'P-256' };

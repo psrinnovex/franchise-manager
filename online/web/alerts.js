@@ -19,7 +19,7 @@ export function phoneAlerts({ sb, call, app, uid, lang, changed }) {
   const worker = async () => { const r = (await nav.serviceWorker.getRegistration(scope)) || null; const ok = r && new URL(r.scope).pathname === scope ? r : await nav.serviceWorker.register('/sw.js', { scope }); if (ok.active) return ok; const w = ok.installing || ok.waiting; await new Promise(res => { if (!w || w.state === 'activated') return res(); w.addEventListener('statechange', () => w.state === 'activated' && res()); setTimeout(res, 8000); }); return ok; };
   const same = (s, key) => { const k = s.options && s.options.applicationServerKey; if (!k) return true; const a = new Uint8Array(k), b = u8(key); return a.length === b.length && a.every((x, i) => x === b[i]); };
   async function join() {
-    const r = await call({ do: 'push-key' }); if (!r.ok) return false; const w = await worker(); let s = await w.pushManager.getSubscription(); if (s && !same(s, r.key)) { await s.unsubscribe(); s = null; }
+    const r = await call({ do: 'push-key' }, 'alerts'); if (!r.ok) return false; const w = await worker(); let s = await w.pushManager.getSubscription(); if (s && !same(s, r.key)) { await s.unsubscribe(); s = null; }
     s ||= await w.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(r.key) }); const j = s.toJSON();
     const { error } = await sb.rpc('push_on', { ap: app, q: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: String(lang()) } }); if (error) { console.warn(error); return false; }
     put(FLAG, JSON.stringify({ u: uid, l: lang(), t: Date.now(), e: j.endpoint })); on = true; return true;
