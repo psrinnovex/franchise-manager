@@ -106,8 +106,8 @@ async function readAt(c, onStep, mode, letters) {
   worker.step = onStep; const { data } = await worker.recognize(c, {}, { text: true, blocks: true }), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
   return { text: data.text || '', lines, w: c.width, h: c.height };
 }
-// For table.js: a picture that is already black on white. digits: numbers with commas and points only.
-export const drawnPicture = src => (src instanceof Blob ? drawn(src) : src), readCanvas = async (c, onStep, { digits = false, mode = '6' } = {}) => (await readAt(c, onStep, mode, digits ? '0123456789,.-' : '')).lines;
+// For table.js and readgrid.js: a picture that is already black on white. digits: numbers with commas and points only. letters: only these are looked for.
+export const drawnPicture = src => (src instanceof Blob ? drawn(src) : src), readCanvas = async (c, onStep, { digits = false, letters = '', mode = '6' } = {}) => (await readAt(c, onStep, mode, digits ? '0123456789,.-' : letters)).lines;
 
 /* ---------- PDF files ----------
    Words that are in the file are taken as they are. A scanned page is drawn, then read like a photo. */

@@ -173,8 +173,8 @@ async function handle(req, admin, visitor, C) {
         const store = m.role === 'owner' ? String(b.store || '') : m.store_id; if (!theirs(m, store)) return J({ error: 'shift' }, 403); const { D, now, st } = await load(admin, C, store), p = D.staff.find(s => s.id === m.staff_id && s.active !== false); if (!st) return J({ error: 'shift' }, 403);
         let via = 'owner'; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); if (!p || (!data && p.team !== 'si')) return J({ error: 'shift' }, 403); if (!data || b.app === 'staff') via = 'staff'; }
         if (b.do === 'roster') return J({ ok: true, sheet: C.rosterSheet(D, st, /^\d{4}-\d\d-\d\d$/.test(b.week || '') ? b.week : C.iso(now), C.iso(now)) });
-        const x = C.cleanRoster(D, st, b, C.iso(now)); if (x.error) return J(x, 400); const s = await rpc('roster_save', { u: m.user_id, store: st.id, week: x.week, part: x.part, via }); if (s.error) return J(s, 500);
-        let fed = true; if (s.n) try { await feeds(admin, C, st.id); } catch (e) { fed = false; console.error('feeds', e.message); } return J({ ok: true, n: s.n, fed });
+        const x = C.cleanRoster(D, st, b, C.iso(now)); if (x.error) return J(x, 400); const s = await rpc('roster_save', { u: m.user_id, store: st.id, week: x.week, part: x.part, marks: x.marks, codes: x.codes, via }); if (s.error) return J(s, 500);
+        let fed = true; if (s.n || s.m) try { await feeds(admin, C, st.id); } catch (e) { fed = false; console.error('feeds', e.message); } return J({ ok: true, n: s.n, m: s.m, c: s.c, fed });
       }
       if (m.role !== 'staff') return J({ error: 'shift' }, 403);
       const { D, now, st } = await load(admin, C, m.store_id), p = D.staff.find(s => s.id === m.staff_id && s.active !== false);

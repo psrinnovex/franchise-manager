@@ -10,9 +10,9 @@ const low = v => String(v ?? '').toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]/gu, 
 
 /* ---------- names ---------- */
 // Letters that a photo often mixes up become the same letter, and spaces do not count.
-const flat = v => String(v ?? '').toLowerCase().replace(/[!|]/g, 'i').replace(/0/g, 'o').replace(/1/g, 'i').replace(/5/g, 's').replace(/8/g, 'b').replace(/6/g, 'g').replace(/[^\p{L}\p{M}]/gu, '').replace(/l/g, 'i').replace(/rn/g, 'm').replace(/vv/g, 'w');
+export const flat = v => String(v ?? '').toLowerCase().replace(/[!|]/g, 'i').replace(/0/g, 'o').replace(/1/g, 'i').replace(/5/g, 's').replace(/8/g, 'b').replace(/6/g, 'g').replace(/[^\p{L}\p{M}]/gu, '').replace(/l/g, 'i').replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/ii/g, 'u');
 function steps(a, b) { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; }
-const near = (a, b) => (a && b ? 1 - steps(a, b) / Math.max(a.length, b.length) : 0);
+export const near = (a, b) => (a && b ? 1 - steps(a, b) / Math.max(a.length, b.length) : 0);
 // Who a name is: {s, sure} or {guess}. Sure means the same name, a shorter or longer form that fits one person only, or a letter or two read wrong with nobody else close.
 export function nearName(list, text) {
   const n = low(text), f = flat(text); if (f.length < 2) return {};
@@ -20,7 +20,7 @@ export function nearName(list, text) {
   const W = n.split(' ').filter(w => letters(w)), part = matchStaff(list, n); if (part && (W.filter(w => w.length > 1).length > 1 || (W[0].length > 4 && low(part.name).split(' ')[0] === W[0]))) return { s: part, sure: true, k: 0.97 };
   const longer = list.filter(s => { const P = low(s.name).split(' '); return P.filter(w => w.length > 1).length > 1 && P.every(w => W.includes(w)); }); if (longer.length === 1) return { s: longer[0], sure: true, k: 0.96 };
   const L = list.map(s => [near(f, flat(s.name)), s]).sort((a, b) => b[0] - a[0]), [a, b] = L; if (!a || a[0] < 0.7) return part ? { guess: part, k: 0.6 } : {};
-  return a[0] >= 0.86 && (!b || a[0] - b[0] >= 0.1) ? { s: a[1], sure: true, k: a[0] } : !b || a[0] - b[0] >= 0.04 ? { guess: a[1], k: a[0] } : {};
+  return a[0] >= 0.86 && (!b || a[0] - b[0] >= 0.1) ? { s: a[1], sure: true, k: a[0], near: true } : !b || a[0] - b[0] >= 0.04 ? { guess: a[1], k: a[0] } : {};
 }
 // "EMPOO00I53" is EMP0000153. Gives '' when the numbers could not be read, and null when it is not a code at all.
 export function codeOf(v) {
