@@ -8,6 +8,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `online/db/schema.sql` is the database: tables and who may read what.
 - `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy.
+- A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
 
