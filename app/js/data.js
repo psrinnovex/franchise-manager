@@ -5,11 +5,11 @@ import { sample } from './sample.js';
 
 const LISTS = ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies'];
 const PRIVATE = ['costs', 'payouts', 'advances', 'warnings'];          // owner and Editors only
-const MAPS = ['pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins'];  // owner only, except a store manager's own store in `ids`
-const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, ids: {}, managers: {}, wins: {}, policy: null, cfg: mergeCfg({}) });
+const MAPS = ['pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'papers', 'final', 'rosters'];  // owner only, except a store manager's own store in `ids`
+const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, ids: {}, managers: {}, wins: {}, papers: {}, final: {}, rosters: {}, tickets: [], policy: null, cfg: mergeCfg({}) });
 
 // `admin` is true for an owner. A store manager gets one store, without pay, money, letters or settings.
-export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null };
+export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null, view: false };   // view: an owner who may look at everything and send messages, but not change anything
 const changed = () => { if (!box.admin && box.cloud && box.cloud.touch) box.cloud.touch(); };   // a manager's change also updates the staff apps
 let db = null, cloud = false, emit = () => {}, live = empty(), days = {}, handled = {}, seen = {}, chain = {};
 export const onChange = fn => { emit = fn; };
@@ -19,7 +19,7 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 
 const show = () => {
   const real = live.stores.length > 0;
-  if (real) { live.noMoney = !box.admin; live.days = Object.values(days); live.handled = Object.assign({}, ...Object.values(handled), box.admin ? {} : mine()); box.D = live; box.mode = 'live'; box.sync = ''; }
+  if (real) { live.noMoney = !box.admin; live.days = Object.values(days); live.handled = Object.assign({}, ...Object.values(handled), box.admin && !box.view ? {} : mine()); box.D = live; box.mode = 'live'; box.sync = ''; }
   else if (seen.stores && cloud) { box.D = live; box.mode = 'new'; box.sync = ''; }
   else if (seen.stores) { if (box.mode !== 'sample') { box.D = { ...empty(), ...sample(new Date()) }; box.mode = 'sample'; } box.sync = ''; }
   emit(); if (box.mode === 'live') syncFeeds();
@@ -41,6 +41,8 @@ export async function start(online) {
     show();
   }, fail(c));
   for (const c of MAPS) db.collection(c).onSnapshot(s => { live[c] = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); if (!s.metadata.fromCache) seen[c] = true; show(); }, fail(c));
+  // Help desk tickets have their own table. They are never copied or written from here.
+  if (cloud) db.collection('tickets').onSnapshot(s => { live.tickets = s.docs.map(doc).filter(t => t.last); show(); }, fail('tickets'));
   db.doc('policy/rules').onSnapshot(s => { live.policy = s.exists ? s.data() : null; if (!s.metadata.fromCache) seen.policy = true; show(); }, fail('policy'));
   db.doc('settings/app').onSnapshot(s => { live.cfg = mergeCfg(s.exists ? s.data() : {}); if (!s.metadata.fromCache) seen.cfg = true; show(); }, fail('settings'));
   db.collection('handled').onSnapshot(s => { handled = Object.fromEntries(s.docs.map(d => [d.id, d.data().items || {}])); show(); }, fail('handled'));
@@ -62,6 +64,9 @@ export async function needMonth(m) {
   try { const s = await db.collection('days').where('date', '>=', weekStart(`${m}-01`)).where('date', '<=', `${m}-${daysIn(m)}`).get(); s.docs.forEach(d => { days[d.id] = doc(d); }); show(); } catch (e) { asked[m] = false; console.warn(e); }
 }
 
+// Every month from a day up to now, for counting a long notice period.
+export const needFrom = async d => { if (box.from) for (let m = monthOf(d); `${m}-01` < box.from; m = addMonths(m, 1)) await needMonth(m); };
+
 // Every report ever saved, for a full copy.
 export async function allDays() { if (box.mode !== 'live') return; const s = await db.collection('days').where('date', '>=', '2000-01-01').get(); s.docs.forEach(d => { days[d.id] = doc(d); }); show(); }
 
@@ -69,7 +74,7 @@ export async function allDays() { if (box.mode !== 'live') return; const s = awa
 export async function bringIn(D) {
   const w = [], add = (c, id, d) => { d = clean(d); if (!MAPS.includes(c)) delete d.id; w.push([c, id, d]); };
   for (const c of [...LISTS, ...PRIVATE, 'days']) if (c !== 'stores') for (const x of D[c] || []) if (c !== 'replies' || (x.kind === 'letter' && x.data && x.data.paper)) add(c, x.id, x);
-  for (const c of MAPS) if (c !== 'feed') for (const id in D[c] || {}) add(c, id, D[c][id]);
+  for (const c of MAPS) if (c !== 'feed' && c !== 'papers') for (const id in D[c] || {}) add(c, id, D[c][id]);
   if (D.policy) add('policy', 'rules', D.policy); add('settings', 'app', D.cfg || {}); add('handled', monthOf(iso(new Date())), { items: D.handled || {} });
   for (const x of D.stores) add('stores', x.id, x);
   const by = {}; for (const [c, id, d] of w) (by[c] ||= []).push([id, d]); for (const c in by) await db.many(c, by[c]);
@@ -102,7 +107,7 @@ export async function saveCfg(part) {
 export async function handle(key, until) {
   const m = monthOf(iso(new Date())), item = { at: Date.now(), ...(until ? { until } : {}) };
   if (toSample()) { box.D.handled[key] = item; return emit(); }
-  if (!box.admin) { const all = Object.fromEntries(Object.entries(mine()).filter(([, x]) => Date.now() - x.at < 60 * 864e5)); all[key] = item; try { localStorage.setItem('done', JSON.stringify(all)); } catch {} return show(); }
+  if (!box.admin || box.view) { const all = Object.fromEntries(Object.entries(mine()).filter(([, x]) => Date.now() - x.at < 60 * 864e5)); all[key] = item; try { localStorage.setItem('done', JSON.stringify(all)); } catch {} return show(); }
   await queue(`handled/${m}`, async () => { const ref = db.doc(`handled/${m}`), s = await ref.get(); return s.exists ? ref.update({ items: { [key]: item } }) : ref.set({ items: { [key]: item } }); });
 }
 // The first real store ends sample mode.
@@ -118,7 +123,7 @@ const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'objec
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 let feedTimer, writing = false, again = false; const wrote = {};
 export function syncFeeds() {
-  if (!box.admin || !db.many || ![...LISTS, ...PRIVATE, ...MAPS, 'policy', 'cfg', 'days'].every(c => seen[c])) return;
+  if (!box.admin || box.view || !db.many || ![...LISTS, ...PRIVATE, ...MAPS, 'policy', 'cfg', 'days'].every(c => seen[c])) return;
   clearTimeout(feedTimer); feedTimer = setTimeout(async () => {
     if (writing) { again = true; return; }
     writing = true;

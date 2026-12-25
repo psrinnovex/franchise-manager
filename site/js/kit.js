@@ -146,3 +146,18 @@ export function pager(total, page, act) {
   const n = Math.ceil(total / PAGE); if (n < 2) return ''; const near = [...new Set([0, page - 1, page, page + 1, n - 1])].filter(i => i >= 0 && i < n).sort((a, b) => a - b);
   return `<nav class="pgs" aria-label="Pages"><p>${page * PAGE + 1}–${Math.min(total, (page + 1) * PAGE)} / ${total.toLocaleString('en-IN')}</p><div><button type="button" ${act(page - 1)}${page ? '' : ' disabled'} aria-label="${esc(W.prev)}">${svg('left')}</button>${near.map((i, j) => `${j && i - near[j - 1] > 1 ? '<i>…</i>' : ''}<button type="button" ${act(i)}${i === page ? ' aria-current="true"' : ''}>${i + 1}</button>`).join('')}<button type="button" ${act(page + 1)}${page < n - 1 ? '' : ' disabled'} aria-label="${esc(W.next)}">${svg('right')}</button></div></nav>`;
 }
+
+/* ---------- a file picked while the screen changes ----------
+   New numbers can redraw the screen while someone is choosing a photo. The box that was tapped is then gone from the page,
+   so its files are handed to the new screen instead of being lost. */
+document.addEventListener('click', e => {
+  const i = e.target; if (!(i instanceof HTMLInputElement) || i.type !== 'file' || i.dataset.held) return; i.dataset.held = 1; const at = ['dlg', 'view', 'me'].find(x => i.closest('#' + x));
+  i.addEventListener('change', () => { if (i.isConnected || !i.files.length) return; i.hidden = true; (document.getElementById(at) || document.body).append(i); i.dispatchEvent(new Event('change', { bubbles: true })); i.remove(); });
+}, true);
+
+/* ---------- a finger on the screen ----------
+   New numbers wait until the finger lifts. Otherwise the button under it could be drawn again and the tap would be lost. */
+let finger = 0;
+export const pressing = () => finger > 0 && Date.now() - finger < 2000;
+document.addEventListener('pointerdown', () => { finger = Date.now(); }, true); document.addEventListener('click', () => { finger = 0; }, true);
+for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => setTimeout(() => { finger = 0; document.dispatchEvent(new Event('picked')); }, 40), true);

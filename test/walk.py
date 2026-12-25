@@ -14,7 +14,9 @@ def snap(p,n,full=True):
     if c: cut.append((n,c))
 def go(p,h): p.evaluate(f"location.hash='{h}'"); p.wait_for_timeout(300)
 def cl(p,s): p.evaluate("s=>{const e=document.querySelector(s);if(!e)throw new Error('missing '+s);e.click()}",s); p.wait_for_timeout(350)
-def dialog(p,s,n): cl(p,s); snap(p,n,False); p.evaluate("document.querySelector('#dlg').close()"); p.wait_for_timeout(150)
+def dialog(p,s,n):
+    if n.startswith('v_') and not p.locator(s).count(): return
+    cl(p,s); snap(p,n,False); p.evaluate("document.querySelector('#dlg').close()"); p.wait_for_timeout(150)
 def owner(p,k):
     for h in ('today','store','day','report','compare','more'): go(p,h); snap(p,f'{k}_{h}')
     go(p,'day'); p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)"); snap(p,k+'_day_open')
@@ -22,17 +24,25 @@ def owner(p,k):
     dialog(p,'[data-do=addstaff]',k+'_dlg_addstaff'); find(p,ids['p']['id']); snap(p,k+'_person'); dialog(p,'[data-do=idsform]',k+'_dlg_ids')
     for h in ('details','checks','bulkup','files','data','logs'): go(p,h); p.wait_for_timeout(500 if h=='logs' else 0); snap(p,f'{k}_{h}')
     if k=='o': cl(p,'[data-do=logtab][data-v=reps]'); snap(p,k+'_logs_reps'); cl(p,'[data-do=logtab][data-v=all]'); dialog(p,'[data-do=logfilter]',k+'_dlg_logfilter')
+    for t in ('day','month','issues'): go(p,'support'); cl(p,f'[data-do=suptab][data-v={t}]') if p.locator(f'[data-do=suptab][data-v={t}]').count() else None; snap(p,f'{k}_support_{t}')
+    go(p,'support'); cl(p,'[data-v=day]'); 
+    if k!='v': dialog(p,'[data-do=addsupport]',k+'_dlg_support')
+    go(p,'roster'); snap(p,k+'_roster'); go(p,'desk'); snap(p,k+'_desk'); cl(p,'[data-list=desk] .row'); snap(p,k+'_ticket')
     if k=='m': return
+    go(p,'exits'); snap(p,k+'_exits'); cl(p,'[data-list=exits] .row'); snap(p,k+'_leave'); go(p,'exits'); cl(p,'[data-v=left]'); snap(p,k+'_left'); cl(p,'[data-list=exits] .row'); snap(p,k+'_final')
+    if k=='v': return
     go(p,'person'); dialog(p,'[data-do=payform]',k+'_dlg_pay'); go(p,'staff'); cl(p,'[data-do=stafftab][data-v=warn]'); snap(p,k+'_staff_warn')
     for t in ('profit','salary','payout','costs'): go(p,'money'); cl(p,f'[data-do=moneytab][data-v={t}]'); snap(p,k+'_money_'+t)
     for h in ('pays','prizes','goals','check','notices','requests','letters','policy','apps','licences','tasks','auto','stores','rules'): go(p,h); snap(p,f'{k}_{h}')
     go(p,'stores'); dialog(p,'[data-do=editstore]',k+'_dlg_store'); go(p,'notices'); dialog(p,'[data-do=newnotice]',k+'_dlg_notice'); go(p,'tasks'); dialog(p,'[data-do=addtask]',k+'_dlg_task'); go(p,'prizes'); dialog(p,'[data-do=cfgprize]',k+'_dlg_prize'); go(p,'goals'); dialog(p,'[data-do=goalform]',k+'_dlg_goal'); go(p,'rules'); dialog(p,'[data-do=cfgpay]',k+'_dlg_cfgpay')
 def staff(p,k):
     v=lambda x: (p.evaluate("v=>{const m=document.querySelector('#me');const b=document.createElement('button');b.dataset.m='go';b.dataset.v=v;m.appendChild(b);b.click()}",x),p.wait_for_timeout(400))
-    for h in ('home','score','pay','msgs','more','letter','rules','ask','warns','papers','ids','cal','lang'): v(h); snap(p,f'{k}_{h}')
+    for h in ('home','score','pay','msgs','more','letter','rules','ask','warns','papers','ids','cal','lang','roster','help','askhelp'): v(h); snap(p,f'{k}_{h}')
     v('ask'); cl(p,'[data-m=ask][data-v=leave]'); snap(p,k+'_ask_form'); v('score'); p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)"); snap(p,k+'_score_open')
     if p.locator('.mstrip button').count(): cl(p,'.mstrip button'); snap(p,k+'_day')
+    v('help'); cl(p,'.tkm') if p.locator('.tkm').count() else None; snap(p,k+'_ticket')
     if k=='s':
+        v('roster'); cl(p,'[data-m=rstab][data-v=team]'); p.wait_for_timeout(1200); snap(p,k+'_roster_team')
         for h in ('compare','crew','checks'): v(h); p.wait_for_timeout(500); snap(p,f'{k}_{h}')
         v('report'); p.wait_for_selector('[data-m=repday]'); cl(p,'[data-m=repday]:nth-child(2)'); p.wait_for_timeout(900); snap(p,k+'_report')
 def login(b,path,i,pw):
@@ -42,6 +52,7 @@ def login(b,path,i,pw):
 sid=lambda x: psql(f"select login_id from members where staff_id='{ids[x]['id']}'")
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); P=[]
+    if 'v' in which: v=login(b,'owner','viewer@test.in','a-long-password-1'); v.select_option('#pickstore','x1'); P.append(v); owner(v,'v')
     if 'o' in which: o=login(b,'owner','owner@test.in','a-long-password-1'); o.select_option('#pickstore','x1'); P.append(o); owner(o,'o')
     if 'm' in which:
         i,pwd=st['LM']; shot.URL=U+'owner'; m=page(b,W,844,dark=dark); m.wait_for_selector('#o-mail'); m.fill('#o-mail',i); m.fill('#o-pass',pwd); m.click('.mbtn'); m.wait_for_timeout(1500)

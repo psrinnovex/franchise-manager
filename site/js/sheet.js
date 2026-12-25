@@ -67,7 +67,7 @@ async function xlsxRows(buf) {
 export async function fileTables(file) {
   if (file.size > 8e6) throw E('big'); const b = new Uint8Array(await file.arrayBuffer()); if (!b.length) throw E('empty');
   if (b[0] === 0x50 && b[1] === 0x4b) return (await xlsxRows(b)).filter(r => r.length);
-  if (b[0] === 0xd0 && b[1] === 0xcf) throw E('old'); if (b[0] === 0x25 && b[1] === 0x50) throw E('pdf');
+  if (b[0] === 0xd0 && b[1] === 0xcf) throw E('old'); if (b[0] === 0x25 && b[1] === 0x50) return pdfTables(b);
   const text = new TextDecoder(b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : 'utf-8').decode(b); if (/\u0000/.test(text.slice(0, 2000))) throw E('open');
   return /<table[\s>]/i.test(text) ? tableRows(new DOMParser().parseFromString(text, 'text/html')).filter(r => r.length) : [csvRows(text)].filter(r => r.length);
 }
@@ -76,16 +76,52 @@ export const isPhoto = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$
 /* ---------- a photo or screenshot, read on this phone ----------
    The picture is never sent or kept anywhere. */
 let worker = null;
-export async function photoText(file, onStep = () => {}) {
-  const url = URL.createObjectURL(file), img = new Image(); img.src = url; try { await img.decode(); } catch { throw E('image'); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
-  const k = Math.min(3, Math.max(0.2, 1900 / Math.max(img.naturalWidth, 700))), h = Math.min(6000, Math.round(img.naturalHeight * k)), w = Math.round(img.naturalWidth * k), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+const drawn = async file => { const url = URL.createObjectURL(file), img = new Image(); img.src = url; try { await img.decode(); } catch { throw E('image'); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); } return img; };
+// digits: only numbers are looked for. plain: the picture as it is, best for a screenshot. Without it the light is levelled first, best for a photo with shadows.
+// `src` is a photo file or a drawn page. turn: 0, 90, 180 or 270. mode: '6' for a table or form, '11' for words spread over a card.
+export const photoText = async (src, onStep, o) => (await photoWords(src, onStep, o)).text;
+export async function photoWords(src, onStep = () => {}, { turn = 0, mode = '6', wide = 1900, digits = false, plain = false } = {}) {
+  const img = src instanceof Blob ? await drawn(src) : src, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, side = turn % 180 !== 0, tw = side ? ih : iw, th = side ? iw : ih;
+  const k = Math.min(3, Math.max(0.2, wide / Math.max(tw, 700))), h = Math.min(6000, Math.round(th * k)), w = Math.round(tw * k), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.save(); g.translate(w / 2, h / 2); g.rotate((turn * Math.PI) / 180); g.drawImage(img, side ? -h / 2 : -w / 2, side ? -w / 2 : -h / 2, side ? h : w, side ? w : h); g.restore();
   // Plain grey, dark words on a light page, with each part of the picture levelled on its own so shadows and coloured bars do not matter.
   const px = g.getImageData(0, 0, w, h), d = px.data, B = 48, gw = Math.ceil(w / B), gh = Math.ceil(h / B), lo = new Float32Array(gw * gh).fill(255), hi = new Float32Array(gw * gh), grey = new Uint8ClampedArray(w * h), hist = new Uint32Array(gw * gh * 16);
   for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const v = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8, q = Math.floor(y / B) * gw + Math.floor(xx / B); grey[i] = v; hist[q * 16 + (v >> 4)]++; if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }
   const bg = lo.map((_, q) => { let m = 0; for (let j = 1; j < 16; j++) if (hist[q * 16 + j] > hist[q * 16 + m]) m = j; return m * 16 + 8; });
-  for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const q = Math.floor(y / B) * gw + Math.floor(xx / B), span = Math.max(60, Math.max(hi[q] - bg[q], bg[q] - lo[q])), v = 255 - Math.min(255, (Math.abs(grey[i] - bg[q]) / span) * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  // plain: only a slow shadow over the page is taken away. A dark screen stays as it is.
+  let light = null; if (plain && bg.filter(v => v < 90).length < bg.length / 2) {
+    let L = Float32Array.from(bg, v => (v < 90 ? 0 : v)); for (let n = 0; n < 40 && L.includes(0); n++) L = L.map((v, q) => { if (v) return v; let s = 0, c = 0; const X = q % gw, Y = (q - X) / gw; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const x = X + a, y = Y + b; if (x >= 0 && y >= 0 && x < gw && y < gh && L[y * gw + x]) { s += L[y * gw + x]; c++; } } return c ? s / c : 0; });
+    for (let n = 0; n < 3; n++) L = L.map((_, q) => { let s = 0, c = 0; const X = q % gw, Y = (q - X) / gw; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const x = X + a, y = Y + b; if (x >= 0 && y >= 0 && x < gw && y < gh) { s += L[y * gw + x]; c++; } } return s / c; }); light = L;
+  }
+  const lit = (x, y) => { const X = Math.min(gw - 1, Math.max(0, x / B - 0.5)), Y = Math.min(gh - 1, Math.max(0, y / B - 0.5)), a = Math.floor(X), b = Math.floor(Y), c = Math.min(gw - 1, a + 1), e = Math.min(gh - 1, b + 1), u = X - a, v = Y - b; return (light[b * gw + a] * (1 - u) + light[b * gw + c] * u) * (1 - v) + (light[e * gw + a] * (1 - u) + light[e * gw + c] * u) * v; };
+  if (plain) for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const v = light ? Math.min(255, (grey[i] * 245) / Math.max(60, lit(xx, y))) : grey[i]; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  else for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const q = Math.floor(y / B) * gw + Math.floor(xx / B), span = Math.max(60, Math.max(hi[q] - bg[q], bg[q] - lo[q])), v = 255 - Math.min(255, (Math.abs(grey[i] - bg[q]) / span) * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
   g.putImageData(px, 0, 0); onStep(0);
-  if (!worker) { const at = new URL('../vendor/ocr/', import.meta.url).href; const T = await import('../vendor/ocr/tesseract.esm.min.js'), mk = T.createWorker || T.default.createWorker; worker = await mk('eng', 1, { workerPath: at + 'worker.min.js', corePath: at, langPath: at, workerBlobURL: false, logger: m => m.status === 'recognizing text' && worker && worker.step && worker.step(m.progress) }).catch(e => { console.warn(e); throw E('net'); }); await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }); }
-  worker.step = onStep; const { data } = await worker.recognize(c); return data.text || '';
+  if (!worker) { const at = new URL('../vendor/ocr/', import.meta.url).href; const T = await import('../vendor/ocr/tesseract.esm.min.js'), mk = T.createWorker || T.default.createWorker; worker = await mk('eng', 1, { workerPath: at + 'worker.min.js', corePath: at, langPath: at, workerBlobURL: false, logger: m => m.status === 'recognizing text' && worker && worker.step && worker.step(m.progress) }).catch(e => { console.warn(e); throw E('net'); }); worker.mode = ''; }
+  const now = mode + (digits ? 'd' : ''); if (worker.mode !== now) { await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '200', preserve_interword_spaces: '1', tessedit_char_whitelist: digits ? '0123456789 ' : '' }); worker.mode = now; }
+  worker.step = onStep; const { data } = await worker.recognize(c, {}, { text: true, blocks: true }), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
+  return { text: data.text || '', lines };
 }
+
+/* ---------- PDF files ----------
+   Words that are in the file are taken as they are. A scanned page is drawn, then read like a photo. */
+let pdfjs = null;
+async function openPdf(bytes) {
+  if (!pdfjs) { pdfjs = await import('../vendor/pdfread/pdf.min.js').catch(e => { console.warn(e); throw E('net'); }); pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfread/pdf.worker.min.js', import.meta.url).href; }
+  try { return await pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: true, verbosity: 0 }).promise; } catch (e) { console.warn(e); throw E(e && e.name === 'PasswordException' ? 'lock' : 'open'); }
+}
+// One page as rows of cells: words on the same line are one row, and a wide gap starts a new cell.
+async function pageRows(page) {
+  const { items } = await page.getTextContent(), L = [];
+  for (const i of items) { if (!i.str || !i.str.trim()) continue; const x = i.transform[4], y = i.transform[5], h = Math.abs(i.transform[3]) || Math.abs(i.transform[0]) || 8, r = L.find(l => Math.abs(l.y - y) < h * 0.45); r ? r.w.push([x, i.str, i.width || 0, h]) : L.push({ y, w: [[x, i.str, i.width || 0, h]] }); }
+  return L.sort((a, b) => b.y - a.y).map(l => { const o = []; let end = null; for (const [x, s, w, h] of l.w.sort((a, b) => a[0] - b[0])) { const gap = end === null ? 99 : x - end; if (end === null || gap > h * 1.1) o.push(s.trim()); else o[o.length - 1] += (gap > h * 0.15 && !/\s$/.test(o[o.length - 1]) ? ' ' : '') + s; end = x + w; } return o.map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean); });
+}
+export async function drawPage(page) { const v = page.getViewport({ scale: 1 }), p = page.getViewport({ scale: Math.min(4, 1700 / v.width) }), c = document.createElement('canvas'); c.width = Math.round(p.width); c.height = Math.round(p.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await page.render({ canvasContext: g, viewport: p }).promise; return c; }
+// Gives each page as {rows} or, when it is only a picture, as {canvas}.
+export async function pdfPages(bytes, most = 6) {
+  const doc = await openPdf(bytes), out = []; try { for (let i = 1; i <= Math.min(most, doc.numPages); i++) { const page = await doc.getPage(i), rows = await pageRows(page); out.push(rows.flat().join('').length > 25 ? { rows } : { canvas: await drawPage(page) }); } } finally { doc.destroy(); } return out;
+}
+async function pdfTables(bytes) { const { photoRows } = await import('./core.js'), out = []; for (const p of await pdfPages(bytes)) { const rows = p.rows || await photoWords(p.canvas, () => {}, { plain: true }).then(x => photoRows(x.lines, x.text)); if (rows.length) out.push(rows); } if (!out.length) throw E('empty'); return out.length > 1 ? [out.flat()] : out; }
+// The three ways a report photo is read. A number that is not the same in all three is marked.
+export const LOOKS = [{ wide: 1200, plain: true }, { wide: 1500, plain: true }, { wide: 1600 }];
 export const freePhoto = () => { if (worker) { worker.terminate(); worker = null; } };

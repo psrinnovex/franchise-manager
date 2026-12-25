@@ -15,13 +15,14 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never saved. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql` and `005-activity-log.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql` and `007-roster-view-owner.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 
 ## Who sees what
 
-- Owners: everything. Store managers (Staff ID, on the owner page): their own store, without salary, costs or profit.
+- Owners with full control: everything. Owners set to view only: see everything and send messages, but cannot add, change or delete. An owner with full control sets this in Data, Owners.
+- Store managers (Staff ID, on the owner page): their own store, without costs or profit. They see salary only for housekeeping and security.
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
 - Proof photos and files are in the private Supabase folder `proof`. Only the service opens it, with links that end after 15 minutes.
 
@@ -30,6 +31,34 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 - The database writes a line by itself whenever a record changes: who, what, when, store and status. The apps also say when someone logs in, opens the app or logs out.
 - Only the owners can read it. Nobody can add, change or delete a line from an app. PAN and account numbers are never in it, only that they were changed.
 - `test/attack3.mjs` tries to break this.
+
+## Papers read from photos
+
+- `readid.js` finds the numbers on a PAN card, Aadhaar, passbook, cheque, UAN or ESI paper. `papers.js` fills the boxes. The reading happens on the phone.
+- Each number is read twice in different sizes. If the two differ, a third reading decides and the box is marked.
+- An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
+
+## Report photos
+
+- `photoRows` in `core.js` uses the place of each word, so a number that could not be read leaves an empty box and never moves the others. The photo is read three times, and `vote` marks each number that did not come out the same.
+
+## Rosters
+
+- A shift incharge or manager uploads the week (Excel, CSV, PDF, photo) or taps it in. `readroster.js` reads it, `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
+- Each person whose days changed gets a message in the Staff app. Attendance starts with the roster.
+
+## Housekeeping and security
+
+- They have no login and are not in scores, prizes or shift reports. The manager marks their days, and the owners set their salary.
+
+## Leaving and final pay
+
+- Notice days are counted from attendance. Absent days do not count.
+- Days worked are always paid. For notice not served, one day of base pay is cut for each day, but all cuts together stay within half of the month's wages. The rest shows as still owed. `finalPay` in `core.js` has the rule.
+
+## Help desk
+
+- Table `help`. Staff ask in their app; the store manager and owners answer. "Only the owners can see this" hides it from the manager. `test/attack4.mjs` and `test/attack5.mjs` try to break these rules.
 
 ## Prizes and minimum targets
 

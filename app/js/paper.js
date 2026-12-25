@@ -41,3 +41,29 @@ export async function payslips(rows, who) {
   });
   pageFeet(d, 'Private. For this person only.'); return new Uint8Array(d.output('arraybuffer'));
 }
+
+/* ---------- when someone leaves ---------- */
+const long = v => (typeof v === 'number' ? new Date(v) : C.toDate(v)).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), monN = m => C.toDate(m + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+// The full and final settlement: what each month gave, the notice, and the amount paid.
+export async function settlement(f, w) {
+  const P = await newDoc(), { d } = P, W = 210; let y = pageHead(d, 'Full and final settlement', `${w.store}. Operated by Mr. ${w.owner}, franchise partner of Zepto`);
+  say(d, w.name, 12, y + 4, { size: 18, bold: true }); say(d, w.job, 12, y + 10, { size: 10.5, color: MUT }); y += 17;
+  const x = w.exit, L = [['Joined', w.joined && long(w.joined)], ['Last day', long(w.left)], ['How', x ? C.LEAVE[x.how] : ''], ['PAN', w.pan && C.hide(w.pan)], ['Bank account', w.acct && C.hide(w.acct)], [f.paid ? 'Paid on' : 'Pay by', long(f.paid || f.by)]].filter(q => q[1]);
+  L.forEach(([k, v], j) => { const X = 12 + (j % 3) * 62, yy = y + Math.floor(j / 3) * 11; say(d, k, X, yy, { size: 8.5, color: MUT }); say(d, v, X, yy + 5, { size: 10.5, bold: true }); }); y += Math.ceil(L.length / 3) * 11 + 3;
+  if (x && x.need) y = figures(d, y, [[String(f.need), 'notice days needed'], [String(f.served), 'days served'], [String(f.absent), 'absent in notice'], [String(f.short), x.how === 'store' ? 'days not given' : 'days not served']]);
+  for (const m of Object.keys(f.rows).sort()) { const r = f.rows[m], S = C.slipLines(r), plus = S.filter(l => l[1] > 0), minus = S.filter(l => l[1] < 0), n = Math.max(plus.length, minus.length), t = a => a.reduce((s, l) => s + l[1], 0); say(d, monN(m), 12, y + 3, { size: 12, bold: true });
+    y = grid(P, y + 6, { size: 10, cols: [{ h: 'Earnings', w: 62 }, { h: 'Amount', w: 31, a: 'right' }, { h: 'Taken off', w: 62 }, { h: 'Amount', w: 31, a: 'right' }], rows: Array.from({ length: n }, (_, j) => [plus[j] ? plus[j][0] : '', plus[j] ? rs(plus[j][1]) : '', minus[j] ? minus[j][0] : '', minus[j] ? rs(-minus[j][1]) : '']), foot: ['Total earned', rs(t(plus)), 'Total taken off', rs(-t(minus))] }); }
+  if (y > 225) { d.addPage(); y = 20; } d.setFillColor(...BRAND); d.roundedRect(12, y - 1, W - 24, 18, 2, 2, 'F'); say(d, f.paid ? 'Paid in full and final settlement' : 'To pay in full and final settlement', 18, y + 10.3, { size: 12, color: [255, 255, 255] }); say(d, rs(f.net), W - 18, y + 11, { size: 20, bold: true, color: [255, 255, 255], align: 'right' }); y += 26;
+  if (f.owed > 0) { say(d, `Notice not served that is not cut here: ${rs(f.owed)}.`, 12, y, { size: 9.5 }); y += 8; }
+  say(d, 'I have received this amount for my work up to my last day.', 12, y, { size: 10 }); y += 24; say(d, 'Signature of the employee and date', 12, y, { size: 9, color: MUT }); say(d, `For ${w.store}`, W - 12, y, { size: 9, color: MUT, align: 'right' }); d.setDrawColor(...LINE); d.line(12, y - 5, 82, y - 5); d.line(W - 82, y - 5, W - 12, y - 5);
+  pageFeet(d, 'Private. For this person only.'); return new Uint8Array(d.output('arraybuffer'));
+}
+export async function relieving(w) {
+  const { d } = await newDoc(), W = 210, he = w.title === 'Ms.' || w.title === 'Mrs.' ? ['She', 'her'] : w.title === 'Mr.' ? ['He', 'his'] : ['They', 'their'], x = w.exit; let y = pageHead(d, 'Relieving and experience letter', `${w.store}. Operated by Mr. ${w.owner}, franchise partner of Zepto`) + 6;
+  const p = t => { d.setFont('Anek', 'normal'); d.setFontSize(12); const L = d.splitTextToSize(plain(t), W - 40); L.forEach((l, i) => say(d, l, 20, y + i * 6.2, { size: 12 })); y += L.length * 6.2 + 5; };
+  say(d, `Date: ${long(w.today)}`, W - 20, y, { size: 11, align: 'right' }); y += 14; say(d, 'To whom it may concern', 20, y, { size: 13, bold: true }); y += 11;
+  p(`This is to certify that ${[w.title, w.name].filter(Boolean).join(' ')} worked with us as ${/^[aeiou]/i.test(w.job) ? 'an' : 'a'} ${w.job} at ${w.store}${w.address ? `, ${w.address}` : ''}, from ${long(w.joined)} to ${long(w.left)}.`);
+  p(x && x.how === 'resign' ? `${he[0]} resigned${x.need && !x.short ? ', served the full notice period' : ''} and ${he[0] === 'They' ? 'are' : 'is'} relieved from ${he[1]} duties at the close of work on ${long(w.left)}.` : `${he[0]} ${he[0] === 'They' ? 'are' : 'is'} relieved from ${he[1]} duties from the close of work on ${long(w.left)}.`);
+  p(`We wish ${w.name} well for the future.`); y += 22; d.setDrawColor(...LINE); d.line(20, y, 90, y); say(d, `Mr. ${w.owner}`, 20, y + 6, { size: 11, bold: true }); say(d, `Franchise partner, ${w.store}`, 20, y + 12, { size: 10, color: MUT }); say(d, 'Signature and seal', 20, y + 18, { size: 9, color: MUT });
+  return new Uint8Array(d.output('arraybuffer'));
+}

@@ -4,10 +4,12 @@
 //   shift:  {done, orders, items, late, defects, cancelled, sales, stockCounted, stockWrong, stockLoss, penalty, people: {staffId: mark}}
 //   mark:   {a: P|H|A|L|O, hrs, ot, items, orders, defects, units, binErrors, latePct, breach}
 
-export const TEAMS = ['packer', 'putaway', 'si', 'other'];
+export const TEAMS = ['packer', 'putaway', 'si', 'other', 'house', 'guard'];
+// Housekeeping and security: no app and no login. Their attendance is marked on its own page, in days[].support.
+export const SUPPORT = ['house', 'guard'], isSupport = s => !!s && SUPPORT.includes(s.team);
 export const RANKED = ['packer', 'putaway', 'si'];
-export const TEAM_NAME = { packer: 'Packers', putaway: 'Putaway', si: 'Shift incharges', other: 'Other staff' };
-export const TEAM_ONE = { packer: 'Packer', putaway: 'Putaway', si: 'Shift incharge', other: 'Other' };
+export const TEAM_NAME = { packer: 'Packers', putaway: 'Putaway', si: 'Shift incharges', other: 'Other staff', house: 'Housekeeping', guard: 'Security guards' };
+export const TEAM_ONE = { packer: 'Packer', putaway: 'Putaway', si: 'Shift incharge', other: 'Other', house: 'Housekeeping', guard: 'Security guard' };
 export const MARKS = { P: 'Present', H: 'Half day', A: 'Absent', L: 'Paid leave', O: 'Weekly off' };
 export const DEFAULT_SHIFTS = [
   { name: 'Morning', start: '06:00', end: '15:00' },
@@ -48,6 +50,7 @@ export const DEFAULT_CFG = {
     warnings: { on: true }, checklist: { on: true }, temp: { on: true }, licence: { on: true, v: 60 },
     loss: { on: true }, payout: { on: true, v: 1 }, salary: { on: true }, winners: { on: true }, goals: { on: true }, tasks: { on: true },
     requests: { on: true }, letters: { on: true, v: 3 }, rulesok: { on: true, v: 3 }, probation: { on: true, v: 10 }, payday: { on: true }, docs: { on: true, v: 7 }, awol: { on: true }, sent: { on: true }, nopay: { on: true }, bank: { on: true }, ids: { on: true, v: 7 },
+    leaving: { on: true, v: 3 }, finalpay: { on: true }, help: { on: true, v: 3 }, support: { on: true }, roster: { on: true },
   },
 };
 
@@ -301,13 +304,16 @@ export const monthRange = (m, today) => ({ from: `${m}-01`, to: `${m}-${pad(days
 /* ---------- salary ---------- */
 export function attendance(D, staffId, from, to) {
   const c = { P: 0, H: 0, A: 0, L: 0, O: 0, ot: 0, marked: 0, days: {} };
-  for (const d of daysFor(D, null, from, to)) for (const sh of Object.values(d.shifts || {})) {
+  for (const d of daysFor(D, null, from, to)) {
+    const q = d.support && d.support[staffId]; if (q && q.a) { c.days[d.date] = q.a; c.ot += num(q.ot); if (c[q.a] !== undefined) c[q.a]++; c.marked++; continue; }
+    for (const sh of Object.values(d.shifts || {})) {
     const m = sh && sh.people && sh.people[staffId];
     if (!m || !m.a) continue;
     if (c.days[d.date] === undefined || worked(m)) c.days[d.date] = m.a;
     c.ot += num(m.ot);
     if (c[m.a] !== undefined) c[m.a]++;
     c.marked++;
+    }
   }
   return c;
 }
@@ -317,6 +323,8 @@ export const RATE = ['mode', 'amount', 'att', 'ot', 'extra', 'extraName', 'less'
 const rate = (p, from) => ({ from: from || '', ...Object.fromEntries(RATE.map(k => [k, p[k] ?? (k === 'mode' ? 'monthly' : k.endsWith('Name') ? '' : null)])) });
 // The attendance bonus inside a monthly salary: the person's own amount, or the usual one.
 export const attOf = (cfg, r) => (r.mode === 'daily' || !num(r.amount) ? 0 : Math.min(num(r.amount), has(r.att) ? num(r.att) : num(cfg.attBonus)));
+// Housekeeping and security have no attendance bonus unless one is typed for the person.
+export const cfgOf = (D, s) => (isSupport(s) ? { ...D.cfg, attBonus: 0 } : D.cfg);
 export const ratesOf = p => [...((p && p.hist) || []), rate(p || {}, (p && p.from) || '')].sort((a, b) => a.from.localeCompare(b.from));
 export const rateOn = (p, date) => ratesOf(p).filter(r => r.from <= date).pop() || ratesOf(p)[0];
 export function newPay(old, next, from) {
@@ -326,7 +334,7 @@ export function newPay(old, next, from) {
   return { ...out, from: hist.length ? from : '', hist };
 }
 export function payrollRow(D, s, month, asOf, inc, since) {
-  const incentive = inc ? inc.sum : 0, incPaid = inc ? inc.paid : 0, cfg = D.cfg, dim = daysIn(month), first = since && since > `${month}-01` ? since : `${month}-01`, last = `${month}-${pad(dim)}`;
+  const incentive = inc ? inc.sum : 0, incPaid = inc ? inc.paid : 0, cfg = cfgOf(D, s), dim = daysIn(month), first = since && since > `${month}-01` ? since : `${month}-01`, last = `${month}-${pad(dim)}`;
   const end = [last, asOf || last, s.left || last].sort()[0], start = s.joined && s.joined > first ? s.joined : first;
   const p = D.pay[s.id] || {}, at = attendance(D, s.id, start, end), days = end < start ? 0 : diffDays(start, end) + 1;
   // One part for each rate that applied during the month. Most months have just one.
@@ -364,15 +372,65 @@ export function slipLines(r) {
   add('Attendance bonus', bonus); add('Attendance bonus not earned, absent this month', -r.attLost);
   add(`Absent ${num(r.at.A) + num(r.at.H) / 2} days`, -r.cut); add(`Overtime, ${r.at.ot} hours`, r.ot); add(r.weeks && r.weeks.length > 1 ? `Incentive, ${r.weeks.length} weeks` : 'Incentive', r.incentive); add('Incentive already paid', -r.incPaid); add(r.extraName || 'Fixed extra', r.extra); add('Bonus', r.bonus);
   add('PF', -r.pf); add('ESI', -r.esi); add('Professional tax', -r.pt); add('Advance taken back', -r.advance); add(r.lessName || 'Fixed cut', -r.less); add('Other cut', -r.fine);
+  add(num(r.notice) < 0 ? `Notice not served, ${r.noticeDays} days` : `Pay for notice not given, ${r.noticeDays} days`, r.notice);
   return L;
 }
 export function payroll(D, storeId, month, asOf, since) {
   const { from, to } = monthRange(month), inc = incentives(D, storeId, month, asOf);
   const rows = D.staff.filter(s => s.storeId === storeId && (!s.joined || s.joined <= to) && (!s.left || s.left >= from) && (s.active !== false || s.left))
-    .map(s => payrollRow(D, s, month, asOf, inc[s.id], since))
+    .map(s => finalRow(D, s.id, month) || payrollRow(D, s, month, asOf, inc[s.id], since))
     .sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name));
   const T = k => sum(rows.map(r => r[k]));
-  return { rows, base: T('base'), cut: T('cut'), att: T('att'), attLost: T('attLost'), extra: T('extra'), bonus: T('bonus'), less: T('less'), fine: T('fine'), ot: T('ot'), incentive: T('incentive'), incPaid: T('incPaid'), gross: T('gross'), net: T('net'), cost: T('cost'), pf: T('pf'), esi: T('esi'), pt: T('pt'), er: T('er'), advance: T('advance') };
+  return { rows, base: T('base'), cut: T('cut'), att: T('att'), attLost: T('attLost'), extra: T('extra'), bonus: T('bonus'), less: T('less'), fine: T('fine'), ot: T('ot'), incentive: T('incentive'), incPaid: T('incPaid'), gross: T('gross'), net: T('net'), cost: T('cost'), pf: T('pf'), esi: T('esi'), pt: T('pt'), er: T('er'), advance: T('advance'), notice: T('notice') };
+}
+
+/* ---------- leaving: notice period and final pay ----------
+   staff.exit = {how, on, need, last, reason, waived} while leaving, plus {served, short, at} once the person has left.
+   how: resign (they resigned), store (the store ended the job), gone (stopped coming).
+   A notice day counts when the person was not absent. Weekly offs and approved leave count. */
+export const LEAVE = { resign: 'Resigned', store: 'Store ended the job', gone: 'Stopped coming' };
+// The days the person must serve: from their own letter, or the usual ones. Shorter while on probation.
+export function noticeDays(D, s, on) {
+  const L = (D.letters || {})[s.id], c = { notice1: 7, notice2: 30, ...(D.cfg.letter || {}), ...((L && L.sentAt && L.fields) || {}) }, trial = !s.confirmed && !!s.joined && on < addMonthsTo(s.joined, num(s.probation || 3));
+  return { days: num(trial ? c.notice1 : c.notice2), trial };
+}
+export function exitOf(D, s, today) {
+  const x = s && s.exit; if (!x || !x.how) return null;
+  const left = s.active === false, need = x.waived ? 0 : num(x.need), on = x.on, last = x.last || null;
+  if (left && has(x.served)) return { ...x, need, left, last: s.left || last, served: num(x.served), short: num(x.short), absent: num(x.absent), state: x.how === 'gone' ? 'gone' : x.how === 'store' ? 'store' : num(x.short) ? 'short' : 'full' };
+  const end = left && s.left ? s.left : last, upto = end && end < today ? end : today, span = upto < on ? 0 : diffDays(on, upto) + 1, absent = span ? Object.values(attendance(D, s.id, on, upto).days).filter(a => a === 'A').length : 0;
+  const served = x.how === 'gone' ? 0 : Math.max(0, span - absent), short = Math.max(0, need - served), due = need ? addDays(on, need - 1 + absent) : on;
+  return { ...x, need, left, last, on, span, absent, served: Math.min(served, need || served), short, due, togo: Math.max(0, diffDays(today, last || due)), state: x.how === 'gone' ? 'gone' : !left ? (short ? 'notice' : 'over') : x.how === 'store' ? 'store' : short ? 'short' : 'full' };
+}
+export const EXIT_SAY = { notice: 'On notice', over: 'Notice served', full: 'Left, full notice', short: 'Left, notice short', store: 'Store ended the job', gone: 'Stopped coming', left: 'Left' };
+// Wages must be paid within 2 working days after the last day.
+export const payBy = last => { let d = last, n = 0; while (n < 2) { d = addDays(d, 1); if (toDate(d).getDay() !== 0) n++; } return d; };
+/* The final pay: salary up to the last day, last month's salary if it is not paid yet, and the notice days.
+   The days worked are always paid. For notice not served, one day's pay is cut for each day, but all cuts together
+   never pass half of the month's pay, which is the limit in the Code on Wages. What is left over is shown as owed by the person. */
+export function finalPay(D, s, last, { cut = null, before = true, lieu = null } = {}) {
+  const m = monthOf(last), pm = addMonths(m, -1), who = { ...s, left: last }, rows = {};
+  for (const mm of [pm, m]) {
+    const c = D.closed[`${s.storeId}_${mm}`], r = c && c.rows && c.rows.find(y => y.id === s.id);
+    if (mm === pm && !before) continue; if (r) { if (!(c.paid || {})[s.id]) rows[mm] = { ...r }; continue; } if (mm === pm && (c || (s.joined && monthOf(s.joined) > pm) || !attendance(D, s.id, `${pm}-01`, `${pm}-${pad(daysIn(pm))}`).marked)) continue;
+    rows[mm] = payrollRow(D, who, mm, mm === m ? last : null, incentives(D, s.storeId, mm, last)[s.id]);
+  }
+  const x = exitOf(D, { ...s, active: true, exit: { ...(s.exit || {}), last } }, last), row = rows[m], day = row ? num(row.day) : 0, short = x ? x.short : 0, full = Math.round(short * day), ours = !!x && x.how === 'store';
+  const other = row ? num(row.pf) + num(row.esi) + num(row.pt) + num(row.advance) + num(row.less) + num(row.fine) : 0, most = row && !ours ? Math.max(0, Math.min(full, Math.floor(num(row.gross) / 2) - other, num(row.net))) : 0;
+  const off = ours ? 0 : Math.max(0, Math.min(most, cut == null ? most : num(cut))), plus = ours && lieu !== false ? full : 0, notice = plus - off;
+  if (row && notice) rows[m] = { ...row, notice, noticeDays: short, net: row.net + notice, cost: row.cost + notice };
+  return { month: m, last, rows, day, short, full, most, off, plus, owed: ours ? 0 : full - off, served: x ? x.served : 0, need: x ? x.need : 0, absent: x ? x.absent : 0, net: sum(Object.values(rows).map(r => r.net)), by: payBy(last) };
+}
+// A month that was already settled in someone's final pay keeps those numbers.
+const finalRow = (D, id, month) => { const f = (D.final || {})[id], r = f && f.rows && f.rows[month]; return r ? { ...r, final: f.paid || 1 } : null; };
+
+/* ---------- housekeeping and security ---------- */
+export const supportOf = (D, storeId, all) => D.staff.filter(s => s.storeId === storeId && isSupport(s) && (all || s.active !== false)).sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name));
+export const supportMark = (D, s, date) => { const d = D.days.find(d => d.storeId === s.storeId && d.date === date), m = d && d.support && d.support[s.id]; return m && m.a ? m : null; };
+export const issuesOf = (D, staffId, from, to) => (D.tickets || []).filter(t => t.staffId === staffId && t.kind === 'issue' && (!from || iso(new Date(t.ts)) >= from) && (!to || iso(new Date(t.ts)) <= to));
+export function supportRows(D, storeId, month, today) {
+  const { from, to } = monthRange(month), asOf = month === monthOf(today) ? today : null;
+  return supportOf(D, storeId, true).filter(s => (!s.joined || s.joined <= to) && (s.active !== false || (s.left && s.left >= from))).map(s => ({ ...(finalRow(D, s.id, month) || payrollRow(D, s, month, asOf, null)), s, issues: issuesOf(D, s.id, from, to) }));
 }
 
 /* ---------- money ---------- */
@@ -499,7 +557,7 @@ export function signals(D, now) {
       if (R.absent.on) {
         const at = attendance(D, s.id, addDays(today, -10), today).days, ds = Object.keys(at).filter(d => at[d] !== 'O').sort();
         let run = 0; for (let i = ds.length - 1; i >= 0 && at[ds[i]] === 'A'; i--) run++;
-        if (run >= num(R.absent.v)) add({ key: `absent-${s.id}-${ds[ds.length - 1]}`, rule: 'absent', sev: run > num(R.absent.v) ? 3 : 2, storeId: st.id, staffId: s.id, title: `${s.name} is absent ${run} days in a row`, why: `${S}, ${s.shift || ''} ${TEAM_ONE[s.team].toLowerCase()}. Arrange cover or call.`, act: { label: 'See attendance', go: 'staff', tab: 'attend', storeId: st.id }, msg: `Hi ${s.name}, you have been absent for ${run} days. Are you well? Please tell us today when you can come back.` });
+        if (run >= num(R.absent.v)) add({ key: `absent-${s.id}-${ds[ds.length - 1]}`, rule: 'absent', sev: run > num(R.absent.v) ? 3 : 2, storeId: st.id, staffId: s.id, title: `${s.name} is absent ${run} days in a row`, why: `${S}, ${isSupport(s) ? '' : `${s.shift || ''} `}${TEAM_ONE[s.team].toLowerCase()}. Arrange cover or call.`, act: isSupport(s) ? { label: 'See attendance', go: 'support', storeId: st.id } : { label: 'See attendance', go: 'staff', tab: 'attend', storeId: st.id }, msg: `Hi ${s.name}, you have been absent for ${run} days. Are you well? Please tell us today when you can come back.` });
       }
       if (R.warnings.on) {
         const n = warnCount(D, s.id);
@@ -562,11 +620,23 @@ export function signals(D, now) {
   for (const s of live) {
     const L = (D.letters || {})[s.id], hit = replyFor(D, s.id, 'letter', L && L.id);
     if (R.letters.on && L && L.sentAt && !hit && (now - L.sentAt) / 864e5 >= num(R.letters.v)) add({ key: `letter-${L.id}`, rule: 'letters', sev: 2, storeId: s.storeId, staffId: s.id, title: `${s.name} has not accepted the offer letter`, why: `${sName(s)}. Sent on ${nice(iso(new Date(L.sentAt)))}.`, act: { label: 'Open letter', go: 'person', staffId: s.id }, msg: `Hi ${s.name}, your offer letter is waiting in the staff app. Please open More, then Offer letter, read it and accept it today.` });
-    if (R.probation.on && s.joined && !s.confirmed) { const end = addMonthsTo(s.joined, num(s.probation || 3)), d = diffDays(today, end); if (d <= num(R.probation.v) && d > -30) add({ key: `prob-${s.id}-${end}`, rule: 'probation', sev: d < 0 ? 3 : 2, storeId: s.storeId, staffId: s.id, title: d < 0 ? `${s.name}'s probation is over` : `${s.name}'s probation ends in ${d} days`, why: `${sName(s)}. The letter promises a written answer: confirm, or extend by up to 3 months.`, act: { label: 'Decide', go: 'person', staffId: s.id } }); }
+    if (R.probation.on && s.joined && !s.confirmed && !isSupport(s) && !s.exit) { const end = addMonthsTo(s.joined, num(s.probation || 3)), d = diffDays(today, end); if (d <= num(R.probation.v) && d > -30) add({ key: `prob-${s.id}-${end}`, rule: 'probation', sev: d < 0 ? 3 : 2, storeId: s.storeId, staffId: s.id, title: d < 0 ? `${s.name}'s probation is over` : `${s.name}'s probation ends in ${d} days`, why: `${sName(s)}. The letter promises a written answer: confirm, or extend by up to 3 months.`, act: { label: 'Decide', go: 'person', staffId: s.id } }); }
     if (R.docs.on && L && s.joined && diffDays(s.joined, today) >= num(R.docs.v)) { const miss = DOCS.filter(d => d.must && !(s.docs || {})[d.id]); if (miss.length) add({ key: `docs-${s.id}-${miss.length}`, rule: 'docs', sev: 1, storeId: s.storeId, staffId: s.id, title: `${s.name} has papers to give`, why: `${sName(s)}. Missing: ${miss.map(d => d.name).join(', ')}.`, act: { label: 'Open papers', go: 'person', staffId: s.id }, msg: `Hi ${s.name}, please bring these to the store: ${miss.map(d => d.name).join(', ')}.` }); }
-    if (R.awol.on) { const at = attendance(D, s.id, addDays(today, -14), today).days, ds = Object.keys(at).filter(d => at[d] !== 'O').sort(); let run = 0; for (let i = ds.length - 1; i >= 0 && at[ds[i]] === 'A'; i--) run++; if (run > num(D.cfg.absentDays)) add({ key: `awol-${s.id}-${ds[ds.length - 1]}`, rule: 'awol', sev: 3, storeId: s.storeId, staffId: s.id, title: `${s.name} is over the absence limit`, why: `${sName(s)}. ${run} days without leave. Clause 8 of the letter allows ${D.cfg.absentDays}. Call them and hear the reason before you decide.`, act: { label: 'Open person', go: 'person', staffId: s.id } }); }
+    if (R.awol.on) { const at = attendance(D, s.id, addDays(today, -14), today).days, ds = Object.keys(at).filter(d => at[d] !== 'O').sort(); let run = 0; for (let i = ds.length - 1; i >= 0 && at[ds[i]] === 'A'; i--) run++; if (run > num(D.cfg.absentDays)) add({ key: `awol-${s.id}-${ds[ds.length - 1]}`, rule: 'awol', sev: 3, storeId: s.storeId, staffId: s.id, title: `${s.name} is over the absence limit`, why: `${sName(s)}. ${run} days without leave. ${isSupport(s) ? 'The limit is' : 'Clause 8 of the letter allows'} ${D.cfg.absentDays}. Call them and hear the reason before you decide.`, act: { label: 'Open person', go: 'person', staffId: s.id } }); }
+    if (R.leaving.on && s.exit) { const x = exitOf(D, s, today), first = s.name.split(' ')[0], base = { rule: 'leaving', storeId: s.storeId, staffId: s.id, act: { label: 'Open', go: 'leave', staffId: s.id } };
+      if (x && x.last && x.last < today) add({ ...base, key: `exit-${s.id}-past-${x.last}`, sev: 3, title: `Mark ${s.name} as left`, why: `${sName(s)}. Their last day was ${nice(x.last)}. ${x.need ? `Notice served: ${x.served} of ${x.need} days.` : ''}` });
+      else if (x && x.state === 'over') add({ ...base, key: `exit-${s.id}-over`, sev: 2, title: `${s.name} has served the full notice`, why: `${sName(s)}. All ${x.need} days are done. Set the last day and mark them as left.` });
+      else if (x && x.state === 'notice' && x.togo <= num(R.leaving.v)) add({ ...base, key: `exit-${s.id}-near`, sev: 2, title: x.togo ? `${s.name} leaves in ${x.togo} ${x.togo === 1 ? 'day' : 'days'}` : `Today is ${s.name}’s last day`, why: `${sName(s)}. Take back the phone, keys and shirt, and find someone for ${first}’s place.` }); }
   }
-  if (R.rulesok.on && D.policy && D.policy.at && (now - D.policy.at) / 864e5 >= num(R.rulesok.v)) { const no = live.filter(s => (s.joined || '') <= today && !replyFor(D, s.id, 'rules', `v${D.policy.v}`)); if (no.length) add({ key: `rules-${D.policy.v}-${no.length}`, rule: 'rulesok', sev: 1, title: `${no.length} ${no.length === 1 ? 'person has' : 'people have'} not agreed to the store rules`, why: no.slice(0, 4).map(s => s.name).join(', ') + (no.length > 4 ? ` and ${no.length - 4} more.` : '.'), act: { label: 'Open rules', go: 'policy' } }); }
+  if (R.rulesok.on && D.policy && D.policy.at && (now - D.policy.at) / 864e5 >= num(R.rulesok.v)) { const no = live.filter(s => !isSupport(s) && (s.joined || '') <= today && !replyFor(D, s.id, 'rules', `v${D.policy.v}`)); if (no.length) add({ key: `rules-${D.policy.v}-${no.length}`, rule: 'rulesok', sev: 1, title: `${no.length} ${no.length === 1 ? 'person has' : 'people have'} not agreed to the store rules`, why: no.slice(0, 4).map(s => s.name).join(', ') + (no.length > 4 ? ` and ${no.length - 4} more.` : '.'), act: { label: 'Open rules', go: 'policy' } }); }
+  if (R.finalpay.on && !D.noMoney) for (const s of D.staff.filter(s => s.active === false && s.left && s.exit && s.exit.how && diffDays(s.left, today) <= 120)) { const f = (D.final || {})[s.id]; if (f && f.paid) continue; const by = payBy(s.left), late = by < today; add({ key: `final-${s.id}-${f ? 'made' : 'none'}-${late ? 'late' : 'due'}`, rule: 'finalpay', sev: late ? 3 : 2, storeId: s.storeId, staffId: s.id, title: late ? `${s.name}’s final pay is late` : `Pay ${s.name}’s final salary by ${nice(by)}`, why: `${sName(s)}. The law gives 2 working days after the last day, ${nice(s.left)}.${f ? ` It is ₹${fmt(f.net)}.` : ''}`, act: { label: 'Open', go: 'leave', staffId: s.id } }); }
+  if (R.help.on) { const L = (D.tickets || []).filter(t => t.status !== 'done' && storeOf(D, t.storeId)), wait = L.filter(t => t.kind === 'ask' && t.last && t.last.side === 's').sort((a, b) => a.last.ts - b.last.ts), old = L.filter(t => t.kind === 'issue' && (now - t.ts) / 864e5 >= 3);
+    for (const t of wait.slice(0, 5)) { const h = (now - t.last.ts) / 36e5; add({ key: `help-${t.id}-${t.last.ts}`, rule: 'help', sev: h >= num(R.help.v) ? 3 : 2, storeId: t.storeId, staffId: t.staffId, title: `${t.name} is waiting for an answer`, why: `${storeOf(D, t.storeId).name}. “${String(t.last.text || 'Photo').slice(0, 90)}”`, act: { label: 'Answer', go: 'ticket', ticket: t.id } }); }
+    if (old.length) add({ key: `issues-${old.length}-${old[0].id}`, rule: 'help', sev: 1, storeId: old[0].storeId, title: `${old.length} ${old.length === 1 ? 'issue is' : 'issues are'} open for more than 3 days`, why: old.slice(0, 2).map(t => t.text.slice(0, 60)).join('. ') + '.', act: { label: 'Open help desk', go: 'desk' } }); }
+  // From Friday the roster of the next week should be there.
+  if (R.roster.on) for (const st of D.stores.filter(s => s.active !== false)) { const w = weekStart(today), nx = addDays(w, 7), any = Object.keys(D.rosters || {}).some(k => k.startsWith(`${st.id}_`)), n = D.staff.filter(s => s.storeId === st.id && s.active !== false && !isSupport(s)).length; if (n < 2) continue; const add1 = (week, sev, title) => add({ key: `roster-${st.id}-${week}`, rule: 'roster', sev, storeId: st.id, title, why: `${st.name}, ${nice(week)} to ${nice(addDays(week, 6))}. Everyone keeps their usual shift until it is there.`, act: { label: 'Open roster', go: 'roster', storeId: st.id, week }, msg: `${st.name}: please upload the shift roster for ${nice(week)} to ${nice(addDays(week, 6))} in the app today.` });
+    if (any && !rosterOf(D, st.id, w)) add1(w, 2, 'This week has no roster'); else if (!any) add1(w, 1, 'No roster yet'); if (any && diffDays(w, today) >= 4 && !rosterOf(D, st.id, nx)) add1(nx, 2, 'Next week has no roster yet'); }
+  if (R.support.on) for (const st of D.stores.filter(s => s.active !== false)) { const y = addDays(today, -1), no = supportOf(D, st.id).filter(s => (s.joined || iso(new Date(s.ts || now))) <= y && !attendance(D, s.id, y, y).marked); if (no.length) add({ key: `support-${st.id}-${y}`, rule: 'support', sev: 1, storeId: st.id, title: 'Mark yesterday for housekeeping and security', why: `${st.name}. Not marked: ${no.slice(0, 4).map(s => s.name).join(', ')}${no.length > 4 ? ` and ${no.length - 4} more` : ''}.`, act: { label: 'Mark now', go: 'support', storeId: st.id, date: y } }); }
   if (R.payday.on) { const last = addMonths(monthOf(today), -1), dd = num(D.cfg.payDay) - toDate(today).getDate(); if (dd <= 3 && dd >= -10) for (const st of D.stores.filter(s => s.active !== false)) { const c = D.closed[`${st.id}_${last}`]; if (!c || !c.rows) continue; const n = c.rows.filter(r => !(c.paid || {})[r.id]).length; if (n) add({ key: `payday-${st.id}-${last}-${dd < 0 ? 'late' : 'due'}`, rule: 'payday', sev: dd <= 1 ? 3 : 2, storeId: st.id, title: dd < 0 ? `Salary is late for ${n} people` : `Pay ${n} people by the ${ordinal(D.cfg.payDay)}`, why: `${st.name}. The letter promises salary on or before the ${ordinal(D.cfg.payDay)}.`, act: { label: 'Open salary', go: 'money', tab: 'salary', storeId: st.id, month: last } }); } }
   if (R.tasks.on) for (const t of D.tasks.filter(t => !t.done && t.due && t.due <= today)) add({ key: `task-${t.id}`, rule: 'tasks', sev: t.due < today ? 3 : 2, storeId: t.storeId, title: t.title, why: `${t.storeId && storeOf(D, t.storeId) ? storeOf(D, t.storeId).name + '. ' : ''}Task ${t.due < today ? 'was due ' + nice(t.due) : 'due today'}.`, act: { label: 'Open tasks', go: 'tasks' }, taskId: t.id });
   return out.sort((a, b) => b.sev - a.sev);
@@ -574,7 +644,7 @@ export function signals(D, now) {
 
 /* ---------- messages ---------- */
 export function reportForm(D, st, date, shift) {
-  const team = k => D.staff.filter(s => s.storeId === st.id && s.active !== false && s.team === k && (!s.shift || s.shift === shift));
+  const team = k => D.staff.filter(s => s.storeId === st.id && s.active !== false && s.team === k && (n => !n || n === shift)(shiftOn(D, s, date).shift));
   const L = [`SHIFT REPORT`, `Store: ${st.name}`, `Date: ${date}`, `Shift: ${shift}`, ``, `Late orders: `, `Cancelled: `, `Stock counted: `, `Stock wrong: `, `Stock loss Rs: `, `Penalty Rs: `];
   if (num((D.money[st.id] || {}).pct)) L.push('Sales Rs: ');
   const block = (k, head) => { const r = team(k); if (r.length) L.push('', head, ...r.map(s => `${s.name}: `)); };
@@ -599,7 +669,7 @@ export function matchStaff(list, name) {
 // Reads the form above when it comes back filled in. Returns what it understood and what it did not.
 export function readForm(D, st, text, shift) {
   const out = { fields: {}, people: {}, unknown: [], date: null, shift: null };
-  const list = D.staff.filter(s => s.storeId === st.id && s.active !== false);
+  const list = D.staff.filter(s => s.storeId === st.id && s.active !== false && !isSupport(s));
   const F = [[/^late( orders)?$/, 'late'], [/^cancel/, 'cancelled'], [/^stock counted/, 'stockCounted'], [/^stock wrong|^stock not match|^stock mismatch/, 'stockWrong'], [/^stock loss/, 'stockLoss'], [/^penalt/, 'penalty'], [/^sales/, 'sales'], [/^(total )?orders( packed)?$/, 'orders'], [/^(total )?items( packed)?$/, 'items'], [/^(defects|wrong items|wrong)$/, 'defects']];
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.replace(/[*_]/g, '').trim();
@@ -655,13 +725,15 @@ export function readTable(list, rows, opt = {}) {
     if (at < 0 && first >= 0) cols.order = true;                          // no headings: numbers come in the usual order
   }
   out.cols = cols; const body = at >= 0 ? rows.slice(at + 1) : rows, seen = {};
+  // With no headings the numbers come in the usual order, by their column, so an empty box does not move the next number.
+  const numCols = cols.order ? [...new Set(body.filter(r => find(String(r[cols.name] ?? ''))).flatMap(r => r.map((c, i) => (i !== cols.name && isNum(c) ? i : -1))))].filter(i => i >= 0).sort((a, b) => a - b) : [];
   for (const r of at >= 0 ? rows.slice(0, at) : []) label(r);
   function label(r) { const c = r.filter(x => String(x).trim() !== ''); if (c.length !== 2 || isNum(c[0]) || !isNum(c[1])) return false; const f = SHIFT.find(([re]) => re.test(word(String(c[0]).replace(/[:=]/g, '')))); if (!f) return false; out.fields[f[1]] = Math.abs(num(String(c[1]).replace('%', ''))); return true; }
   for (const r of body) {
     if (label(r)) continue; const nm = String(r[cols.name] ?? '').trim(); if (!nm || isNum(nm) || /^(grand )?total/i.test(nm)) continue;
     const s = find(nm); if (!s) { if (r.some((c, i) => i !== cols.name && isNum(c)) && !out.unknown.includes(nm) && who[norm(nm)] !== '-') out.unknown.push(nm); continue; }
     const m = (out.people[s.id] ??= { a: 'P' }), n = (seen[s.id] = (seen[s.id] || 0) + 1), key = s.team === 'packer' ? (opt.both ? ['items', 'orders', 'defects', 'units', 'binErrors'] : ['items', 'orders', 'defects']) : s.team === 'putaway' ? ['units', 'binErrors', 'latePct'] : [], swap = { items: 'units', units: 'items', defects: 'binErrors', binErrors: 'defects' }, got = {};
-    if (cols.order) r.filter((c, i) => i !== cols.name && isNum(c)).forEach((c, i) => { if (key[i]) got[key[i]] = c; });
+    if (cols.order) numCols.forEach((i, n) => { if (key[n] && isNum(r[i] ?? '')) got[key[n]] = r[i]; });
     else for (const [k] of COLS) if (k !== 'name' && cols[k] != null && String(r[cols[k]] ?? '').trim() !== '') got[k] = r[cols[k]];
     if (cols.each && s.team === 'packer') m.orders = n;
     for (const k in got) {
@@ -672,9 +744,37 @@ export function readTable(list, rows, opt = {}) {
   }
   return out;
 }
+// Words of a photo with their places, as a table. Numbers under one another are one column, so a number that could not be read leaves an empty box and never moves the others.
+export function photoRows(lines, text) {
+  const hs = lines.flat().map(w => w.y1 - w.y0).sort((a, b) => a - b), H = hs[hs.length >> 1] || 20, L = lines.map(ws => { const o = []; for (const w of [...ws].sort((a, b) => a.x0 - b.x0)) { const t = String(w.t).replace(/^[|_~=[\]{}(“”‘’"'`*:;,.-]+|[|_~=[\]{})“”‘’"'`*:;,.-]+$/g, ''); if (!t) continue; const p = o[o.length - 1], n = isNum(t), wide = (w.x1 - w.x0) / Math.max(1, w.y1 - w.y0);
+    // Two digits read as one, such as 11 as 1, take more room than one digit: such a number is left empty.
+    if (n && /^\d+$/.test(t) && wide > (t === '1' ? 0.62 : t.length * 0.85 + 0.3)) { o.push({ t: '?', n: false, x0: w.x0, x1: w.x1 }); continue; } if (p && !n && !p.n && w.x0 - p.x1 < H * 1.3 && !(kindOf(p.t) && kindOf(t) && kindOf(p.t) !== kindOf(t))) { p.t += ` ${t}`; p.x1 = w.x1; } else o.push({ t, n, x0: w.x0, x1: w.x1 }); } return o; }).filter(l => l.length);
+  const kinds = l => new Set(l.map(c => (c.n ? null : kindOf(c.t))).filter(Boolean)), h = L.slice(0, 25).findIndex(l => { const k = kinds(l); return k.has('name') && k.size >= 2; }), nums = l => l.filter(c => c.n).length, body = L.slice(h + 1).filter(l => !l[0].n || l.length > 2), many = body.filter(l => nums(l) >= 2);
+  if (many.length < 2 && (h < 0 || body.filter(l => nums(l)).length < 2)) return textRows(text);
+  const nameOf = l => l.findIndex(c => !c.n), use = many.length >= 2 ? many : body.filter(l => nums(l)), col = [];
+  for (const c of use.flatMap(l => l.filter((c, i) => i !== nameOf(l))).sort((a, b) => a.x0 - b.x0)) { const p = col[col.length - 1]; if (p && c.x0 <= p.x1) p.x1 = Math.max(p.x1, c.x1); else col.push({ x0: c.x0, x1: c.x1 }); }
+  const gap = (c, k) => Math.max(0, Math.max(c.x0, k.x0) - Math.min(c.x1, k.x1)), near = (c, far) => { let b = -1, d = Infinity; col.forEach((k, i) => { const over = Math.min(c.x1, k.x1) - Math.max(c.x0, k.x0), e = over > 0 ? -over : gap(c, k); if (e < d) { d = e; b = i; } }); return d <= far ? b : -1; };
+  const row = (l, far) => { const n = nameOf(l), r = [n < 0 ? '' : l[n].t, ...col.map(() => '')]; l.forEach((c, i) => { if (i === n) return; const j = near(c, far); if (j < 0) r.push(c.t); else r[j + 1] = r[j + 1] === '' ? c.t : c.n && !isNum(r[j + 1]) ? c.t : r[j + 1]; }); return r; };
+  const out = L.slice(0, Math.max(0, h)).map(l => l.map(c => c.t)); if (h >= 0) { const l = L[h], n = l.findIndex(c => !c.n && kindOf(c.t) === 'name'), r = ['Name', ...col.map(() => '')]; l.forEach((c, i) => { if (i === n) return; const j = near(c, H * 3); if (j >= 0 && (r[j + 1] === '' || (!kindOf(r[j + 1]) && kindOf(c.t)))) r[j + 1] = c.t; }); out.push(r); }
+  for (const l of L.slice(h + 1)) out.push(row(l, H * 2)); return out;
+}
+// When one reading saw a heading that another missed, all readings with the same columns use it.
+export function sameHead(tabs) {
+  const at = r => r.findIndex(x => x.some(c => kindOf(c) === 'name') && x.length > 2), n = x => x.filter(c => kindOf(c)).length, T = tabs.map(r => ({ r, i: at(r) })).filter(t => t.i >= 0), best = [...T].sort((a, b) => n(b.r[b.i]) - n(a.r[a.i]))[0];
+  if (best) for (const t of T) if (t !== best && t.r[t.i].length === best.r[best.i].length && n(t.r[t.i]) < n(best.r[best.i])) t.r[t.i] = [...best.r[best.i]]; return tabs;
+}
+// The same photo read two or three times: each number is the one most readings gave. `odd` lists those that were not the same every time.
+export function vote(reads) {
+  const out = { people: {}, fields: {}, odd: [] }, pick = (V, key, put) => { const have = V.filter(v => v !== undefined), n = v => have.filter(x => x === v).length, top = have.reduce((a, v) => (a === undefined || n(v) > n(a) ? v : a), undefined); if (top === undefined) return; put(top); if (reads.length > 1 && (V.length < 2 || n(top) < V.length)) out.odd.push(key); };
+  // A reading that did not see a whole column has no say about it.
+  const saw = k => reads.map(x => Object.values(x.people).some(p => p[k] !== undefined));
+  for (const id of new Set(reads.flatMap(x => Object.keys(x.people)))) { const P = reads.map(x => x.people[id] || {}), m = (out.people[id] = { a: (P.find(p => p.a) || { a: 'P' }).a }); for (const k of new Set(P.flatMap(p => Object.keys(p)))) if (k !== 'a') pick(P.map(p => p[k]).filter((_, i) => saw(k)[i]), `${id}.${k}`, v => { m[k] = v; }); }
+  for (const k of new Set(reads.flatMap(x => Object.keys(x.fields)))) pick(reads.map(x => x.fields[k]), `t.${k}`, v => { out.fields[k] = v; });
+  return out;
+}
 // The text of a photo: every line becomes a name and its numbers. A label above or below its number is joined up.
 export function textRows(text) {
-  const L = String(text).split(/\r?\n/).map(x => x.replace(/[|_~=]+/g, ' ').trim()).filter(Boolean), out = [], split = x => { const m = x.match(/^([^\d]*?)[\s:.-]*((?:[₹]?\s*\d[\d,]*(?:\.\d+)?\s*%?\s*)+)$/); return m ? [m[1].trim(), ...m[2].match(/\d[\d,]*(?:\.\d+)?/g)] : null; };
+  const L = String(text).split(/\r?\n/).map(x => x.replace(/[|_~=]+/g, ' ').trim()).filter(Boolean), out = [], split = x => { const i = x.search(/₹?\s*\d/); if (i < 0) return null; const n = x.slice(i).split(/[\s₹%]+/).filter(Boolean); return n.length && n.every(w => /^\d[\d,]*(\.\d+)?$/.test(w)) ? [x.slice(0, i).replace(/[\s:.-]+$/, '').trim(), ...n] : null; };
   for (let i = 0; i < L.length; i++) {
     const s = split(L[i]), k = !s && L[i].split(/\s{2,}|\t/).length > 1 ? L[i].split(/\s{2,}|\t/) : null;
     if (s && s[0]) { out.push(s); continue; }
@@ -689,10 +789,10 @@ export function textRows(text) {
    These run on the server, so a phone can never reach another store, another shift or an older day. */
 export const reportDays = today => [today, addDays(today, -1), addDays(today, -2)];
 export function shiftSheet(D, st, person, date, name, now) {
-  const names = person.shift && shiftsOf(st).some(x => x.name === person.shift) ? [person.shift] : shiftsOf(st).map(x => x.name), shift = names.includes(name) ? name : names[0];
-  const day = D.days.find(d => d.storeId === st.id && d.date === date), sh = ((day && day.shifts) || {})[shift], done = !!(sh && sh.done), mine = !done || (sh.by && sh.by.k === 's' && !sh.ok), all = D.staff.filter(s => s.storeId === st.id && s.active !== false);
+  const has1 = n => n && shiftsOf(st).some(x => x.name === n), mineOn = [shiftOn(D, person, date).shift, person.shift].filter((n, i, a) => has1(n) && a.indexOf(n) === i), names = mineOn.length ? mineOn : shiftsOf(st).map(x => x.name), shift = names.includes(name) ? name : names[0];
+  const day = D.days.find(d => d.storeId === st.id && d.date === date), sh = ((day && day.shifts) || {})[shift], done = !!(sh && sh.done), mine = !done || (sh.by && sh.by.k === 's' && !sh.ok), seen = new Set(people(sh).map(x => x[0])), all = D.staff.filter(s => s.storeId === st.id && s.active !== false && (!isSupport(s) || seen.has(s.id)));
   const row = s => ({ id: s.id, name: s.name, team: s.team, shift: s.shift || '', ...(s.code ? { code: s.code } : {}) }), old = Object.fromEntries(people(sh));
-  const on = all.filter(s => old[s.id] || (!done && (!s.shift || s.shift === shift)));
+  const on = all.filter(s => old[s.id] || (!done && !isSupport(s) && (n => !n || n === shift)(shiftOn(D, s, date).shift)));
   return JSON.parse(JSON.stringify({ store: st.name, shifts: names, shift, date, days: reportDays(iso(now)), begun: shiftBegun(st, shift, date, now), both: bothJobs(st, shift), st: { shifts: shiftsOf(st), closes: st.closes || '', breakHrs: st.breakHrs, targets: { ipp: targets(st).ipp } }, done, locked: !mine, by: (sh && sh.by) || null, at: (sh && sh.done) || 0, sales: num((D.money[st.id] || {}).pct) > 0, ok: (sh && sh.ok) || 0, proof: ((day && day.proof) || {})[shift] || [], needProof: D.cfg.proof !== false,
     sent: reportDays(iso(now)).map(d => { const x = (((D.days.find(y => y.storeId === st.id && y.date === d) || {}).shifts || {})[shift]) || {}; return [d, x.done || 0, x.ok ? 1 : 0]; }),
     people: on.map(s => ({ ...row(s), m: old[s.id] ? Object.fromEntries(Object.entries(old[s.id]).filter(([k]) => k !== 'breach')) : { a: firstMark(D, s, date) } })), others: all.filter(s => !on.includes(s)).map(row), totals: Object.fromEntries(FORM.map(k => [k, sh && has(sh[k]) ? sh[k] : null])) }));
@@ -713,7 +813,7 @@ export function cleanReport(D, st, person, b, now) {
   try {
     const list = Object.entries(b.people || {}); if (!list.length || list.length > 300) return { error: 'people' };
     for (const [id, m] of list) {
-      const s = D.staff.find(x => x.id === id && x.storeId === st.id && x.active !== false); if (!s || !m || !MARKS[m.a]) return { error: 'people' };
+      const s = D.staff.find(x => x.id === id && x.storeId === st.id && x.active !== false && (!isSupport(x) || (old.people || {})[id])); if (!s || !m || !MARKS[m.a]) return { error: 'people' };
       const on = worked(m), was = (old.people || {})[id] || {};
       out[id] = { a: m.a, hrs: on ? n(m.hrs, 24) : null, ot: on ? n(m.ot, 12) : null, ...Object.fromEntries(['items', 'orders', 'defects', 'units', 'binErrors'].map(k => [k, on ? n(m[k], 1e6) : null])), latePct: on ? n(m.latePct, 100) : null, breach: !!(on && was.breach) };
     }
@@ -769,15 +869,43 @@ export const DOCS = [
   { id: 'aadhaar', name: 'Aadhaar copy', must: true }, { id: 'pan', name: 'PAN copy', must: true }, { id: 'photos', name: '2 passport photos', must: true }, { id: 'bank', name: 'Bank details', must: true },
   { id: 'address', name: 'Address proof' }, { id: 'education', name: 'Education certificates' }, { id: 'relieving', name: 'Last job: relieving letter and payslip' }, { id: 'uan', name: 'UAN and ESI numbers' }, { id: 'police', name: 'Police verification' },
 ];
-export const REQ = { leave: 'leave', advance: 'an advance', correction: 'an attendance correction', other: 'help' };
+export const REQ = { leave: 'leave', advance: 'an advance', correction: 'an attendance correction', other: 'help', resign: 'permission to leave the job' };
 export const ordinal = n => { n = num(n); const t = n % 100; return n + (t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); };
 export const addMonthsTo = (d, n) => { const x = toDate(d), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(day, daysIn(iso(x).slice(0, 7)))); return iso(x); };
 export const replyFor = (D, staffId, kind, ref) => (D.replies || []).filter(r => r.staffId === staffId && r.kind === kind && (ref === undefined || r.ref === ref)).sort((a, b) => b.ts - a.ts)[0];
-export function reqLine(q) { const d = q.data || {}; return d.type === 'leave' ? `${nice(d.from)}${d.to && d.to !== d.from ? ` to ${nice(d.to)}` : ''}, ${diffDays(d.from, d.to || d.from) + 1} day${d.to && d.to !== d.from ? 's' : ''}. ${d.text || ''}`.trim() : d.type === 'advance' ? `₹${fmt(num(d.amount))}. ${d.text || ''}`.trim() : d.type === 'correction' ? `${nice(d.from)}: ${d.text || ''}` : d.text || ''; }
+export function reqLine(q) { const d = q.data || {}; return d.type === 'leave' ? `${nice(d.from)}${d.to && d.to !== d.from ? ` to ${nice(d.to)}` : ''}, ${diffDays(d.from, d.to || d.from) + 1} day${d.to && d.to !== d.from ? 's' : ''}. ${d.text || ''}`.trim() : d.type === 'advance' ? `₹${fmt(num(d.amount))}. ${d.text || ''}`.trim() : d.type === 'correction' ? `${nice(d.from)}: ${d.text || ''}` : d.type === 'resign' ? `Wants ${nice(d.from)} to be the last day. ${d.text || ''}`.trim() : d.text || ''; }
 export const onLeave = (D, staffId, date) => (D.replies || []).find(q => q.staffId === staffId && q.kind === 'request' && q.status === 'yes' && q.data.type === 'leave' && date >= q.data.from && date <= (q.data.to || q.data.from));
 export const leaveUsed = (D, staffId, year) => sum((D.replies || []).filter(q => q.staffId === staffId && q.kind === 'request' && q.status === 'yes' && q.data.type === 'leave' && q.data.paid !== false && String(q.data.from).startsWith(year)).map(q => diffDays(q.data.from, q.data.to || q.data.from) + 1));
+/* ---------- rosters ----------
+   D.rosters['store_monday'] = {storeId, week, p: {person: {date: shift name, or 'O' for a weekly off}}, t: {person: when it last changed}, by, at, used}
+   A day that is not in the roster uses the person's usual shift and weekly off. */
+export const rosterOf = (D, storeId, date) => (D.rosters || {})[`${storeId}_${weekStart(date)}`] || null;
+export function shiftOn(D, s, date) {
+  const names = shiftsOf(storeOf(D, s.storeId)).map(x => x.name), r = isSupport(s) ? null : rosterOf(D, s.storeId, date), p = r && r.p && r.p[s.id], v = p && p[date];
+  if (v === 'O') return { shift: names.includes(s.shift) ? s.shift : Object.values(p).find(x => names.includes(x)) || s.shift || '', off: true, set: true }; if (v && names.includes(v)) return { shift: v, off: false, set: true };
+  return { shift: s.shift || '', off: has(s.off) && s.off !== '' && toDate(date).getDay() === num(s.off), set: false };
+}
+// Keeps only what may be saved: people of this store, days of this week, shifts of this store.
+export function cleanRoster(D, st, b, today) {
+  const week = String(b.week || ''), names = shiftsOf(st).map(x => x.name), out = {}; if (!/^\d{4}-\d\d-\d\d$/.test(week) || weekStart(week) !== week || week < addDays(weekStart(today), -7) || week > addDays(weekStart(today), 56)) return { error: 'week' };
+  const L = Object.entries(b.part || {}); if (!L.length || L.length > 400) return { error: 'people' };
+  for (const [id, c] of L) { const s = D.staff.find(x => x.id === id && x.storeId === st.id && x.active !== false && !isSupport(x)); if (!s || !c || typeof c !== 'object') return { error: 'people' }; out[id] = {}; for (const [d, v] of Object.entries(c)) { if (weekStart(d) !== week || !/^\d{4}-\d\d-\d\d$/.test(d) || !(v === null || v === 'O' || names.includes(v))) return { error: 'day' }; out[id][d] = v; } }
+  return { week, part: out };
+}
+// This week's roster also sets the usual shift and weekly off of everyone who has one shift all week.
+export function rosterMoves(D, st, today) {
+  const r = rosterOf(D, st.id, today), names = shiftsOf(st).map(x => x.name), out = {}; if (!r || !r.p || r.used === r.at) return null;
+  for (const id in r.p) { const s = staffOf(D, id), V = Object.entries(r.p[id]), on = V.filter(x => names.includes(x[1])), off = V.filter(x => x[1] === 'O'), one = new Set(on.map(x => x[1])); if (!s || on.length < 4 || one.size !== 1) continue; const o = { ...(s.shift !== on[0][1] ? { shift: on[0][1] } : {}), ...(off.length === 1 && num(s.off) !== toDate(off[0][0]).getDay() || (off.length === 1 && !has(s.off)) ? { off: String(toDate(off[0][0]).getDay()) } : {}) }; if (Object.keys(o).length) out[id] = o; }
+  return { key: `${st.id}_${r.week}`, moves: out };
+}
+// Everything a phone needs to show or change one week.
+export function rosterSheet(D, st, week, today) {
+  const w = weekStart(week || today), r = rosterOf(D, st.id, w) || {}, was = rosterOf(D, st.id, addDays(w, -7)) || {};
+  return JSON.parse(JSON.stringify({ week: w, store: st.name, storeId: st.id, shifts: shiftsOf(st), p: r.p || {}, by: r.by || null, at: r.at || 0, last: was.p || {}, people: D.staff.filter(s => s.storeId === st.id && s.active !== false && !isSupport(s)).map(s => ({ id: s.id, name: s.name, team: s.team, shift: s.shift || '', off: has(s.off) && s.off !== '' ? num(s.off) : null, ...(s.code ? { code: s.code } : {}) })) }));
+}
+
 // The mark a new report starts with, so approved leave and weekly offs fill themselves in.
-export const firstMark = (D, s, date) => { const l = onLeave(D, s.id, date); return l ? (l.data.paid === false ? 'A' : 'L') : has(s.off) && s.off !== '' && toDate(date).getDay() === num(s.off) ? 'O' : 'P'; };
+export const firstMark = (D, s, date) => { const l = onLeave(D, s.id, date); return l ? (l.data.paid === false ? 'A' : 'L') : shiftOn(D, s, date).off ? 'O' : 'P'; };
 
 /* ---------- comparing the shifts ----------
    One short row of numbers for each shift of each day, so a phone can add up any day, week or month by itself. */
@@ -808,13 +936,13 @@ export function addDaysOf(days, from, to) {
 export function readDate(v, today) {
   if (typeof v === 'number' && v > 40000 && v < 60000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5); return d.toISOString().slice(0, 10); }
   const t = String(v ?? '').trim(); let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/), y, mo, d;
-  if (m) [, y, mo, d] = m; else if ((m = t.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2,4})/))) [, d, mo, y] = m; else if ((m = t.match(/^(\d{1,2})[- ]([a-z]{3})[a-z]*[-, ]*(\d{2,4})?/i))) { d = m[1]; mo = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m[2].toLowerCase()) + 1; y = m[3] || today.slice(0, 4); } else return null;
+  if (m) [, y, mo, d] = m; else if ((m = t.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2,4})/))) [, d, mo, y] = m; else if ((m = t.match(/^(\d{1,2})[- ]([a-z]{3})[a-z]*[-, ]*(\d{2,4})?/i))) { d = m[1]; mo = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m[2].toLowerCase()) + 1; y = m[3]; if (!y) { const md = `${pad(mo)}-${pad(d)}`, now = Number(today.slice(0, 4)); y = `${now}-${md}` > addDays(today, 7) ? now - 1 : now; } } else return null;
   y = Number(y); if (y < 100) y += 2000; mo = Number(mo); d = Number(d); if (mo < 1 || mo > 12 || d < 1 || d > daysIn(`${y}-${pad(mo)}`)) return null; return `${y}-${pad(mo)}-${pad(d)}`;
 }
 export function readBulk(D, st, rows, today, opt = {}) {
   rows = rows.map(r => r.map(c => (c == null ? '' : c))).filter(r => r.some(c => String(c).trim() !== ''));
   const at = rows.slice(0, 25).findIndex(r => r.some(c => /^(report |shift )?date$|^day$/.test(norm(c)))); if (at < 0) return { reports: [], error: 'date' };
-  const head = rows[at].map(c => norm(c)), dc = head.findIndex(h => /^(report |shift )?date$|^day$/.test(h)), sc = head.findIndex(h => /^shift( name)?$/.test(h)), list = D.staff.filter(s => s.storeId === st.id && s.active !== false), names = shiftsOf(st).map(x => x.name), out = {}, bad = [], unknown = new Set();
+  const head = rows[at].map(c => norm(c)), dc = head.findIndex(h => /^(report |shift )?date$|^day$/.test(h)), sc = head.findIndex(h => /^shift( name)?$/.test(h)), list = D.staff.filter(s => s.storeId === st.id && s.active !== false && !isSupport(s)), names = shiftsOf(st).map(x => x.name), out = {}, bad = [], unknown = new Set();
   const base = readTable(list, rows.slice(at), opt), nc = base.cols && base.cols.name != null && base.cols.name >= 0 ? base.cols.name : -1, who = opt.who || {}, find = v => (who[norm(v)] && list.find(s => s.id === who[norm(v)])) || matchStaff(list, v);
   const total = head.map(h => (SHIFT.find(([re]) => re.test(h)) || [])[1]);
   let last = null;
@@ -845,21 +973,22 @@ export function buildFeeds(D, today) {
     for (const { date, name, sh } of eachShift(D, st.id, `${months[1]}-01`, today)) { const sc = scoreShift(D, st, name, sh); for (const [id, m] of people(sh)) if (m.a) (marks[id] ??= {})[date] = ownDay(st, name, m, staffOf(D, id), sc[id]); }
     // A shift incharge also gets every shift's numbers to compare, and their own team's scores and attendance. Never anyone's pay.
     const lead = D.staff.some(s => s.storeId === st.id && s.active !== false && s.team === 'si') ? { names: shiftsOf(st).map(x => x.name), days: shiftDays(D, st, weekStart(`${months[1]}-01`), today) } : null;
-    const crewOf = name => D.staff.filter(p => p.storeId === st.id && p.active !== false && p.team !== 'si' && (!p.shift || p.shift === name)).sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name)).map(p => [p.name, p.team, marks[p.id] || {}]);
-    for (const s of D.staff.filter(s => s.storeId === st.id && s.active !== false)) {
-      const shift = shiftsOf(st).find(x => x.name === s.shift) || shiftsOf(st)[0], L = (D.letters || {})[s.id], got = L && replyFor(D, s.id, 'letter', L.id);
+    const crewOf = name => D.staff.filter(p => p.storeId === st.id && p.active !== false && p.team !== 'si' && !isSupport(p) && (n => !n || n === name)(shiftOn(D, p, today).shift)).sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name)).map(p => [p.name, p.team, marks[p.id] || {}]);
+    for (const s of D.staff.filter(s => s.storeId === st.id && s.active !== false && !isSupport(s))) {
+      const shift = shiftsOf(st).find(x => x.name === s.shift) || shiftsOf(st)[0], day0 = shiftOn(D, s, today), now0 = shiftsOf(st).find(x => x.name === day0.shift) || shift, ros = [w0, addDays(w0, 7)].map(w => [w, rosterOf(D, st.id, w)]).filter(([, r]) => r && r.p && r.p[s.id]).map(([w, r]) => ({ w, at: (r.t || {})[s.id] || r.at, c: Array.from({ length: 7 }, (_, i) => r.p[s.id][addDays(w, i)] || '') })), L = (D.letters || {})[s.id], got = L && replyFor(D, s.id, 'letter', L.id);
       const r1 = x => Math.round(x * 10) / 10;
       const card = (g, r, fixed) => { const wins = g.rows.filter(x => x.wins), full = wins.length >= g.prizes.length, need = full && wins.length ? wins[wins.length - 1].avg : num(cfg.minScore), sure = fixed && fixed.rows.find(x => x.id === s.id);
         return { rank: r.rank, of: g.rows.length, avg: r1(r.avg), shifts: r.shifts, wins: r.wins, why: r.why, ...(r.goal ? { goal: r.goal.map(x => [x[0], x[1], x[2], x[3] ? 1 : 0, x[4]]), miss: r.miss ? 1 : 0 } : {}), group: [g.team, g.shift], prizes: g.prizes, amount: fixed ? (sure ? sure.amount : 0) : r.amount, prize: g.prizes[Math.min(wins.length, g.prizes.length - 1)] || 0, gap: r.wins || r.other ? 0 : Math.max(0, r1(need - r.avg)), top: wins.map(x => [x.name, r1(x.avg), x.id === s.id ? 1 : 0, x.amount]), parts: Object.entries(r.parts).map(([k, p]) => [k, r1(p.val / r.shifts), Math.round(p.max / r.shifts)]) }; };
       // Their best list first: the one they win, or their own team's. A night packer also sees the other one.
       const mine = (groups, fixed) => { const L = groups.map(g => [g, g.rows.find(r => r.id === s.id)]).filter(x => x[1]).sort((a, b) => b[1].amount - a[1].amount || b[1].own - a[1].own); if (!L.length) return null; const sure = fixed && fixed.rows.find(x => x.id === s.id); return { ...card(...L[0], fixed), ...(L[1] ? { also: card(...L[1], null) } : {}), ...(fixed ? { fixed: fixed.at, paid: sure ? (fixed.paid || {})[s.id] || 0 : 0 } : {}) }; };
       out[s.id] = JSON.parse(JSON.stringify({
-        id: s.id, name: s.name, team: s.team, job: s.job || TEAM_ONE[s.team], shift: shift.name, time: [shift.start, shift.end], store: st.name, storeId: st.id, off: has(s.off) && s.off !== '' ? num(s.off) : null, joined: s.joined || '', confirmed: !!s.confirmed,
-        ...(s.team === 'si' ? { lead: { ...lead, crew: crewOf(shift.name), targets: (({ orders, ipp, ontime, defects }) => ({ orders, ipp, ontime, defects }))(targets(st)) } } : {}),
+        id: s.id, name: s.name, team: s.team, job: s.job || TEAM_ONE[s.team], shift: now0.name, home: shift.name, time: [now0.start, now0.end], ...(day0.set ? { offNow: day0.off } : {}), ...(ros.length ? { ros } : {}), hours: Object.fromEntries(shiftsOf(st).map(x => [x.name, [x.start, x.end]])), store: st.name, storeId: st.id, off: has(s.off) && s.off !== '' ? num(s.off) : null, joined: s.joined || '', confirmed: !!s.confirmed,
+        ...(s.team === 'si' ? { lead: { ...lead, ros: [w0, addDays(w0, 7)].filter(w => rosterOf(D, st.id, w)), crew: crewOf(now0.name), targets: (({ orders, ipp, ontime, defects }) => ({ orders, ipp, ontime, defects }))(targets(st)) } } : {}),
         ipp: targets(st).ipp, days: marks[s.id] || {}, terms: (p => (num(p.amount) ? { ...rateOn(p, today), att: attOf(cfg, rateOn(p, today)), next: ratesOf(p).filter(r => r.from > today).map(r => [r.from, num(r.amount)])[0] || null } : null))(D.pay[s.id] || {}), week: W.map(([w, g, x]) => ({ from: w, ...(mine(g, x) || { none: 1 }) })),
         months: Object.fromEntries(months.map((m, i) => { const p = P[i].rows.find(r => r.id === s.id); return [m, { pay: p ? { base: p.base, cut: p.cut, att: p.att || 0, attLost: p.attLost || 0, day: p.day || 0, ot: p.ot, incentive: p.incentive, incPaid: p.incPaid || 0, weeks: p.weeks || [], extra: p.extra || 0, extraName: p.extraName || '', bonus: p.bonus || 0, less: p.less || 0, lessName: p.lessName || '', fine: p.fine || 0, notes: p.notes || '', gross: p.gross, pf: p.pf, esi: p.esi, pt: p.pt || 0, advance: p.advance, net: p.net, rate: p.rate, mode: p.mode, at: p.at, ...(p.rates ? { rates: p.rates } : {}) } : null, final: !!P[i].shut, paid: (P[i].shut && (P[i].shut.paid || {})[s.id]) || null }]; })),
         warnings: D.warnings.filter(w => w.staffId === s.id && !w.cleared).sort((a, b) => a.date.localeCompare(b.date)).map(w => ({ id: w.id, type: w.type, date: w.date, note: w.note || '' })),
         letter: L && L.sentAt ? { id: L.id, sentAt: L.sentAt, fields: L.fields, done: got ? got.ts : null } : null,
+        ...(x => (x ? { exit: { how: x.how, on: x.on, need: x.need, served: x.served, absent: x.absent, due: x.due, last: x.last || '' } } : {}))(exitOf(D, s, today)), notice: noticeDays(D, s, today).days,
         docs: s.docs || {}, leave: { of: num(cfg.casual), used: leaveUsed(D, s.id, today.slice(0, 4)) },
         ...(cfg.letter && cfg.letter.owner ? { owner: cfg.letter.owner } : {}),
         ...(RANKED.includes(s.team) ? (g => (g ? { target: { by: g.by === 'shift' ? 'shift' : 'week', list: GOALS[s.team].filter(([k]) => has(g[k])).map(([k, kind]) => [k, kind === 'sum' ? Math.ceil(num(g[k]) * (s.team === 'packer' ? splitOf(st, shift.name) ?? 1 : 1) - 1e-9) : num(g[k]), kind]) } } : {}))(goalFor(D, st, s.team === 'si' ? 'All shifts' : shift.name, s.team, w0)) : {}),
@@ -869,5 +998,5 @@ export function buildFeeds(D, today) {
   }
   return out;
 }
-export const noticeFor = (n, f) => { const t = n.to || {}; return (!t.staffId || t.staffId === f.id) && (!t.storeId || t.storeId === f.storeId) && (!t.team || t.team === f.team) && (!t.shift || t.shift === f.shift); };
-export const audience = (D, to) => D.staff.filter(s => s.active !== false && noticeFor({ to }, { id: s.id, storeId: s.storeId, team: s.team, shift: s.shift }));
+export const noticeFor = (n, f) => { const t = n.to || {}; return (!t.staffId || t.staffId === f.id) && (!t.storeId || t.storeId === f.storeId) && (!t.team || t.team === f.team) && (!t.shift || t.shift === (f.home || f.shift)); };
+export const audience = (D, to) => D.staff.filter(s => s.active !== false && !isSupport(s) && noticeFor({ to }, { id: s.id, storeId: s.storeId, team: s.team, shift: s.shift }));

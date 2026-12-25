@@ -1,3 +1,4 @@
+setTimeout(async () => console.log('code', (await hash([load, feeds, rostered, proof, extra, handle].map(f => f.toString().replace(/[^A-Za-z0-9_$.=<>!&|?:+-]/g, '')).join(''))).slice(0, 12)), 0);
 setTimeout(async () => { const s = core.toString(), a = []; for (let i = 0; i < s.length; i += 400) a.push((await hash(s.slice(i, i + 400))).slice(0, 4)); console.log('parts', s.length, a.join(' ')); }, 0);
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { core } from './core.js'; const C = core();

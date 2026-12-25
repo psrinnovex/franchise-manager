@@ -29,6 +29,12 @@ const join = body => call({ code, ...body });
 // Photos and files go straight to the closed folder through a one-time link that the service gives.
 const proof = proofBox(call, (path, token, blob, type) => sb.storage.from('proof').uploadToSignedUrl(path, token, blob, { contentType: type }));
 
+// The help desk: every write goes through a rule in the database that knows who is asking.
+const deskOf = db => ({
+  open: async q => { const { data, error } = await sb.rpc('help_open', { q }); if (error) console.warn(error); return error ? '' : data; }, say: async (ticket, words, state) => { const { data, error } = await sb.rpc('help_say', { ticket, words, state }); if (error) console.warn(error); return error ? { error: 'net' } : data; },
+  seen: ticket => sb.rpc('help_seen', { ticket }).then(() => {}, () => {}), drop: ticket => call({ do: 'help-del', ticket }), thread: (t, run) => db.thread(t, run),
+});
+
 /* ---------- staff: Staff ID and password ---------- */
 const eye = () => { const b = $('#o-eye'), p = $('#o-pass'); b.onclick = () => { const on = p.type === 'password'; p.type = on ? 'text' : 'password'; b.textContent = t(on ? 'lhide' : 'lshow'); p.focus(); }; };
 const passBox = (label, auto) => `<label>${label}<span class="mpw"><input id="o-pass" type="password" autocomplete="${auto}" autocapitalize="none" spellcheck="false" required><button type="button" id="o-eye">${t('lshow')}</button></span></label>`;
@@ -86,11 +92,11 @@ async function logout() { await Promise.race([seen('out'), new Promise(r => setT
 let uid = '';
 async function enter() {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return welcome();
-  uid = session.user.id; const who = () => sb.from('members').select('role,staff_id,must_change').eq('user_id', session.user.id).maybeSingle();
+  uid = session.user.id; const who = () => sb.from('members').select('role,staff_id,must_change,level').eq('user_id', session.user.id).maybeSingle();
   const { data: m, error } = await who();
   if (error) { door('team-other', t('jhead'), `<section><p class="mtip" style="margin-inline:0">${t('jnet')}</p><button class="mbtn" id="o-again">${t('jgo')}</button></section>`); $('#o-again').onclick = enter; return; }
   if (!m) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return welcome(); }
-  if (m.role === 'owner') return owner();
+  if (m.role === 'owner') return owner(null, who, m.level);
   if (m.must_change) return newPassword();
   if (app !== 'owner') return staff(m.staff_id, who);
   const boss = await sb.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle();
@@ -102,9 +108,9 @@ async function enter() {
 async function staff(id, who) {
   staffMode(true); seen(fresh1 ? 'in' : 'open');
   const { me, openMe, refreshMe } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
-  const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
+  const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
-  me.logout = logout; me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
+  me.logout = logout; me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
   let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; } else refreshMe(); };
   // At the start of a new week or month, or after an update of the app, the record is worked out again.
   let asked = 0; const stale = f => { return !f || !f.rules || !f.rules.prizes || !f.months[C.monthOf(C.iso(new Date()))] || (f.week[0] || {}).from !== C.weekStart(C.iso(new Date())); };
@@ -114,16 +120,19 @@ async function staff(id, who) {
   db.collection('notices').onSnapshot(s => { me.notices = s.docs.map(d => ({ ...d.data(), id: d.id })); paint('notices'); });
   db.doc('policy/rules').onSnapshot(s => { const p = s.exists ? s.data() : null; me.policy = p && p.v ? p : null; paint('policy'); });
   db.collection('replies').onSnapshot(s => { me.replies = s.docs.map(d => ({ ...d.data(), id: d.id })); paint('replies'); });
+  db.collection('tickets').onSnapshot(s => { me.tickets = s.docs.map(d => ({ ...d.data(), id: d.id })).filter(t => t.kind === 'ask' && t.staffId === id); paint('tickets'); });
   setInterval(() => document.hidden || check(), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(); renew(); } });
 }
 
 /* ---------- the owner's app, and the same app for one store's manager ---------- */
-async function owner(boss, who) {
+async function owner(boss, who, level) {
   staffMode(false); seen(fresh1 ? 'in' : 'open'); root.innerHTML = '';
   const { box, daysFrom } = await import('./data.js'), { confirm, render, A, today, open, copy } = await import('./ui.js'), C = await import('./core.js');
   let list = {}; const load = async () => { const { data } = await sb.rpc('access_list'); if (data) { list = Object.fromEntries(data.map(x => [x.staff_id, x])); render(); } };
   const day = x => new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  box.saveFile = saveBlob; let gone = false;
+  box.saveFile = saveBlob; let gone = false; box.view = !boss && level === 'view'; document.body.classList.toggle('look', box.view);
+  // When another owner changes what this one may do, the app opens again with it.
+  if (!boss) { const same = async () => { const { data, error } = await who(); if (!error && (!data || data.level !== level)) location.reload(); }; setInterval(() => document.hidden || same(), 60000); document.addEventListener('visibilitychange', () => document.hidden || same()); }
   if (boss) {
     box.admin = false; box.me = { id: boss, get name() { return (C.staffOf(box.D, boss) || {}).name || ''; } }; document.body.classList.add('manager'); let wait; const push = () => { clearTimeout(wait); wait = setTimeout(async () => { const r = await call({ do: 'refresh', now: 1 }); if (r.error) wait = setTimeout(push, 20000); }, 1200); };
     box.touchLater = push; const still = async () => { if (gone) return; const { data, error } = await who(), m = !error && data && !data.must_change && (await sb.from('docs').select('id').eq('coll', 'managers').eq('id', boss).eq('gone', false).maybeSingle()); if (!error && (!m || (!m.error && !m.data))) { gone = true; logout(); } }; setInterval(() => document.hidden || still(), 60000); document.addEventListener('visibilitychange', () => document.hidden || still());
@@ -155,8 +164,11 @@ async function owner(boss, who) {
       if (has(id)) confirm(`Make a new password for ${s.name}? The old one stops, and their phone is logged out.`, 'Make it', go); else go(); },
     many: async ids => { const ok = []; let bad = ''; for (const [i, id] of ids.entries()) { toast(`Making login ${i + 1} of ${ids.length}`); const x = await make(id); if (x.ok) ok.push(id); else { bad = why(x.error); if (x.error === 'net' || x.error === 'owner') break; } } await load(); if (bad) toast(`${ok.length} of ${ids.length} made. ${bad}`, true); else $('#toast').hidden = true; showLogins(ok); } };
   A.endlogin = el => confirm('Stop their login? Their phone is logged out within a minute, and nothing more reaches it.', 'Stop login', async () => { const { error } = await sb.rpc('end_login', { person: el.dataset.id }); toast(error ? 'It did not work. Try again.' : 'Their login has stopped', !!error); if (!error) fresh.delete(el.dataset.id); load(); });
-  window.STORE_DB = connect(sb, { colls: boss ? ['stores', 'staff', 'replies', 'ids', 'managers', 'settings', 'days'] : ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'policy', 'settings', 'handled', 'days'], days: daysFrom(today()), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = 'No internet. You are looking at the last saved numbers.'; } });
-  box.install = install; box.uid = uid; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
+  window.STORE_DB = connect(sb, { colls: boss ? ['stores', 'staff', 'replies', 'ids', 'managers', 'settings', 'days', 'pay', 'advances', 'papers', 'final', 'tickets', 'rosters', 'notices'] : ['papers', 'final', 'tickets', 'rosters', 'stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'policy', 'settings', 'handled', 'days'], days: daysFrom(today()), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = 'No internet. You are looking at the last saved numbers.'; } });
+  box.cloud.desk = deskOf(window.STORE_DB); box.cloud.roster = (store, week, part) => call({ do: 'roster-save', store, week, part });
+  box.cloud.owner = { list: async () => { const { data, error } = await sb.rpc('owner_list'); return error ? [] : data; }, set: async (who, lvl) => !(await sb.rpc('owner_level', { who, lvl })).error,
+    // The link holds a random code. Only its fingerprint is kept, so the link cannot be read back later.
+    link: async lvl => { const b = crypto.getRandomValues(new Uint8Array(32)), c = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(x => x.toString(16).padStart(2, '0')).join(''), { error } = await sb.rpc('owner_link', { h, lvl }); return error ? '' : `${location.origin}/owner#join=${c}`; } }; box.install = install; box.uid = uid; await import('./app.js'); repaint = render; load(); setInterval(() => document.hidden || load(), 60000);
   const see = A.person; A.person = el => { see(el); load(); };
 }
 sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT' && document.body.dataset.in) location.reload(); });
