@@ -65,7 +65,7 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   D.staff = [{ id: 'a', name: 'A', team: 'si', storeId: 'x', shift: 'Morning', off: 3, joined: '2026-09-24' }, { id: 'b', name: 'B', team: 'packer', storeId: 'x', shift: 'Morning' }]; D.pay.a = { mode: 'monthly', amount: 25000 }; D.pay.b = { mode: 'monthly', amount: 24999 };
   assert.equal(C.payrollRow(D, D.staff[0], '2026-11', '2026-11-30', 0).pt, 200); assert.equal(C.payrollRow(D, D.staff[0], '2027-02', '2027-02-28', 0).pt, 300); assert.equal(C.payrollRow(D, D.staff[1], '2026-11', '2026-11-30', 0).pt, 0);
   D.replies = [{ id: 'q', staffId: 'b', kind: 'request', status: 'yes', ts: 1, data: { type: 'leave', from: '2026-12-24', to: '2026-12-25' } }];
-  assert.equal(C.firstMark(D, D.staff[0], '2026-12-23'), 'O'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-24'), 'L'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-26'), 'P'); assert.equal(C.leaveUsed(D, 'b', '2026'), 2);
+  assert.equal(C.firstMark(D, D.staff[0], '2026-12-23'), 'O'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-24'), 'L'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-26'), 'P'); assert.deepEqual((({ L, U }) => [L, U])(C.attendance(D, 'b', '2026-12-24', '2026-12-25')), [0, 0]);
   assert.equal(C.addMonthsTo('2026-11-30', 3), '2027-02-28'); assert.ok(C.signals({ ...D, tasks: [] }, new Date(2026, 11, 20)).some(x => x.rule === 'probation')); }
 // 7. A person's feed holds only their own pay, and other people appear by name only on the winners board
 { const now = new Date(2026, 11, 24, 20, 45), D = sample(now), F = C.buildFeeds(D, '2026-12-24'), ids = Object.keys(F); assert.equal(ids.length, D.staff.length);

@@ -25,8 +25,10 @@ async function load(admin, C, store) {
   const [a, rep] = await Promise.all([docs(q => q.in('coll', [...LISTS, ...MAPS, 'settings'])), all(() => admin.from('shared').select('coll,id,data').eq('coll', 'replies').eq('gone', false).in('data->>kind', ['letter', 'request']).order('id'))]);
   for (const r of a) { if (MAPS.includes(r.coll)) D[r.coll][r.id] = r.data; else if (r.coll === 'settings') { if (r.id === 'app') D.cfg = r.data; } else D[r.coll].push({ ...r.data, id: r.id }); }
   D.replies = rep.map(r => ({ ...r.data, id: r.id })); D.cfg = C.mergeCfg(D.cfg);
-  D.days = (await docs(q => q.eq('coll', 'days').eq('data->>storeId', store).gte('data->>date', C.daysFrom(C.iso(now), D.cfg)))).map(r => ({ ...r.data, id: r.id }));
   D.stores = D.stores.filter(s => s.id === store); D.staff = D.staff.filter(s => s.storeId === store);
+  // Paid leave that was not used is kept, so the days go back to the first salary month that is not closed.
+  const from = [C.daysFrom(C.iso(now), D.cfg), C.leaveFrom(D, C.iso(now))].filter(Boolean).sort()[0];
+  D.days = (await docs(q => q.eq('coll', 'days').eq('data->>storeId', store).gte('data->>date', from))).map(r => ({ ...r.data, id: r.id }));
   return { D, now, st: D.stores[0] };
 }
 const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v), same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
