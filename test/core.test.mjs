@@ -2,7 +2,7 @@ import * as C from '../app/js/core.js';
 import { sample } from '../app/js/sample.js';
 import assert from 'node:assert/strict';
 const near = (a, b, e = 0.51) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
-const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, letters: {}, replies: [], cfg: C.mergeCfg({ divisor: 'month', attBonus: 0 }) });
+const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, letters: {}, replies: [], cfg: C.mergeCfg({ cuts: true, divisor: 'month', attBonus: 0 }) });
 
 // 1. Packer scores by hand: A 960 items/8h = 120 IPP, 50 orders, 0 wrong. B 720/8 = 90 IPP, 40 orders, 2 wrong (2.78 per 1000)
 { const D = base();

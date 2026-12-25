@@ -13,11 +13,13 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 ## Staff logins
 
-An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never saved. If someone forgets theirs, the owner taps New password.
+An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
 - Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql` and `007-roster-view-owner.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
+
+Each person's page has the mobile number, copy buttons for the Staff ID and the first password, and a WhatsApp button. It opens the owner's own WhatsApp on that person's chat with the message written; the owner taps send. WhatsApp links cannot carry a file, so the message has the link to `/store-staff.apk`. Put the signed Staff app in `online/web/store-staff.apk`; `online/build.sh` copies it to the site. Without that file the message has the web link only.
 
 ## Who sees what
 

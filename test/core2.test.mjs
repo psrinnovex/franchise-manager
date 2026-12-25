@@ -1,6 +1,6 @@
 // Each person's own salary, raises, reading sheets and photos, reports from incharges, PAN and bank checks.
 import * as C from '../app/js/core.js'; import assert from 'node:assert/strict'; let n = 0; const t = (name, f) => { f(); n++; console.log('ok  ', name); };
-const cfg = C.mergeCfg({ ptOn: false, attBonus: 0 }), st = { id: 'A', name: 'Kondapur', active: true, shifts: C.DEFAULT_SHIFTS };
+const cfg = C.mergeCfg({ cuts: true, ptOn: false, attBonus: 0 }), st = { id: 'A', name: 'Kondapur', active: true, shifts: C.DEFAULT_SHIFTS };
 const P = (id, name, team, shift = 'Morning', x = {}) => ({ id, name, team, shift, storeId: 'A', active: true, joined: '2026-01-01', ...x });
 const mk = o => ({ stores: [st], staff: [P('r', 'Ravi Kumar', 'packer'), P('a', 'Anjali Rao', 'packer', 'Morning', { code: 'ZP1002' }), P('m', 'Manoj P', 'putaway'), P('s', 'Suresh Babu', 'si'), P('e', 'Esha', 'packer', 'Evening')], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, ids: {}, policy: null, cfg, ...o });
 const day = (d, ppl, x = {}) => ({ id: 'A_' + d, storeId: 'A', date: d, proof: { Morning: [{ p: 'x' }] }, shifts: { Morning: { done: 1, orders: 100, people: ppl, ...x } } }), row = (D, id, m = '2026-11') => C.payrollRow(D, D.staff.find(s => s.id === id), m, null, 0);

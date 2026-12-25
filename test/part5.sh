@@ -5,4 +5,6 @@ fr; for t in new.py new2.py attack4.mjs attack5.mjs pick.py nav.py; do go $t; do
 fr; for t in new.py new2.py new4.py new3.py; do go $t; done; echo "== attack3"; SI=incharge-pass-1 M=manager-pass-1 node attack3.mjs > /tmp/log.attack3 2>&1; grep -v "$F" /tmp/log.attack3 | tail -3 | cut -c1-400
 fr; for t in new.py new2.py new5.py; do go $t; done
 fr; for t in new.py new2.py new6.py; do go $t; done
+fr; for t in new.py new2.py new7.py; do go $t; done
+fr; for t in new.py new2.py new8.py; do go $t; done
 for t in attack.mjs attack2.mjs real.start.py two.py apps.py; do fr; go $t; done; echo PART5 DONE
