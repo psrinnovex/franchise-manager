@@ -3,12 +3,12 @@ import * as C from './core.js';
 import { box, put, remove, newId } from './data.js';
 import { exitChip, onNotice } from './leave.js';
 import { supportForm } from './support.js';
-import { rosterNote } from './rosters.js';
+import { rosterCard } from './rosters.js';
 import { readPeople, cellsOf, peopleText, countText, needsLogin, WHY } from './readpeople.js';
 import { V, A, ui, esc, inr, n0, n1, day, dayName, ic, stores, scope, oneStore, empty, message, form, open, close, confirm, go, render, save, toast, today, seg, team, monthSelect, monthName, plural, opt, hint, tabs, paged, search, cheer } from './ui.js';
 
 const TABS = [['rank', 'Ranking'], ['attend', 'Attendance'], ['list', 'People'], ['warn', 'Warnings']];
-V.staff = () => { if (!box.admin && ui.staffTab === 'warn') ui.staffTab = 'rank'; return `<div class="wrap"><div class="tabs">${seg('stafftab', box.admin ? TABS : TABS.slice(0, 3), ui.staffTab)}</div>${{ rank, attend, list, warn }[ui.staffTab]()}</div>`; };
+V.staff = () => { if (!box.admin && ui.staffTab === 'warn') ui.staffTab = 'rank'; return `<div class="wrap"><div class="tabs">${seg('stafftab', box.admin ? TABS : TABS.slice(0, 3), ui.staffTab)}</div>${ui.staffTab === 'warn' ? '' : rosterCard()}${{ rank, attend, list, warn }[ui.staffTab]()}</div>`; };
 A.stafftab = el => { ui.staffTab = el.dataset.v; render(true); };
 
 /* ---------- ranking and weekly incentives ---------- */
@@ -65,7 +65,7 @@ function list() {
   return `<section class="sec"><div class="head"><h1>${plural(on.length, 'person').replace('persons', 'people')}</h1></div><div class="quick"><button data-do="addstaff"><span class="ic1 v">${ic('plus')}</span>Add one</button><button data-do="bulk"><span class="ic1 b">${ic('staff')}</span>Add many</button>${box.admin ? `<button data-do="nav" data-v="pays"><span class="ic1 g">${ic('wallet')}</span>Salaries</button>` : `<button data-do="nav" data-v="details"><span class="ic1 p">${ic('lock')}</span>PAN and bank</button>`}</div></section>
   ${on.length ? `<div class="fbar" style="margin-top:18px">${search('pfind', 'pfind', ui.find, 'Search a name')}<select class="in" id="pteam" data-ch="pteam" aria-label="Show">${opt('', 'Everyone', t)}${C.TEAMS.map(x => opt(x, C.TEAM_NAME[x], t)).join('')}${names.map(n => opt(n, `${n} shift`, t)).join('')}</select></div>
   <div data-list="people">${P.rows.length ? sts.map(s => { const x = P.rows.filter(p => p.storeId === s.id); return x.length ? `${sts.length > 1 ? `<h2 style="margin:16px 0 10px">${esc(s.name)} <span class="mut" style="font-weight:400">${sorted.filter(p => p.storeId === s.id).length}</span></h2>` : ''}<div class="list people">${x.map(line).join('')}</div>` : ''; }).join('') : empty('Nobody found', 'Try another name or choose Everyone.')}${P.nav}</div>` : empty('No staff yet', box.admin ? 'Paste or upload your whole list at once: name, work type, monthly pay, mobile.' : 'Paste or upload your whole list at once: name, work type, mobile.')}
-  <div class="tiles" style="margin-top:18px"><button data-do="nav" data-v="roster"><span class="ic1 b">${ic('calendar')}</span><b>Roster</b><span class="mut">${rosterNote()}</span></button><button data-do="nav" data-v="support"><span class="ic1 g">${ic('shield')}</span><b>Housekeeping, security</b><span class="mut">${sup.length ? `${sup.length} here, no app` : 'Add them here'}</span></button><button data-do="nav" data-v="exits"><span class="ic1 o">${ic('calendar')}</span><b>Leaving and left</b><span class="mut">${lv0 ? `${lv0} leaving, ` : ''}${off.length} left</span></button></div>`;
+  <div class="tiles" style="margin-top:18px"><button data-do="nav" data-v="support"><span class="ic1 g">${ic('shield')}</span><b>Housekeeping, security</b><span class="mut">${sup.length ? `${sup.length} here, no app` : 'Add them here'}</span></button><button data-do="nav" data-v="exits"><span class="ic1 o">${ic('calendar')}</span><b>Leaving and left</b><span class="mut">${lv0 ? `${lv0} leaving, ` : ''}${off.length} left</span></button></div>`;
 }
 A.pfind = el => { ui.find = el.value; render(true); }; A.pteam = el => { ui.ft = el.value; render(true); };
 const allShifts = () => [...new Set(stores().flatMap(s => C.shiftsOf(s).map(x => x.name)))];
@@ -102,7 +102,7 @@ A.addstaff = () => (stores().length ? staffForm(null) : toast('Add a store first
 A.editstaff = el => staffForm(C.staffOf(box.D, el.dataset.id));
 /* Many people at once, pasted or from a file. The headings say which column is the name, the work type, the pay and the mobile
    number, and what was understood is shown before it is saved. The shift is not asked for: it comes from the roster. */
-A.bulk = () => {
+A.bulk = (el, ready) => {
   if (!stores().length) return toast('Add a store first', true);
   const names = () => { const s = C.storeOf(box.D, document.getElementById('f-storeId').value); return C.shiftsOf(s).map(x => x.name); }, read = rows => readPeople(rows, { today: today(), shifts: names() }), people = n => plural(n, 'person').replace('persons', 'people'), own = L => L.map(p => (!box.admin && p.bad === 'pay' ? { ...p, bad: null } : p));
   form({ title: 'Add many people', intro: `Upload an Excel or CSV file, or paste a list with headings: Name, Work type, ${box.admin ? 'Monthly pay, ' : ''}Mobile. Shifts come from the roster.${box.cloud ? ' Then you get each person’s Staff ID and first password to copy.' : ''}`,
@@ -115,6 +115,7 @@ A.bulk = () => {
   const text = document.getElementById('f-text'), l = document.createElement('label'), said = document.createElement('p'); l.className = 'btn'; l.tabIndex = 0; l.style.justifySelf = 'start'; l.innerHTML = 'Upload Excel or CSV<input type="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt" hidden>'; said.className = 'sm w'; said.style.marginTop = '6px'; said.id = 'bk-said'; said.setAttribute('role', 'status'); text.closest('label').after(l, said); text.spellcheck = false;
   // Says at once how the list was understood, so a wrong heading is seen before anything is saved.
   const tell = () => { const X = read(cellsOf(text.value)), L = own(X.people), bad = L.filter(p => p.bad), by = Object.keys(WHY).map(k => [k, bad.filter(p => p.bad === k).length]).filter(x => x[1]); said.innerHTML = !L.length ? '' : `<b class="${bad.length ? '' : 'good'}">${people(L.length)}</b>: ${esc(countText(L) || 'no work type yet')}.${by.map(([k, n]) => `<br><b class="fix">${n}: ${WHY[k]}</b>`).join('')}${X.shift ? '<br><span class="mut">The shift column is left out. Shifts come from the roster.</span>' : ''}`; };
+  if (typeof ready === 'string') { text.value = ready; text.style.minHeight = `${Math.min(300, 40 + 26 * ready.split('\n').length)}px`; tell(); }
   text.addEventListener('input', tell); document.getElementById('f-storeId').addEventListener('change', tell);
   l.querySelector('input').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return; let T; try { T = await (await import('./sheet.js')).fileTables(f); } catch (x) { return toast(x && x.kind === 'old' ? 'This is an old Excel file. Save it as .xlsx or CSV first.' : 'That file could not be opened.', true); }

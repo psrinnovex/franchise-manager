@@ -49,7 +49,10 @@ An owner adds a person, and the `join` service makes a Staff ID and a first pass
 
 ## Rosters
 
-- A shift incharge or manager uploads the week (Excel, CSV, PDF, photo) or taps it in. `readroster.js` reads it, `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
+- Staff, Upload roster: one photo or file for each shift (a Zepto screenshot, a photo, Excel, CSV or PDF), or all of them at once. Every name in it gets that shift for the week. An owner with full control, the store's manager and a shift incharge can do it. It can also be tapped in by hand.
+- `readshift.js` reads one shift: names, employee codes, roles, and the weekly offs when the days are there. `readroster.js` reads a whole week in one file. `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
+- A name counts only when it fits one person and nobody else is close. Anything else is asked, and the answer is kept on that phone. One person in two shifts must be settled before saving. A day that is over and already in the roster is not changed.
+- The photos are kept in the private folder `proof/roster/store/week`. The file name says the shift, the time and who added it, so there is no list in the database. `test/attack7.mjs` tries to break who may see them.
 - Each person whose days changed gets a message in the Staff app. Attendance starts with the roster.
 
 ## Housekeeping and security
