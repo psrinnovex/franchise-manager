@@ -28,14 +28,14 @@ export function readAtt(rows, today) {
     if (!r.some(c => String(c ?? '').trim() !== '')) return; const name = String(get(r, 'name')).replace(/\s+/g, ' ').trim(), code = String(get(r, 'code')).trim(), d = C.readDate(get(r, 'day'), today);
     if (!name && !code) return; if (/^(grand )?total/i.test(name)) return; if (!d) { bad.push(at + i + 2); return; }
     const x = { d, name, code, joined: C.readDate(get(r, 'joined'), today) || '', role: String(get(r, 'role')).trim(), active: !/in ?active|left|exit|resign|terminat/i.test(get(r, 'active')), z: String(get(r, 'z')).trim(), pay: C.has(get(r, 'pay')) ? C.num(get(r, 'pay')) : null, h: hoursOf(get(r, 'h')), w: hoursOf(get(r, 'w')), store: String(get(r, 'store')).trim() };
-    // The same person twice on one day: the row with more hours stays.
-    const k = `${(code || key(name)).toLowerCase()}|${d}`, old = seen.get(k); if (old !== undefined) { if ((x.h ?? -1) > (out[old].h ?? -1)) out[old] = x; return; } seen.set(k, out.length); out.push(x);
+    // The same person twice on one day: the row that pays more stays, then the one with more hours.
+    const k = `${(code || key(name)).toLowerCase()}|${d}`, old = seen.get(k); if (old !== undefined) { const o = out[old], more = (x.pay ?? -1) - (o.pay ?? -1); if (more > 0 || (!more && (x.h ?? -1) > (o.h ?? -1))) out[old] = x; return; } seen.set(k, out.length); out.push(x);
   });
-  return { rows: out, bad, stores: [...new Set(out.map(x => x.store).filter(Boolean))], hours: col.h !== undefined, from: out.reduce((a, x) => (a && a < x.d ? a : x.d), ''), to: out.reduce((a, x) => (a > x.d ? a : x.d), '') };
+  return { rows: out, bad, stores: [...new Set(out.map(x => x.store).filter(Boolean))], payable: col.pay !== undefined, from: out.reduce((a, x) => (a && a < x.d ? a : x.d), ''), to: out.reduce((a, x) => (a > x.d ? a : x.d), '') };
 }
 
 /* Puts the rows beside the people of one store. `who` = {row key: staff id} chosen by hand, `only` = the store in the file.
-   people: [{s, code, joined, was, early, days: {date: {a, h, w, z}}, n}], extra: people who are not in the app, own: how many are on Zepto's roll. */
+   people: [{s, code, joined, was, early, days: {date: {a, p, h, w, z}}, n}], extra: people who are not in the app, own: how many are on Zepto's roll. */
 export function planAtt(D, st, R, { today, only = '', who = {} } = {}) {
   const staff = D.staff.filter(s => s.storeId === st.id), rows = R.rows.filter(r => r.d <= today && (!only || r.store === only)), mine = rows.filter(r => !zeptoOwn(r.role)), G = new Map();
   for (const r of mine) { const k = (r.code || key(r.name)).toLowerCase(); (G.get(k) || G.set(k, { k, name: r.name, code: r.code, rows: [] }).get(k)).rows.push(r); }
@@ -49,13 +49,13 @@ export function planAtt(D, st, R, { today, only = '', who = {} } = {}) {
   const found = L.map(g => [g, pick(g)]);
   for (const [g, S] of found) {
     g.rows.sort((a, b) => a.d.localeCompare(b.d)); const joined = g.rows.map(r => r.joined).filter(Boolean).sort()[0] || '', last = g.rows[g.rows.length - 1], role = last.role;
-    if (!S.length) { extra.push({ k: g.k, name: g.name, code: g.code, role, team: workType(role) || 'other', joined, active: last.active, n: g.rows.length, came: g.rows.filter(r => C.zeptoMark(r.z) === 'P').length }); continue; }
+    if (!S.length) { extra.push({ k: g.k, name: g.name, code: g.code, role, team: workType(role) || 'other', joined, active: last.active, n: g.rows.length, came: g.rows.filter(r => C.dayMark(r) === 'P').length }); continue; }
     for (const s of S) {
       if (taken.has(s.id)) continue; taken.add(s.id); const days = {}, n = { P: 0, H: 0, A: 0, L: 0, O: 0 };
-      for (const r of g.rows) { const k = C.dayMark(D.cfg, { h: r.h, z: r.z, pay: r.pay, team: s.team }), a = k === 'L' ? 'A' : k; if (a) days[r.d] = { a, h: r.h, w: r.w, z: r.z }; }
+      for (const r of g.rows) { const a = C.dayMark(r); if (a) days[r.d] = { a, p: r.pay, h: r.h, w: r.w, z: r.z }; }   // the payable decides, never the hours. Which leave is paid is settled in core.js, over all months
       // Not in the report between two of their own days: they were off Zepto's list, so the day is not paid.
-      for (let d = g.rows[0].d; d < last.d; d = C.addDays(d, 1)) if (!g.rows.some(r => r.d === d)) days[d] = { a: 'A', h: null, w: null, z: '-' };
-      for (const d in days) n[C.zeptoMark(days[d].z) === 'L' && days[d].a === 'A' ? 'L' : days[d].a]++; const came = Object.keys(days).filter(d => days[d].a === 'P' || days[d].a === 'H').sort()[0] || '';
+      for (let d = g.rows[0].d; d < last.d; d = C.addDays(d, 1)) if (!g.rows.some(r => r.d === d)) days[d] = { a: 'A', p: null, h: null, w: null, z: '-' };
+      for (const d in days) n[days[d].a]++; const came = Object.keys(days).filter(d => days[d].a === 'P' || days[d].a === 'H').sort()[0] || '';
       // A joining date is filled when it is empty. One that is later than a day they already worked cannot be right.
       const early = !!(s.joined && joined && joined < s.joined && came && came < s.joined);
       people.push({ s, name: g.name, code: g.code, was: s.joined || '', joined, fill: !s.joined && !!joined, early, codeFill: !s.code && !!g.code, twin: S.length > 1, days, n });
@@ -65,5 +65,5 @@ export function planAtt(D, st, R, { today, only = '', who = {} } = {}) {
   const dates = [...new Set(people.flatMap(p => Object.keys(p.days)))].sort();
   const zep = new Set(rows.filter(r => zeptoOwn(r.role)).map(r => (r.code || key(r.name)).toLowerCase()));
   // own: only on Zepto's roll. moved: came over from Zepto's roll during these days, so their earlier days are not the franchise's.
-  return { people, extra, own: [...zep].filter(k => !G.has(k)).length, moved: [...zep].filter(k => G.has(k)).length, dates, wait: mine.filter(r => C.zeptoMark(r.z) === '').length, late: R.rows.filter(r => r.d > today).length };
+  return { people, extra, own: [...zep].filter(k => !G.has(k)).length, moved: [...zep].filter(k => G.has(k)).length, dates, wait: mine.filter(r => !C.dayMark(r)).length, late: R.rows.filter(r => r.d > today).length };
 }

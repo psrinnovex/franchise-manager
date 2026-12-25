@@ -8,6 +8,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `online/db/schema.sql` is the database: tables and who may read what.
 - `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. From version 3.0 they can show alerts.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy.
+- A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
 
@@ -49,15 +50,23 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - One day of salary is the base ÷ the real days from the 21st to the 20th: 30, 31, 28 or 29 (`divisor: 'month'`, set in the live rules and confirmed by the owner). `payDays` in `ui.js` gives the number to the screens.
 - A store's salary counts from `store.payFrom` (Stores and targets, "Salary counts from"). Nothing before that day is paid, listed or asked for. BLR-DNKN counts from 21 November 2026.
 - 21 to 30 November 2026 were filled from the roster of 21 December, at the owner's request, because Zepto's report started on 1 December. These marks are in `rosters`, so the report replaces them as soon as it is uploaded.
-- Leave in Zepto's report is not paid (`U`) unless an owner approved it as paid or chose Paid leave on the day.
+- 21 November to 20 December is the December salary, paid on 6 January. `test/core7.test.mjs` checks the days, the pay day, the reminder and the Staff app.
+- An advance comes off the next salary that is paid (`nextPay`): one approved on 25 December comes off the salary of 6 January. A new salary in an offer letter starts on the 21st, not on the 1st.
+
+## Paid leave
+- Everyone has `leaveMonth` (1) paid leave in each salary month, from the month the store's salary counts from, or the month they joined. One that is not used is kept for the months after, without an end. More, Rules, Salary has the number.
+- A day of leave (`L` in Zepto's report or in the roster) is paid while one is left, the earliest day first. After that it is `U`, not paid, and for salary it counts like an absent day, also for the attendance bonus. `leaveIn` in `core.js` works it out. Nothing is stored, so it is right again after every upload.
+- Absent is never turned into leave. An owner can: choose Paid leave on the day, or approve a leave request. An approval has three choices: only the paid leaves they have (`paid: 'rule'`), pay every day (`true`), do not pay (`false`).
+- A month that is closed counts the leave that was paid in it. The days of older months that are not closed are loaded too (`leaveFrom`, `leaveDays` in `data.js`, `load` in the service), because the leave left depends on them.
 - Shift reports have no attendance of their own. `knownMark` gives what Attendance says, and `reportMarks` decides which marks a report saves: someone without a number whom nobody has marked is left out.
 - `paySpan`, `payMonth` and `payDate` in `core.js` are the only places that know the dates. Salary, payslips, registers, weekly incentives (by their Sunday), final pay, housekeeping and the staff app all use them. Every day is in one salary month only.
 - Zepto's bill, GST, the profit and the monthly store report stay on the calendar month. The salary list of the same name is taken off a bill. While a month runs, the profit counts salaries for the days so far.
 
 ## Zepto's attendance report
 - Staff, Attendance, Upload Zepto's report (`attup.js`, read by `readatt.js`): one row for each person and day, headings in any order. Owners with full control and store managers can upload. The same days can be uploaded again.
-- The hours in Thor decide: `fullHrs` (7) or more is a full day, from `halfHrs` (3.5) half a day, below that no pay. Without hours, and for incharges, housekeeping and guards, Zepto's own mark counts. WO is a weekly off, L a paid leave, Pending stays open.
-- Marks are kept in the record of the day: `att[person] = {a, h, w, z, fix, note}`. `fix` is a mark set by hand and always wins. Zepto's report wins over the shift report. An approved paid leave stays paid.
+- The column `muster_payable` decides, for everyone (`dayMark`): 1 is a full day, 0.5 half a day. At 0 the status says why: WO is a weekly off and is paid, L is a leave (see Paid leave), anything else is not paid. Pending with 0 stays open. A weekly off with 1 is a worked day. The hours are only shown.
+- Days without the payable (saved before the app kept it, or a file without that column) follow the status. `noPayable` finds them, and Attendance, Salary and Close the month ask to upload the report again.
+- Marks are kept in the record of the day: `att[person] = {a, p, h, w, z, fix, note}`: `p` is the payable, `z` the status. `fix` is a mark set by hand and always wins. Zepto's report wins over the shift report and the roster. An approved paid leave stays paid.
 - `DH_` people (Zepto's own roll) and `FLEX` people are left out, and also the days someone worked on Zepto's roll before coming over.
 - Joining dates and Zepto IDs are filled only when empty. A joining date later than a day the person already worked is put right.
 
@@ -97,7 +106,8 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Staff, Upload roster: one photo or file for each shift (a Zepto screenshot, a photo, Excel, CSV or PDF), or all of them at once. Every name in it gets that shift for the week. An owner with full control, the store's manager and a shift incharge can do it. It can also be tapped in by hand.
 - The same sheet is uploaded again each day. Its days say Present, Absent, Leave, Half Day or Week Off, by word and by colour. `grid.js` finds the table in the photo by its lines, also when it is tilted, dark, shaken or a little blurred: it measures the blur on the lines and undoes it. `readgrid.js` reads every box and checks each answer in two ways: name with Zepto ID, word with colour, date with the dates beside it. What does not agree is shown with that piece of the photo and asked.
 - Weekly offs go on the date in the sheet. When a date is missing in between (26, then 28), the app asks once which day it is. A day of the next week is saved in the next week.
-- Attendance is kept in `m` of the roster (`010-roster-marks.sql`). `attendance` in `core.js` uses it for salary, for days that are not in Zepto's own attendance report: that one comes first. A shift report counts instead when it is newer, or when it shows items, orders or units of that person. Leave in the roster is not paid (`U`), unless an owner approved that leave as paid; for salary it counts like an absent day, also for the attendance bonus. Present and absent cannot be set for a day that has not come.
+- Attendance is kept in `m` of the roster (`010-roster-marks.sql`). `attendance` in `core.js` uses it for salary, for days that are not in Zepto's own attendance report: that one comes first. A shift report counts instead when it is newer, or when it shows items, orders or units of that person. Leave in the roster follows the paid leaves of the month, like leave in Zepto's report. Present and absent cannot be set for a day that has not come.
+- Once Zepto's report has a day, the roster shows present, absent, half day, leave and weekly off from it, in both apps and in the Excel and PDF files. `zeptoMarks` reads them when the roster is shown, so there is no second copy: a new upload or a change by hand is there at once. The planned shifts stay, and such a day can only be changed in Attendance.
 - A Zepto ID that was read clearly fills the empty place of that person, never one that is taken.
 - `test/mksheet.py` draws such sheets with made-up people and damages them. `test/rosterdays.py`, `test/readphotos.py` and `test/attack8.mjs` check all of this.
 - `readshift.js` reads one shift by its words, when there is no such table: names, employee codes, roles, and the weekly offs when the days are there. `readroster.js` reads a whole week in one file. `roster.js` is the screen in both apps, and the service saves it (`roster-save`).
