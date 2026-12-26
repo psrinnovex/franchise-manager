@@ -17,9 +17,10 @@ const now = (p, s) => p.evaluate(s => { const e = document.querySelector(s); ret
 const type = async (p, t) => { for (const ch of t) { await p.keyboard.type(ch); await p.waitForTimeout(PAUSE); } }, redraw = (p, force) => p.evaluate(async f => (await import('./js/ui.js')).render(f), force);
 const done = async (p, t) => { ok(`${t}: no errors`, p.errs, []); await p.context().close(); };
 
-const BOX = [['#pfind', 'staff', { staffTab: 'list' }, 'people'], ['#dfind', 'details', {}, 'ids'], ['#lfind', 'letters', {}, 'letters'], ['#apfind', 'apps', {}, 'apps'], ['#exfind', 'exits', {}, 'exits'], ['#dkfind', 'desk', {}, 'desk'], ['#sfind', 'money', { moneyTab: 'salary' }, 'slips'], ['#wfind', 'paidlist', {}, 'paidlist'], ['#lg-q', 'logs', {}, 'logs']];
-const each = async ([s, view, o, list]) => {
-  const p = await open(PHONE, view, o), t = `${view} ${s}`; if (!await p.locator(s).count()) { ok(`${t}: is on the screen`, false); return done(p, t); }
+// The last two are in the app of the owners who only look.
+const LOOK = async () => { (await import('./js/data.js')).box.view = true; }, BOX = [['#pfind', 'staff', { staffTab: 'list' }, 'people'], ['#dfind', 'details', {}, 'ids'], ['#lfind', 'letters', {}, 'letters'], ['#apfind', 'apps', {}, 'apps'], ['#exfind', 'exits', {}, 'exits'], ['#dkfind', 'desk', {}, 'desk'], ['#sfind', 'money', { moneyTab: 'salary' }, 'slips'], ['#wfind', 'paidlist', {}, 'paidlist'], ['#lg-q', 'logs', {}, 'logs'], ['#lsrch', 'people', { lt: 'list' }, 'lpeople', LOOK], ['#lwfind', 'cash', { moneyTab: 'salary' }, 'lwages', LOOK]];
+const each = async ([s, view, o, list, before]) => {
+  const p = await open(PHONE, view, o, before), t = `${view} ${s}`; if (!await p.locator(s).count()) { ok(`${t}: is on the screen`, false); return done(p, t); }
   await p.evaluate(s => { window.box0 = document.querySelector(s); window.lost = 0; box0.addEventListener('blur', () => { lost++; }); }, s); await p.tap(s);
   await type(p, 'anit'); ok(`${t}: letters in order`, await now(p, s), want('anit'));
   await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await type(p, 'xy'); ok(`${t}: letters in the middle`, await now(p, s), want('anxyit', 4));
@@ -60,7 +61,7 @@ const OTHER = [
     const p = await open(PHONE, 'pays', {}), s = 'input[data-pay]'; await p.locator(s).first().fill('25000'); const id = '#' + await p.locator(s).first().getAttribute('id'); await p.evaluate(s => document.querySelector(s).setSelectionRange(2, 2), id); await redraw(p, true); ok('a salary box keeps its cursor in a redraw', await now(p, id), want('25000', 2)); await done(p, 'salary box');
   },
   async () => {   // an owner who may only look, and a store manager
-    for (const [t, f] of [['view only', async () => { (await import('./js/data.js')).box.view = true; }], ['store manager', async () => { (await import('./js/data.js')).box.admin = false; }]]) { const p = await open(PHONE, 'staff', { staffTab: 'list' }, f); await p.tap('#pfind'); await type(p, 'ani'); ok(`${t}: letters in order`, await now(p, '#pfind'), want('ani')); ok(`${t}: no button that adds`, await p.locator('#view [data-do=addstaff]').count(), t === 'view only' ? 0 : 1); await done(p, t); }
+    for (const [t, f, s] of [['view only', LOOK, '#lsrch'], ['store manager', async () => { (await import('./js/data.js')).box.admin = false; }, '#pfind']]) { const p = await open(PHONE, 'staff', { staffTab: 'list' }, f); await p.tap(s); await type(p, 'ani'); ok(`${t}: letters in order`, await now(p, s), want('ani')); ok(`${t}: no button that adds`, await p.locator('#view [data-do=addstaff]').count(), t === 'view only' ? 0 : 1); await done(p, t); }
   },
   async () => {   // all stores, with the store list above the search, on a computer
     const p = await open(DESK, 'staff', { staffTab: 'list', store: 'all' }); await p.click('#pfind'); await type(p, 'ani'); ok('computer, all stores', await now(p, '#pfind'), want('ani')); ok('one store list', await p.locator('#pickstore').count(), await p.evaluate(async () => (await import('./js/ui.js')).V.pick() ? 1 : 0)); await done(p, 'computer');

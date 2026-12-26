@@ -11,7 +11,7 @@ export const today = () => C.iso(now());
 export const ui = { view: 'today', store: 'all', month: C.monthOf(today()), staffTab: 'rank', moneyTab: 'profit', kind: 'week', week: C.weekStart(today()), all: false, rep: { storeId: '', date: today(), shift: '' }, checkDate: today(), plan: null };
 /* The salary month on the salary screens. Until one is picked it is the one to pay next: the finished one until its pay day, then the running one.
    Attendance opens on the running salary month. */
-const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { if ((s.payFrom || '') > sp.to) return false; const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
+export const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { if ((s.payFrom || '') > sp.to) return false; const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
 Object.defineProperty(ui, 'sal', { get: () => ui.pm || payNext(), set: v => { ui.pm = v; } }); Object.defineProperty(ui, 'attm', { get: () => ui.am || C.payMonth(box.D.cfg, today()), set: v => { ui.am = v; } });
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -176,12 +176,12 @@ function show(main, html) {
 }
 export function render(force) {
   if (!force && typing()) { wait = true; return; }
-  wait = false; V.frame();
+  wait = false; const [at0, with0] = fit(ui.view, ui); if (at0 !== ui.view) { Object.assign(ui, with0); ui.view = at0; if (root(at0)) ui.tab = at0; } V.frame();
   const main = $('#view'), was = document.activeElement, keep = was && was.id, at = cursor(was);
   show(main, ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)());
   const pk = V.pick && V.pick(); if (pk) (main.querySelector('.band') || main.querySelector('.wrap') || main).insertAdjacentHTML('afterbegin', `<div class="pickbar">${pk}</div>`);
   // The back button at the top of a page goes to the screen that was open before, and says which one.
-  const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); }
+  const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); } else if (bk && box.view) bk.parentNode.lastChild.textContent = sayName[fit(bk.parentNode.dataset.v)[0]];
   if (box.view) lookOnly(main);
   for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
   dress(main); if (V.after[ui.view]) V.after[ui.view]();
@@ -192,7 +192,15 @@ V.after = {};
 // Cards that were opened stay open when new data arrives. The shift cards keep their own list.
 const openK = new Map(); document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.k; if (k && !k.includes('|') && $('#view').contains(e.target)) openK.set(k, e.target.open); }, true);
 for (const e of ['focusout', 'picked']) document.addEventListener(e, () => setTimeout(() => wait && !typing() && render(), 60));
-const DEEP = { today: 0, get day() { return box.view ? 0 : 1; }, report: 0, staff: 0, money: 0, more: 0, compare: 1 };
+const DEEP = { today: 0, report: 0, staff: 0, money: 0, more: 0, compare: 1, home: 0, nums: 0, people: 0, came: 0, cash: 0 };
+/* The owners who only look have their own screens, in look.js. Whatever opens a screen by the name it has in the main app, such as an alert,
+   a link, the address or a place that was saved, lands on theirs. Nobody else gets to those. */
+const THEIRS = ['home', 'nums', 'people', 'one', 'came', 'cash', 'account'], SHARED = ['alerts', 'files', 'notices', 'compare', 'roster'], TO = {
+  day: o => ['nums', { lk: 'day', ld: o.day || ui.day }], report: o => ['nums', { lk: 'day', ld: (o.rep || {}).date, ...((o.rep || {}).storeId ? { store: o.rep.storeId } : {}) }], store: () => ['nums', {}],
+  staff: o => ({ attend: ['came', { ck: 'month' }], rank: ['people', { lt: 'best' }] })[o.staffTab] || ['people', { lt: 'list' }], person: () => ['one', {}], exits: () => ['people', { lt: 'list', lf: 'leaving' }], leave: () => ['people', { lt: 'list', lf: 'leaving' }], support: () => ['came', {}],
+  money: o => ['cash', { moneyTab: o.moneyTab || 'profit' }], paidlist: () => ['cash', { moneyTab: 'salary' }], more: () => ['account', {}], data: () => ['account', {}],
+};
+const fit = (v, o = {}) => { if (!box.view) return THEIRS.includes(v) ? ['today', {}] : [v, o]; if (THEIRS.includes(v) || SHARED.includes(v)) return [v, o]; const [w, more] = (TO[v] || (() => ['home', {}]))(o); return [w, { ...o, ...more }]; };
 // An owner who may only look: buttons that add, change or delete are taken out, and boxes cannot be changed. The database refuses them too.
 const EDITS = new Set('saveday dayok daydel dayadd dayless dayproof addissue addlic addpay addrule addstaff addstore addsupport addtask addwarn advance advgo answer att begin boss bulk bulkform bulksave cameback cfgpay cfgprize cfgproof cfgwarn contract deladv delcost delpay delwarn editchecks editlic editrule editstaff editstore edittask edrep endlogin exitform exitstay finpaid finsave finundo fixcost goalform idsall idsform idsok invite letterform lettersettings makeall makeplan markleft okall onecost paid paperletter payform plantask prizeform probation proofclean publishrules reopen repok rok ruleon savepays savereport sendletter settle shut stopplan supall supmark supot tkdrop tkstate unperson winok ownerlink ownerset showlogins showlogin addproof phoneform walogin copypass bringin bulkfile checkproof idsfile paper paperfile papersmany paymode payfrom rule rulev tdone tick upload winpaid finbefore fincut finlieu finown billfile billtype billedit billdel billsave gotform gstdone handform invmake invform invsent invvoid invdel bizform oldinv signfile signok signdel payone payall payundo ownerdrop mfile mpaste medit msave atfile atsave atwho atadd atdate'.split(' '));
 // Of these, what has details that no other screen shows can still be opened, only to read. The word is what the button then says. Without a word only a row opens it.
@@ -206,18 +214,18 @@ function lookOnly(m) {
   for (const e of m.querySelectorAll('[data-do],[data-ch]')) { const k = e.dataset.do || e.dataset.ch; if (!EDITS.has(k)) continue; if (k in SEE) { if (!e.matches('.btn,.link') && !e.closest('.quick')) continue; const t = [...e.childNodes].reverse().find(n => n.nodeType === 3 && n.data.trim()); if (e.matches('.main') || !SEE[k] || !t || (k === 'bizform' && !e.dataset.id)) e.remove(); else t.data = SEE[k]; continue; } if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'file') { e.disabled = true; continue; } const b = e.type === 'file' ? e.closest('label') || e : e; if (b.matches('.btn,.link,label') || b.closest('.quick,.fb')) b.remove(); else { delete b.dataset.do; b.disabled = true; b.querySelectorAll('svg.i:last-child').forEach(x => x.parentNode === b && x.remove()); } }
   m.querySelectorAll('[data-pay]').forEach(e => { e.disabled = true; }); m.querySelectorAll('.acts,.quick').forEach(e => { if (!e.children.length) e.remove(); });
 }
-const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', bulkup: 'Many days', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', alerts: 'Alerts', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving', roster: 'Roster', biz: 'Business details', paidlist: 'Salary paid', many: 'Add many' };
+const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { home: 'Home', nums: 'Store', people: 'Staff', came: 'Attendance', cash: 'Money', account: 'Account', today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', bulkup: 'Many days', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', alerts: 'Alerts', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving', roster: 'Roster', biz: 'Business details', paidlist: 'Salary paid', many: 'Add many' };
 // how: nothing opens the screen on top of this one, 'tab' is the bottom bar, 'swap' takes the place of this screen.
 export function go(view, o = {}, how) {
-  if (box.view && view === 'report') { const r = o.rep || {}; view = 'day'; o = { day: r.date || ui.day || today(), dayShift: r.shift || null, ...(r.storeId ? { store: r.storeId } : {}) }; }   // looking only: the saved reports, not the form
+  [view, o] = fit(view, o);
   const back = (DEEP[view] ?? 1) < (DEEP[ui.view] ?? 1), change = () => { shown.clear(); Object.assign(ui, o); ui.view = view; if (root(view)) ui.tab = view; render(true); scrollTo(0, 0); enter($('#view'), back); }, url = '#' + view;
-  if (how === 'tab') nav.tab(change, url, view === 'today'); else if (how === 'swap') nav.swap(change, url); else nav.open('owner', change, url);
+  if (how === 'tab') nav.tab(change, url, view === (box.view ? 'home' : 'today')); else if (how === 'swap') nav.swap(change, url); else nav.open('owner', change, url);
 }
 A.goback = el => nav.back(() => go(el.dataset.v || 'today'));
 // Saves what this screen shows, and puts it back. A half-typed report or salary stays as it is.
 const HEAVY = ['rep', 'pays', 'fin', 'payFrom'];
 nav.on('owner', {
-  home: 'Today', again: () => render(true), name: () => { const p = ui.view === 'person' && C.staffOf(box.D, ui.person); return p ? p.name.split(' ')[0] : sayName[ui.view] || ''; },
+  get home() { return box.view ? 'Home' : 'Today'; }, again: () => render(true), name: () => { const p = ['person', 'one'].includes(ui.view) && C.staffOf(box.D, ui.person); return p ? p.name.split(' ')[0] : sayName[ui.view] || ''; },
   snap: () => { const o = {}; for (const k in ui) { if (HEAVY.includes(k) || ui[k] === undefined) continue; const t = JSON.stringify(ui[k]); if (t && t.length < 4000) o[k] = JSON.parse(t); } const { storeId, date, shift } = ui.rep; o.rep = { storeId, date, shift }; return o; },
   show: ({ rep, ...o }, y, back) => { for (const k in ui) if (!HEAVY.includes(k) && !(k in o)) delete ui[k]; Object.assign(ui, o); if (rep && !ui.rep.dirty && (rep.storeId !== ui.rep.storeId || rep.date !== ui.rep.date || rep.shift !== ui.rep.shift)) ui.rep = { ...rep }; shown.clear(); render(true); scrollTo(0, y || 0); enter($('#view'), back); },
 });

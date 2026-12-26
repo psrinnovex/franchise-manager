@@ -14,7 +14,8 @@ const inShell = () => { try { return sessionStorage.getItem('fm-shell') === '1';
 // The first Android app: it opened this page, and it does not say ?v=.
 export const firstShell = app => inShell() && !get(`fm-shell-${app}`);
 
-export function phoneAlerts({ sb, call, app, uid, lang, changed }) {
+// `skip` are the kinds that this person has no screen for. They are not in the list, not counted, and they do not ring.
+export function phoneAlerts({ sb, call, app, uid, lang, changed, skip = [] }) {
   const FLAG = `fm-alerts-${app}`, scope = `/${app}`, has = 'serviceWorker' in nav && 'PushManager' in window && 'Notification' in window; let on = false, android = 0, chrome = '', refused = false;
   const flag = () => { try { return JSON.parse(get(FLAG) || 'null'); } catch { return null; } }, old = () => firstShell(app) && !(android && android < 13);
   const me = { info: { fresh: 0, off: [], quiet: app === 'owner', phones: 0, rows: [] }, ios, busy: false };
@@ -30,7 +31,7 @@ export function phoneAlerts({ sb, call, app, uid, lang, changed }) {
   // Only from a tap: phones show their question only then.
   me.on = async () => { if (me.busy) return ''; me.busy = true; try { const p = await Notification.requestPermission(); if (p !== 'granted') { refused = p === 'denied'; return me.state(); } refused = false; const ok = await join(); if (ok) await me.load(); return ok ? 'on' : 'net'; } catch (e) { console.warn(e); return Notification.permission === 'granted' ? 'net' : me.state(); } finally { me.busy = false; changed(); } };
   me.off = async () => { const f = flag(); put(FLAG, null); on = false; try { const w = await nav.serviceWorker.getRegistration(scope), s = w && (await w.pushManager.getSubscription()), e = (s && s.endpoint) || (f && f.e); if (e) await sb.rpc('push_off', { ap: app, e }).then(() => {}, () => {}); if (s) await s.unsubscribe().catch(() => {}); } catch (e) { console.warn(e); } changed(); };
-  me.load = async () => { const { data, error } = await sb.rpc('alert_list', { ap: app }); if (error || !data) return false; const was = JSON.stringify(me.info); me.info = { ...data, rows: data.rows || [] }; if (nav.setAppBadge && app === 'owner') (me.info.fresh ? nav.setAppBadge(me.info.fresh) : nav.clearAppBadge()).catch(() => {}); if (JSON.stringify(me.info) !== was) changed(); return true; };
+  me.load = async () => { const { data, error } = await sb.rpc('alert_list', { ap: app }); if (error || !data) return false; const was = JSON.stringify(me.info); const rows = (data.rows || []).filter(x => !skip.includes(x.cat)); me.info = { ...data, rows, fresh: skip.length ? rows.filter(x => !x.read).length : data.fresh }; if (nav.setAppBadge && app === 'owner') (me.info.fresh ? nav.setAppBadge(me.info.fresh) : nav.clearAppBadge()).catch(() => {}); if (JSON.stringify(me.info) !== was) changed(); return true; };
   me.set = async (off, quiet) => { const was = me.info; me.info = { ...was, off, quiet }; changed(); const { error } = await sb.rpc('alert_set', { ap: app, o: off, q: quiet }); if (error) { me.info = was; changed(); } return !error; };
   me.read = async (one, upto) => { const F = me.info.rows; me.info = { ...me.info, rows: F.map(x => (x.id === one || (!one && x.id <= upto) ? { ...x, read: true } : x)) }; me.info.fresh = me.info.rows.filter(x => !x.read).length; changed(); await sb.rpc('alert_read', { ap: app, upto: upto || 0, ...(one ? { one } : {}) }).then(() => {}, () => {}); };
   // After a test the page says how far it got: `wait`, `came` (this phone has it and handed it to Android), `bad` (the phone refused to show it) or `late`.
@@ -41,9 +42,11 @@ export function phoneAlerts({ sb, call, app, uid, lang, changed }) {
   // Each time the app opens: the phone may have a new address, the person may have changed the language, or got a new password.
   me.start = async () => {
     try { if (nav.userAgentData) android = parseInt((await nav.userAgentData.getHighEntropyValues(['platformVersion'])).platformVersion, 10) || 0; if (nav.userAgentData && nav.userAgentData.platform !== 'Android') android = 0; chrome = ((nav.userAgentData && nav.userAgentData.brands) || []).filter(x => /Chrome|Chromium/.test(x.brand)).map(x => x.version)[0] || ''; } catch {}
-    const f = flag(); on = !!f && f.u === uid && has && Notification.permission === 'granted'; changed(); const ok = await me.load(); if (f && f.u !== uid) put(FLAG, null); if (!on) return;
+    const f = flag(); on = !!f && f.u === uid && has && Notification.permission === 'granted'; changed(); const ok = await me.load(); if (ok) quietly(); if (f && f.u !== uid) put(FLAG, null); if (!on) return;
     try { const w = await worker(), s = await w.pushManager.getSubscription(); if (!s || s.endpoint !== f.e || f.l !== lang() || Date.now() - f.t > 3 * 864e5 || (ok && !me.info.phones)) await join(); } catch (e) { console.warn(e); }
   };
+  // The kinds in `skip` are switched off once. When the same person gets full control later, they are switched on again.
+  const LOOK = `fm-look-${uid}`, quietly = () => { const { off, quiet } = me.info; if (skip.some(k => !off.includes(k))) { put(LOOK, skip.join()); me.set([...new Set([...off, ...skip])], quiet); } else if (!skip.length && get(LOOK)) { const back = get(LOOK).split(','); put(LOOK, null); me.set(off.filter(k => !back.includes(k)), quiet); } };
   me.lang = () => { const f = flag(); if (on && f && f.l !== lang()) join().catch(e => console.warn(e)); };
   if (has) nav.serviceWorker.addEventListener('message', e => { if (e.data && e.data.fm === 'alert') { me.load(); if (e.data.came && me.tried && me.tried.s !== 'came') step(e.data.bad ? 'bad' : 'came', e.data.bad); if (e.data.go && me.open) me.open(e.data.go); } });
   // Someone may have allowed or blocked alerts in the phone's settings and come back.

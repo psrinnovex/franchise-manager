@@ -26,7 +26,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 ## Who sees what
 
-- Owners with full control: everything. Owners set to view only: see everything and send messages, but cannot add, change or delete. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
+- Owners with full control: everything. Owners set to view only have an app of their own, with Home, Store, Staff, Attendance and Money: the numbers of the store, everyone who works there, who came, salary and profit. They can send messages and download files, but cannot add, change or delete. See “The app of the other owners”. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
 - Store managers (Staff ID, on the owner page): their own store, without costs or profit. They see salary only for housekeeping and security.
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
 - A person's own Zepto screenshot: that person, the shift incharges and the manager of that store, and the owners.
@@ -216,11 +216,19 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - `test/points.test.mjs` and `test/points.browser.mjs` check the points, the lists and the screens.
 - A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
 
-## Older days, and what other owners see
+## Older days
 - The app starts with the days since the last closed salary month or so. An older month is fetched when a screen needs it, and after that its changes arrive by themselves too (`needMonth` in `data.js`). A screen that shows older days asks `hasDays(from, to)` first and shows `notHere(...)` until it is `true`. Otherwise a day that is only not loaded looks as if nobody had sent a report.
 - The page of a day also shows who came, with the hours. For a day before "Salary counts from" the marks are only to look at: they are not paid, not listed and not asked for.
-- An owner who may only look gets every screen and every detail. Details that stand only in a form to edit (`SEE` in `ui.js`) open as a list to read, without fields and without Save. The database refuses their changes in any case. A new form with details that no screen shows belongs in `SEE`.
-- `test/owners.browser.mjs` compares the main owner, one with full control, one who may only look and one of a single store, on half a year of made-up days (`richseed.mjs`). It needs `fresh.sh`.
+
+## The app of the other owners
+
+- An owner who may only look (`box.view`) gets the screens of `look.js` and `look.css`, not the main app without its buttons. They are Home, Store (`nums`), Staff (`people`, one person is `one`), Attendance (`came`), Money (`cash`) and Account. An owner with full control has the main app.
+- Nothing there asks for work: no tasks, checks of reports, uploads, licences, rules, letters or activity log. Alerts about reports to check and things to do are left out too, on the phone as well (`skip` in `online/web/alerts.js`). A new screen with work for the main owner stays out by itself. A new number that such an owner needs goes into `look.js`.
+- Every amount comes from `core.js` and from the same helpers as the main app (`daySum`, `sheetOf`, `payments`), so both apps always show the same. Do not work out a number a second time.
+- Anything that opens a screen by the name it has in the main app, such as an alert, a link or a saved place, goes through `fit` in `ui.js` and lands on the matching screen, or on Home. `SHARED` lists the few screens that both apps use. There, buttons that change something are taken out (`EDITS`), and forms open as a list to read (`SEE`). The database refuses their changes in any case.
+- Today counts only when its store report is in. Until then the last full day is shown, and a week or a month ends with it. Counts are the average of a day, with the sum beside it.
+- The main owner sees this app with **See what they see**, next to Add an owner. It stays in that browser tab until **Back to my app**.
+- `test/owners.browser.mjs` checks this app beside the main owner's, on half a year of made-up days (`richseed.mjs`): the same salary, profit and attendance to the rupee, none of the main owner's work, old days, weak internet and refused changes. It needs `fresh.sh`.
 
 ## Shared touch parts
 
