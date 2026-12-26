@@ -152,27 +152,51 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 ## The store report, once a day
 
-- Zepto gives orders (OPD), items in one order (U2O), RTO returns, losses, late orders, the lines of its Outbound screen and the Dashboard numbers for the whole store after the day ends, never for one shift. They are in Report, **Whole store**, in both apps. Any shift incharge, the store manager or an owner adds them. Every number is optional (`DAYNUMS` in `core.js`), and an owner can add boxes of his own (`cfg.dayMore`).
+- Zepto gives orders (OPD), items in one order (U2O), RTO returns, losses, late orders, the lines of its Outbound screen and the Dashboard numbers for the whole store after the day ends, never for one shift. They have a screen of their own, **Store metrics**, in both apps. Any shift incharge, the store manager or an owner adds them. Every number is optional (`DAYNUMS` in `core.js`), and an owner can add boxes of his own (`cfg.dayMore`).
 - **Items sold** is always OPD × U2O (`soldOf`). It is a locked box, it is worked out when it is read and it is never saved. Without an OPD typed, the orders of the packers' list are used. Without a U2O there is no number. Read it with `dayOf` or `withSold`.
 - **Sales** is asked only where it is needed: in a store that is paid a share of its sales (`wantSales`). Every other store sees RTO in its place.
 - **From Zepto's Outbound screen** (group `out`) has the lines of Metrics, Outbound, in Zepto's order and with Zepto's names. Photos of 19 to 25 December 2026 gave two sums that are true on every day, and `dayOdd` asks to look again when they are not: Total Defects = DH Defects + CAT Defects, and Complete Manual FCC = Auto FCC + Manual FCC. The other lines do not add up in Zepto either, so they are not checked.
-- `core.js` is also inside the `join` service, which drops numbers it does not know. After a new box in `DAYNUMS`, publish the service first and the site after it.
+- `core.js` is also inside the `join` service, which drops numbers it does not know. After a new box in `DAYNUMS`, or a new rule for one, publish the service first and the site after it.
 - It is kept as `shifts['*']` of the day, so sending, checking, proof, the log and the lock work like for a shift. `eachShift` never gives it. Read the numbers of a day only with `dayOf` or `storeDays`: the store report comes first, then what an older shift report has.
 - Profit, payouts, the bill, alerts, the daily message, Today, the store page and the monthly files use `storeDays`. A day can have a report once it is over, or from 8 in the evening (`dayReady`).
 - A shift incharge has no report from Zepto. The 100 points come only from the packer and putaway reports of their own shift (`SIP` in `core.js`): IPP of the packers 28, their orders 21, packers within the defect limit 21, quantity of each putaway person 30, each against its minimum target. A part without numbers is left out. A shift without its packer report does not count yet. Weeks before 21 December 2026 keep the earlier parts (`SI`), with 20 for the store report.
 - Nobody wins a putaway prize without a minimum quantity, from the week of 21 December 2026 (`noMin`). Owners set it in Minimum targets. "No minimum" for one shift is still possible.
 - `test/storeday.test.mjs` and `test/storeday.py` check all of this.
 
+### One shift, Whole store, Store metrics
+
+Report has three parts in both apps. Tap one of the three at the top, or swipe left and right. Store metrics also has its own button on the first screen, on the store page and on the page of a day.
+
+- **Whole store** has the two lists (packers and putaway), **Store metrics** the numbers of the day and the Outbound photos. Both are the same record, `shifts['*']`: `people` and `rest` are the lists, `n` the numbers. There is one check for both.
+- What is typed on one screen stays while the other is open, and one Save or Send takes both along. In the owner's app `ui.rep` keeps `dayDirty` for the numbers and `listDirty` for the lists; `met` says which screen is open. In the staff app it is `S.whole` and `S.met`, and `SD.hand` is set when something is typed that the photos do not keep.
+- An incharge always sends the whole record, so `freshen` in `me.js` first fetches the day again and puts in only what was changed here. Two people can each send one half of a day without losing the other's.
+- Numbers that an owner adds to an incharge's lists are no check of those lists: the report stays the incharge's and still waits. Remove takes away only the part that is on the screen.
+- Once the owner or the manager has saved a day, or it is checked, an incharge can no longer send anything for it (`locked` in `daySheet`, and `report_save` in the database). So the lists of the day come first, or the owner adds them too.
+- `sideways` in `kit.js` does the swiping. It leaves alone whatever slides by itself, the edges of the screen (the phone's own back gesture) and a box that is being typed in. The row of days (`dayStrip`) can be pulled only in the way that is left, because a browser goes back a page when a row is pulled past its first item.
+- `test/parts.py` checks all of this with two people and with a finger.
+
 ### Photos of Zepto's Outbound screen
 
-One photo of Metrics, Outbound (Last 7 Days) has the numbers of 7 days. **Add Outbound photos** under Whole store reads the dates and puts every number into its own day, in the owner's, the manager's and the incharge's screen. Up to 10 photos can be picked together, also straight photos of a laptop and screenshots, and together with the two lists.
+One photo of Metrics, Outbound (Last 7 Days) has the numbers of 7 days. **Outbound photos** in Store metrics reads the dates and puts every number into its own day, in the owner's, the manager's and the incharge's screen. Up to 10 photos can be picked together, also straight photos of a laptop and screenshots, and together with the two lists: each goes to its own screen, whichever button was used.
 
 - `readmetrics.js` does the reading, on the phone. The words of the picture give the dates and a first idea of the table (`findTable`), the print itself gives the exact one (`refine`), and the table is laid flat. Every box is read three times or more. A second reader learns the shapes of the digits from the clear boxes of the same photo (`learnDigits`) and reads every box again.
-- `joinMetrics` puts all photos together and checks: columns are days in a row, a percent is a whole number of orders, Total Defects is DH and CAT, Complete Manual FCC is Auto and Manual FCC, and two photos of one number say the same. What stays unclear is marked and shown with its small picture. It is never saved before a person looked at it. A dash never empties a saved number.
+- `joinMetrics` puts all photos together and checks: columns are days in a row, a percent is a whole number of orders, Total Defects is DH and CAT, Complete Manual FCC is Auto and Manual FCC, and two photos of one number say the same. What stays unclear is marked and shown with its small picture. It is never saved before a person looked at it. A dash in Zepto means 0, so 0 is saved, and a saved number that would become 0 is asked about like any other change. A `-` typed in a box is 0 too. Only a day that has nothing but dashes stays without numbers. A dash for the orders or the items in one order, on a day that has other numbers, is marked to be checked.
 - The start of the names is measured on every photo, because it depends on the width of the screen. A name whose beginning is cut fits several lines and is not used alone. A line the app does not know is named to the person, and can be added as an own number with the name it has in Zepto.
-- `outbound.js` keeps what was read for all days until it is saved. The owner and the manager save all days with one button; numbers that change are shown, old and new, and asked about first. The manager's days each get the photos that show them as proof. An incharge sends day by day, only the days that the service allows.
+- `outbound.js` keeps what was read for all days until it is saved. The days stand side by side, each with how it stands: new, changed, to check, saved or empty. One button saves or sends all of them; numbers that change are shown, old and new, and asked about first. The days of a manager or an incharge each get the photos that show them as proof. An incharge can send only the days that the service allows, today and the two before.
 - Weeks and months, photos without dates and photos of other screens are refused with a message that says what to do.
 - `test/mkmetrics.py` draws such photos with made-up numbers. `test/metrics.test.mjs`, `test/readmetrics.py` and `test/outbound.py` check all of this. Real photos do not belong in this repository.
+
+### Zepto's shrinkage and DQ loss files
+
+Zepto gives two Excel files a month for a store. **Shrinkage and DQ loss files** in Store metrics takes both together, in the owner's, the manager's and the incharge's screen, and fills Shrinkage and DQ loss of every day in them. They can also be picked together with the photos.
+
+- `losses.js` knows a file by its headings, also as CSV. Shrinkage is the sum of `inhouse_net_amount` of a day: what was missing, less what was found again. On some days that is below 0, so `shrink` is the only number that may be (`UNDER0` in `core.js`). DQ loss is the sum of `dq_value`. The second sheet of the shrinkage file, a summary of the month, has no days and is not used.
+- A day between the first and the last one without a row had no loss: 0. The day on which the shrinkage file was made was not over, so it is left out.
+- They are for the daily store metrics only. Zepto's monthly bill has all losses in it, so the profit of a month with a bill does not take them off again. Only a store that lives on typed payment terms counts them while there is no bill, and there found stock is never an income (`lossSum`).
+- What was read goes the same way as the photos (`outbound.js`): the days side by side, one button for all of them, saved numbers that change are asked about first. The file is downloaded again every day, so the newest one replaces the one before it.
+- A file of another store of the same owner is refused by the name in it. The proof of a day is a small file with only the items of that day.
+- `sheet.js` reads a big sheet as text (`quickRows`), because the browser's own way needs several seconds and a lot of memory on a phone.
+- `test/losses.test.mjs` and `test/losses.py` check all of this with made-up files. Real files do not belong in this repository.
 
 ### The two lists of the whole store
 
@@ -227,7 +251,7 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - Nothing there asks for work: no tasks, checks of reports, uploads, licences, rules, letters or activity log. Alerts about reports to check and things to do are left out too, on the phone as well (`skip` in `online/web/alerts.js`). A new screen with work for the main owner stays out by itself. A new number that such an owner needs goes into `look.js`.
 - Every amount comes from `core.js` and from the same helpers as the main app (`daySum`, `sheetOf`, `payments`), so both apps always show the same. Do not work out a number a second time.
 - Anything that opens a screen by the name it has in the main app, such as an alert, a link or a saved place, goes through `fit` in `ui.js` and lands on the matching screen, or on Home. `SHARED` lists the few screens that both apps use. There, buttons that change something are taken out (`EDITS`), and forms open as a list to read (`SEE`). The database refuses their changes in any case.
-- Today counts only when its store report is in. Until then the last full day is shown, and a week or a month ends with it. Counts are the average of a day, with the sum beside it.
+- Today counts only when its store report is in. Until then the last full day is shown, and a week or a month ends with it. Counts are the average of a day, with the sum beside it. A chart has room below its zero line when shrinkage is below 0 on a day.
 - The main owner sees this app with **See what they see**, next to Add an owner. It stays in that browser tab until **Back to my app**.
 - `test/owners.browser.mjs` checks this app beside the main owner's, on half a year of made-up days (`richseed.mjs`): the same salary, profit and attendance to the rupee, none of the main owner's work, old days, weak internet and refused changes. It needs `fresh.sh`.
 

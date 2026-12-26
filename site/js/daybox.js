@@ -1,7 +1,7 @@
 // The boxes of the store report, for the owner app (storeday.js) and the staff app (me.js).
 import * as C from './core.js';
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), inr = v => `₹${Math.round(C.num(v)).toLocaleString('en-IN')}`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), inr = v => `${Math.round(C.num(v)) < 0 ? '−' : ''}₹${Math.abs(Math.round(C.num(v))).toLocaleString('en-IN')}`;
 
 const GROUPS = ['sale', 'out', 'loss', 'speed', 'dash', 'own'], val = v => (v == null ? '' : v), LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V8a4 4 0 018 0v3M12 15v2.500"/></svg>';
 // Zepto's Outbound screen is long, so a small heading stands before these boxes.
@@ -10,14 +10,25 @@ const HEAD = { pat80: 'dh_speed', manual: 'dh_def', rets: 'dh_back' };
 export const soldText = (n, list) => { const x = C.withSold(plain(n), list).items; return C.has(x) ? C.num(x).toLocaleString('en-IN') : '–'; };
 /* The boxes. n: the numbers so far, cfg: the settings (for the owner's own numbers), t: the words, extra: what comes after the last group, ph: a number that is used while a box is empty, sales: this store needs its sales, read and odd: boxes that came from the photo, and those that were not clear. */
 export function dayBoxes({ n, cfg, t, extra = '', open = {}, ph = {}, sales = false, read = [], odd = [] }) {
-  const all = C.dayNums(cfg).filter(x => x[0] !== 'sales' || sales), one = ([k, g, kind, name, more]) => k === 'items' ? `<label for="dn-items"><b>${t('d_items')}</b><span class="dnb lk"><output id="dn-items" for="dn-orders dn-upo" data-sold>${soldText(n, ph.orders)}</output>${LOCK}</span><small>${t('dx_items')}</small></label>` : `${HEAD[k] ? `<h4>${t(HEAD[k])}</h4>` : ''}<label for="dn-${esc(k)}"><b>${g === 'own' ? esc(name) : t('d_' + k)}</b><span class="dnb${odd.includes(k) ? ' odd' : read.includes(k) ? ' read' : ''}">${kind === 'rs' ? '<i>₹</i>' : ''}<input id="dn-${esc(k)}" inputmode="decimal" autocomplete="off" data-dn="${esc(k)}" value="${esc(val(n[k]))}"${C.has(ph[k]) ? ` placeholder="${C.num(ph[k])}"` : ''}>${kind === 'pct' ? '<i>%</i>' : kind === 'min' ? `<i>${t('dmin')}</i>` : ''}</span>${more ? `<small>${t('dx_' + k)}</small>` : ''}</label>`;
+  const all = C.dayNums(cfg).filter(x => x[0] !== 'sales' || sales), one = ([k, g, kind, name, more]) => k === 'items' ? `<label for="dn-items"><b>${t('d_items')}</b><span class="dnb lk"><output id="dn-items" for="dn-orders dn-upo" data-sold>${soldText(n, ph.orders)}</output>${LOCK}</span><small>${t('dx_items')}</small></label>` : `${HEAD[k] ? `<h4>${t(HEAD[k])}</h4>` : ''}<label for="dn-${esc(k)}"><b>${g === 'own' ? esc(name) : t('d_' + k)}</b><span class="dnb${odd.includes(k) ? ' odd' : read.includes(k) ? ' read' : ''}">${kind === 'rs' ? '<i>₹</i>' : ''}<input id="dn-${esc(k)}" inputmode="${C.UNDER0.includes(k) ? 'text' : 'decimal'}" autocomplete="off" data-dn="${esc(k)}" value="${esc(val(n[k]))}"${C.has(ph[k]) ? ` placeholder="${C.num(ph[k])}"` : ''}>${kind === 'pct' ? '<i>%</i>' : kind === 'min' ? `<i>${t('dmin')}</i>` : ''}</span>${more ? `<small>${t('dx_' + k)}</small>` : ''}</label>`;
   return GROUPS.map(g => { const L = all.filter(x => x[1] === g), grid = `<div class="dnums">${L.map(one).join('')}</div>`, some = L.some(x => C.has(n[x[0]])); if (g === 'own') return L.length || extra ? `<div class="dcard"><h3>${t('dg_own')}</h3>${L.length ? grid : ''}${extra}</div>` : ''; return g === 'dash' ? `<details class="dcard" data-k="dash"${open.dash || some ? ' open' : ''}><summary><h3>${t('dg_dash')}</h3></summary>${grid}</details>` : `<div class="dcard"><h3>${t('dg_' + g)}</h3>${grid}${g === 'loss' ? `<p class="dsum" data-dsum>${lossText(n, t)}</p>` : ''}</div>`; }).join('');
+}
+/* The days side by side, to slide and to tap. L: [[date, class, how it stands], ...], on: the day that is open, act: the attribute of a button, dt: how a date is written, ic: the icons. */
+export const dayStrip = (L, on, act, dt, ic) => `<div class="odays" role="group">${L.map(([d, c, s]) => `<button ${act} data-v="${esc(d)}" aria-pressed="${d === on}"><small>${esc(dt(d, { weekday: 'short' }))}</small><b>${esc(dt(d, { day: 'numeric', month: 'short' }))}</b><span class="${c}">${c === 'good' ? ic('ok') : ''}${esc(s)}</span></button>`).join('')}</div>`;
+// Puts the open day in the middle. When the same day is drawn again, the strip stays where the finger left it.
+let slid = {};
+export function showDay(el) {
+  const b = el && el.querySelector('.odays [aria-pressed=true]'), p = b && b.parentNode, d = b && b.dataset.v; if (!b) return; p.scrollLeft = slid.d === d ? slid.x : b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2;
+  slid = { d, x: p.scrollLeft }; p.onscroll = () => { if (p.isConnected) slid = { d, x: p.scrollLeft }; };
 }
 export const lossText = (n, t) => { const L = C.LOSSES.filter(k => C.has(n[k])); return L.length ? t('dlossall', { x: inr(C.sum(L.map(k => n[k]))) }) : ''; };
 // The numbers as lines to read, for a report that is already in.
 export const dayLines = (n, cfg, t) => C.dayNums(cfg).filter(x => C.has(n[x[0]])).map(([k, g, kind, name]) => [g === 'own' ? name : t('d_' + k), kind === 'rs' ? inr(C.num(n[k])) : `${C.num(n[k]).toLocaleString('en-IN', { maximumFractionDigits: 2 })}${kind === 'pct' ? '%' : kind === 'min' ? ` ${t('dmin')}` : ''}`]);
-// Reads one box. Empty is fine, anything else must be a number.
-export const plain = n => Object.fromEntries(Object.entries(n).map(([k, v]) => [k, typeof v === 'string' ? v.replace(/[₹,%\s]/g, '') : v]));
+// Reads one box. Empty is fine, a dash is 0 as in Zepto, anything else must be a number.
+const DASH = /^[-–—−]+$/, bare = v => { const x = v.replace(/[₹,%\s]/g, ''); return DASH.test(x) ? '0' : x.replace(/^[–—−]/, '-'); };
+export const plain = n => Object.fromEntries(Object.entries(n).map(([k, v]) => [k, typeof v === 'string' ? bare(v) : v]));
+// Someone typed a dash and leaves the box: it shows the 0 that is saved.
+export const showZero = el => { if (DASH.test(el.value.trim())) { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); } };
 export const readNums = (n, cfg, some) => C.cleanNums(cfg, plain(n), some);
 
 /* ---------- the two lists of the whole store ----------

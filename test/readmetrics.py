@@ -27,7 +27,7 @@ for (name,files,lines,most),r in zip(S,R):
     for d,V in DAYS.items():
         O=j['odd'].get(d) or []; G=j['days'].get(d) or {}; keys|=set(G)|set(j['none'].get(d) or [])
         for k in set(G)|set(j['none'].get(d) or [])|set(O):
-            v=V.get(k)
+            v=V.get(k) or 0   # a dash is 0
             if k in O: odd+=1; marked.append(f'{d[8:]}.{k} {v} read {G.get(k)}')
             elif G.get(k)==v: right+=1
             else: wrong.append((d,k,v,G.get(k)))

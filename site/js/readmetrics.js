@@ -303,7 +303,8 @@ export async function metricsPhoto(pic, io, { own = [], now = new Date(), step =
 export const wholeOrders = (v, orders, total = false) => { const x = Number(v), k = Math.round((x * orders) / 100); return [k - 1, k, k + 1].some(j => j >= 0 && Math.abs(Math.round((j / orders) * 1e4) / 100 - x) < (total ? 0.0151 : 0.0051)); };
 const PARTS = [['tdef', 'dhdef', 'catdef'], ['cfcc', 'afcc', 'mfcc']], NEED = 1, TOTAL = new Set(PARTS.map(t => t[0]));
 /* All photos together. photos: what metricsPhoto gave. orders: {day: the orders of a day that are known already}. kinds: the kinds of the owner's own numbers {id: kind}.
-   Gives {days: {day: {key: value}}, odd: {day: [keys to look at]}, none: {day: [keys with a dash]}}. A key that was seen but not read at all is in odd and has no value. */
+   Gives {days: {day: {key: value}}, odd: {day: [keys to look at]}, none: {day: [keys with a dash]}}. A key that was seen but not read at all is in odd and has no value.
+   A dash in Zepto means 0, so its value is 0. Only a day that has nothing but dashes has no numbers at all: Zepto has no report for it. */
 export function joinMetrics(photos, orders = {}, kinds = {}) {
   const kind = k => LINES.find(l => l[0] === k)?.[2] || kinds[k] || 'n', D = {}; for (const p of photos) for (const [iso, R] of Object.entries(p.days)) for (const [k, w] of Object.entries(R)) ((D[iso] ??= {})[k] ??= []).push(w);
   const out = { days: {}, odd: {}, none: {} };
@@ -321,7 +322,9 @@ export function joinMetrics(photos, orders = {}, kinds = {}) {
     // The totals and their parts.
     for (const T of PARTS) { const X = T.map(k => N[k]); if (X.some(x => !x || (!x.empty && !x.cand.length)) || X[0].empty) continue; const opts = X.map(x => (x.empty ? [['0', 0]] : x.cand.filter(c => x.cand[0][1] - c[1] < 2.2))), F = []; for (const a of opts[0]) for (const b of opts[1]) for (const c of opts[2]) { const d = Math.abs(Number(a[0]) - Number(b[0]) - Number(c[0])); if (d < 0.0111) F.push([a[1] + b[1] + c[1] - (d > 0.001 ? 0.6 : 0), a, b, c]); }
       F.sort((a, b) => b[0] - a[0]); const now = X.reduce((a, x) => a + (x.empty ? 0 : x.cand[0][1]), 0), f = F[0]; if (!f || f[0] < now - 2.2) { X.forEach(x => { if (!x.empty) x.sure = false; }); continue; } const alone = !F[1] || f[0] - F[1][0] > 0.35; X.forEach((x, i) => { if (x.empty) return; const c = f[i + 1], moved = c !== x.cand[0]; if (moved && x.sure) x.shaken = true; x.cand = [c, ...x.cand.filter(q => q !== c)]; if (alone && !x.clash && x.fit >= 0.7 && x.fits !== false && !x.shaken) x.sure = true; else if (moved) x.sure = false; }); }
-    for (const [k, x] of Object.entries(N)) { if (x.empty) { (x.sure ? (out.none[iso] ??= []) : (out.odd[iso] ??= [])).push(k); continue; } if (x.cand.length) (out.days[iso] ??= {})[k] = Number(x.cand[0][0]); if (!x.sure) (out.odd[iso] ??= []).push(k); }
+    // No orders on a day with other numbers cannot be, so a dash there is asked about.
+    const some = Number(orders[iso]) > 0 || Object.values(N).some(x => !x.empty);
+    for (const [k, x] of Object.entries(N)) { if (x.empty) { if (some) (out.days[iso] ??= {})[k] = 0; if (x.sure) (out.none[iso] ??= []).push(k); if (!x.sure || (some && (k === 'orders' || k === 'upo'))) (out.odd[iso] ??= []).push(k); continue; } if (x.cand.length) (out.days[iso] ??= {})[k] = Number(x.cand[0][0]); if (!x.sure) (out.odd[iso] ??= []).push(k); }
     out.days[iso] ??= {};
   }
   return out;

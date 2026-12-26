@@ -5,6 +5,7 @@ import { openCount } from './today.js';
 import './alerts-view.js';
 import * as hist from './nav.js';
 import './report.js';
+import { unsaved } from './storeday.js';
 import './check.js';
 import './files.js';
 import './bulk.js';
@@ -48,7 +49,7 @@ A.paymonth = el => { ui[el.dataset.k] = el.value; needMonth(el.value); render(tr
 A.month = el => { ui.month = el.value; needMonth(ui.month); render(true); };
 
 // A half-typed report is never thrown away silently
-const guard = fn => (el, e) => { const r = ui.rep; if (el.dataset.n === '*' && !el.dataset.d && r.dayDirty) { r.shift = '*'; return go('report'); } if (!(r.dirty || r.dayDirty) || (r.storeId === el.dataset.s && r.date === el.dataset.d && r.shift === el.dataset.n)) return fn(el, e); confirm(`You have a ${r.dirty ? 'shift' : 'store'} report that is not saved. Leave it?`, 'Leave it', () => { r.dirty = r.dayDirty = false; fn(el, e); }); };
+const guard = fn => (el, e) => { const r = ui.rep, wait = unsaved(); if (el.dataset.n === '*' && (!el.dataset.s || el.dataset.s === r.storeId) && (el.dataset.d ? wait && r.dayKey === `${el.dataset.s}|${el.dataset.d}` : wait || r.dirty)) { if (r.shift !== '*') { r.back = r.shift; r.shift = '*'; } if (r.dayDirty || r.listDirty) [r.storeId, r.date] = r.dayKey.split('|'); r.met = el.dataset.p === 'm'; return go('report'); } if (!(r.dirty || wait) || (r.storeId === el.dataset.s && r.date === el.dataset.d && r.shift === el.dataset.n)) return fn(el, e); confirm(`You have a ${r.dirty ? 'shift' : 'store'} report that is not saved. Leave it?`, 'Leave it', () => { r.dirty = r.dayDirty = r.listDirty = false; r.outb = null; fn(el, e); }); };
 A.bin = guard(A.bin); A.edrep = guard(A.edrep);
 
 document.addEventListener('click', e => { const el = e.target.closest('[data-do]'); if (!el || el.disabled) return; const f = A[el.dataset.do]; if (mayNot(el.dataset.do)) return toast('You can look at everything, but not change it.', true); if (f) act(el.dataset.do, () => f(el, e)); });
