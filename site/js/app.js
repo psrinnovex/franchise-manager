@@ -20,26 +20,28 @@ import './support.js';
 import './rosters.js';
 import './leave.js';
 import './papers.js';
+import './look.js';
 import { newHelp, watchDesk, chatLive } from './desk.js';
 import { waiting, watchTick } from './team.js';
 
 const MENU = [['today', 'Today', 'today'], ['report', 'Report', 'report'], ['staff', 'Staff', 'staff'], ['money', 'Money', 'money'], ['more', 'More', 'more']];
 const MANAGER = [MENU[0], MENU[1], ['compare', 'Compare', 'compare'], MENU[2], MENU[4]];
-const LOOK = MENU.map(m => (m[0] === 'report' ? ['day', 'Reports', 'report'] : m));
+// The other owners, who look and do not change, have their own screens: see look.js.
+const LOOK = [['home', 'Home', 'today'], ['nums', 'Store', 'store'], ['people', 'Staff', 'staff'], ['came', 'Attendance', 'calendar'], ['cash', 'Money', 'money']], ABOVE = { one: 'people', roster: 'came', compare: 'nums' };
 const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goals: 'more', logs: 'more', bulkup: 'report', pays: 'staff', details: 'staff', compare: 'more', store: 'today', checks: 'more', licences: 'more', tasks: 'more', plan: 'more', auto: 'more', stores: 'more', rules: 'more', data: 'more', letters: 'more', letter: 'more', notices: 'more', requests: 'more', policy: 'more', apps: 'more', person: 'staff', desk: 'more', ticket: 'more', support: 'staff', exits: 'staff', leave: 'staff', roster: 'staff', alerts: 'more', biz: 'more', paidlist: 'money', many: 'staff', attup: 'staff' };
 
 const OUT = ['loading', 'error', 'locked', 'new'];
 V.frame = () => {
   $('#nav').hidden = box.mode === 'new';
-  const list = box.view ? LOOK : box.admin ? MENU : MANAGER, cur = list.some(m => m[0] === ui.view) ? ui.view : list.some(m => m[0] === ui.tab) ? ui.tab : UNDER[ui.view] || ui.view, n = OUT.includes(box.mode) ? 0 : openCount(), more = OUT.includes(box.mode) ? 0 : (box.admin ? waiting() : 0) + newHelp();
+  const list = box.view ? LOOK : box.admin ? MENU : MANAGER, cur = list.some(m => m[0] === ui.view) ? ui.view : list.some(m => m[0] === ui.tab) ? ui.tab : box.view ? ABOVE[ui.view] || 'home' : UNDER[ui.view] || ui.view, n = box.view || OUT.includes(box.mode) ? 0 : openCount(), more = box.view || OUT.includes(box.mode) ? 0 : (box.admin ? waiting() : 0) + newHelp();
   const html = list.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && more ? `<i aria-label="${more} waiting">${more}</i>` : ''}</button>`).join(''), nav = $('#nav'); if (nav.dataset.was !== html) { nav.innerHTML = html; nav.dataset.was = html; } nav.style.setProperty('--n', list.length); nav.style.setProperty('--i', Math.max(0, list.findIndex(x => x[0] === cur)));
   const L = stores(); if (ui.store !== 'all' && !L.some(s => s.id === ui.store)) ui.store = 'all';
   const one = ['roster', 'support', 'ticket', 'leave', 'store', 'checks', 'plan', 'person', 'letter', 'day', 'compare', 'pays', 'files', 'bulkup', 'prizes', 'goals', 'biz', 'paidlist', 'many', 'attup'].includes(ui.view) || (ui.view === 'staff' && ui.staffTab === 'attend') || (ui.view === 'money' && ['salary', 'payout'].includes(ui.moneyTab));
-  V.pick = () => L.length > 1 && !OUT.includes(box.mode) && ui.view !== 'report' && !one ? `<select class="in" id="pickstore" aria-label="Store" data-ch="scope">${opt('all', 'All stores', ui.store)}${L.map(s => opt(s.id, s.name, ui.store)).join('')}</select>` : '';
-  const note = $('#note'); note.hidden = box.mode !== 'sample';
-  if (box.mode === 'sample') note.innerHTML = `<div><span><b>Sample stores.</b> ${box.canSave ? 'Made-up numbers to try. Nothing here is saved.' : 'Made-up numbers. Open this in Claude while signed in to use your own.'}</span>${box.canSave ? '<button data-do="begin">Add my store</button>' : ''}</div>`;
+  V.pick = () => !box.view && L.length > 1 && !OUT.includes(box.mode) && ui.view !== 'report' && !one ? `<select class="in" id="pickstore" aria-label="Store" data-ch="scope">${opt('all', 'All stores', ui.store)}${L.map(s => opt(s.id, s.name, ui.store)).join('')}</select>` : '';
+  const note = $('#note'); note.hidden = box.mode !== 'sample' && !box.peek; if (box.peek) note.innerHTML = '<div><span><b>This is what the other owners see.</b> They cannot change anything.</span><button data-do="unpeek">Back to my app</button></div>';
+  else if (box.mode === 'sample') note.innerHTML = `<div><span><b>Sample stores.</b> ${box.canSave ? 'Made-up numbers to try. Nothing here is saved.' : 'Made-up numbers. Open this in Claude while signed in to use your own.'}</span>${box.canSave ? '<button data-do="begin">Add my store</button>' : ''}</div>`;
 };
-V.wait = () => (box.mode === 'new' ? V.first() : box.mode === 'locked' ? '<section class="band"><h1>Only the owners can open this</h1><p class="lead">It holds salaries and staff details. Ask the owner if you need access.</p></section>' : box.mode === 'error' ? '<section class="band"><h1>Your stores did not load</h1><p class="lead">Check your internet, then close this page and open it again. Your data is safe.</p></section>' : `<section class="band"><h1>Opening your stores</h1><p class="lead">${box.sync === 'slow' ? 'This is taking longer than usual. Check your internet. It opens by itself once it connects.' : 'Fetching reports, staff and money.'}</p></section>`);
+V.wait = () => (box.mode === 'new' ? (box.view ? V.home() : V.first()) : box.mode === 'locked' ? '<section class="band"><h1>Only the owners can open this</h1><p class="lead">It holds salaries and staff details. Ask the owner if you need access.</p></section>' : box.mode === 'error' ? '<section class="band"><h1>Your stores did not load</h1><p class="lead">Check your internet, then close this page and open it again. Your data is safe.</p></section>' : `<section class="band"><h1>Opening your stores</h1><p class="lead">${box.sync === 'slow' ? 'This is taking longer than usual. Check your internet. It opens by itself once it connects.' : 'Fetching reports, staff and money.'}</p></section>`);
 
 A.nav = el => { const v = el.dataset.v; if (!el.closest('#nav')) return go(v); if (ui.view === v) return scrollTo({ top: 0, behavior: 'smooth' }); go(v, {}, 'tab'); };
 A.scope = el => { ui.store = el.value; ui.all = false; render(true); };
