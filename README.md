@@ -205,6 +205,12 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - `test/points.test.mjs` and `test/points.browser.mjs` check the points, the lists and the screens.
 - A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
 
+## Older days, and what other owners see
+- The app starts with the days since the last closed salary month or so. An older month is fetched when a screen needs it, and after that its changes arrive by themselves too (`needMonth` in `data.js`). A screen that shows older days asks `hasDays(from, to)` first and shows `notHere(...)` until it is `true`. Otherwise a day that is only not loaded looks as if nobody had sent a report.
+- The page of a day also shows who came, with the hours. For a day before "Salary counts from" the marks are only to look at: they are not paid, not listed and not asked for.
+- An owner who may only look gets every screen and every detail. Details that stand only in a form to edit (`SEE` in `ui.js`) open as a list to read, without fields and without Save. The database refuses their changes in any case. A new form with details that no screen shows belongs in `SEE`.
+- `test/owners.browser.mjs` compares the main owner, one with full control, one who may only look and one of a single store, on half a year of made-up days (`richseed.mjs`). It needs `fresh.sh`.
+
 ## Shared touch parts
 
 `app/js/kit.js` and `app/css/kit.css` hold the date, time and list pickers, hints, flip cards, swipe cards, tabs and pages of 25 for both apps.

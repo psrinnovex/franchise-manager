@@ -56,12 +56,22 @@ const mine = () => { try { return JSON.parse(localStorage.getItem('done') || '{}
 function offline() { box.D = { ...empty(), ...sample(new Date()) }; box.mode = 'sample'; box.canSave = false; emit(); }
 
 // Older months are fetched only when someone opens them. A salary month can begin in the month before, so both beginnings count.
-const asked = {}, begins = m => (a => (a < `${m}-01` ? a : `${m}-01`))(paySpan(live.cfg, m).from);
+const asked = {}, lost = {}, follow = {}, raw = {}, begins = m => (a => (a < `${m}-01` ? a : `${m}-01`))(paySpan(live.cfg, m).from);
 export async function needMonth(m) {
   if (box.mode !== 'live' || !box.from || begins(m) >= box.from || asked[m]) return;
-  asked[m] = true;
-  try { const s = await db.collection('days').where('date', '>=', weekStart(begins(m))).where('date', '<=', `${m}-${daysIn(m)}`).get(); s.docs.forEach(d => { days[d.id] = doc(d); }); asked[m] = 'in'; show(); } catch (e) { asked[m] = false; console.warn(e); }
+  asked[m] = true; delete lost[m]; const a = weekStart(begins(m)), b = `${m}-${daysIn(m)}`, q = db.collection('days').where('date', '>=', a).where('date', '<=', b);
+  try { const s = await q.get(); s.docs.forEach(d => { raw[d.id] = d.data(); days[d.id] = doc(d); }); asked[m] = 'in'; show(); } catch (e) { asked[m] = false; lost[m] = Date.now(); console.warn(e); return emit(); }
+  // From now on a change that someone makes in this month is seen here too, like in the newer months.
+  if (!follow[m]) { follow[m] = true; q.onSnapshot(s => { let ch = false; const here = new Set(); s.docs.forEach(d => { const v = d.data(); here.add(d.id); if (raw[d.id] !== v) { raw[d.id] = v; days[d.id] = doc(d); ch = true; } }); for (const k in days) if (days[k].date >= a && days[k].date <= b && !here.has(k)) { delete days[k]; delete raw[k]; ch = true; } if (ch) show(); }, e => console.warn(e)); }
 }
+/* Are the reports of these days here? true: yes. false: they are on the way, and the screen is drawn again when they come. null: they did not load.
+   Without this an older day would look as if nobody had sent a report. */
+export function hasDays(from, to = from) {
+  if (box.mode !== 'live' || !box.from || from >= box.from) return true; let all = true;
+  for (let m = monthOf(from); m <= monthOf(to) && begins(m) < box.from; m = addMonths(m, 1)) { if (asked[m] === 'in') continue; if (!asked[m] && Date.now() - (lost[m] || 0) < 8000) return null; needMonth(m); all = false; }
+  return all;
+}
+export const askAgain = () => { for (const m in lost) delete lost[m]; };
 // Paid leave that was not used is kept, so it is counted from the first salary month that is not closed. When that is further back than the days that are here, those months are fetched too. True once they are all here.
 function leaveDays() {
   if (!box.from || !['stores', 'cfg', 'days', ...(box.admin ? ['closed'] : [])].every(c => seen[c])) return true;
