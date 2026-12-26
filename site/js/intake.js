@@ -20,16 +20,17 @@ export function ask(title, intro, rows, ok, no) {
 /* files: from a file box. list: the people of this store. both: a night shift, where packers also do putaway. got: which of Zepto's two reports are in the shift already.
    Zepto's packer report (Shift %, IPP, defects) and putaway report (quantity) are known by their headings: both can be added together, or one after the other.
    Gives {people, fields, said, odd, kinds, warn} or {error}. kinds: what was read of each report. warn: what a person has to know before saving.
+   whole: the two lists of the whole store are expected (Packer, IPP, Orders and the putaway list of the day). Then {rest} has the people of the lists who are not in the staff list.
    Nothing is sent anywhere: files and photos are read on this phone. */
-export async function intake(files, { list, both, lang = 0, step = () => {}, got = {} }) {
-  const t = (k, v) => tr(lang, k, v), out = { people: {}, fields: {}, kinds: {}, warn: [] }, Z = []; let left = new Set(), odd = new Set(), any = false, error = '';
+export async function intake(files, { list, both, lang = 0, step = () => {}, got = {}, whole = false }) {
+  const t = (k, v) => tr(lang, k, v), out = { people: {}, fields: {}, kinds: {}, warn: [], rest: [] }, Z = []; let left = new Set(), odd = new Set(), any = false, error = '';
   for (const [i, f] of [...files].slice(0, 6).entries()) {
     const many = files.length > 1 ? ` (${i + 1}/${Math.min(6, files.length)})` : '';
     try {
       const photo = isPhoto(f); step(t(photo ? 'uphoto' : 'ufile') + many); const who = keep('sheet-who'), opt = { who, both };
       const read = (rows, o) => { const x = C.readTable(list, rows, { ...opt, ...o }); return { x, rows, n: Object.keys(x.people).length * 3 + Object.keys(x.fields).length }; };
-      let tabs = []; if (!photo) { tabs = await fileTables(f); const z = tabs.flatMap(zeptoTables); if (z.length) { Z.push(...z); continue; } } else {
-        const z = await zeptoPhoto(await drawnPicture(f), (c, s, o) => readCanvas(c, s, o), p => step(`${t('uphoto')}${many} ${Math.round(p * 100)}%`)); if (z) { Z.push(z); continue; }
+      let tabs = []; if (!photo) { tabs = await fileTables(f); const z = tabs.flatMap(zeptoTables); if (z.length) { Z.push(...z); continue; } if (whole) throw { kind: 'wnone' }; } else {
+        const z = await zeptoPhoto(await drawnPicture(f), (c, s, o) => readCanvas(c, s, o), p => step(`${t('uphoto')}${many} ${Math.round(p * 100)}%`)); if (z) { Z.push(z); continue; } if (whole) throw { kind: 'wnone' };
       }
       const seen = []; if (photo) for (const [j, o] of LOOKS.entries()) { const w = await photoWords(f, p => step(`${t('uphoto')}${many} ${Math.round(((j + p) / 3) * 100)}%`), o); tabs.push(C.photoRows(w.lines, w.text)); seen.push(w.text); } if (photo) C.sameHead(tabs); if (!tabs.length) throw { kind: 'empty' };
       // Zepto's report, but its table could not be made out: a word like IPP or transactionQty, or many numbers with %. Such a photo is not half used.
@@ -50,23 +51,26 @@ export async function intake(files, { list, both, lang = 0, step = () => {}, got
       // A photo is read two or three times. A number that did not come out the same each time is marked.
       if (photo && best.n) { const v = C.vote([best.x, ...tabs.filter(rows => rows !== best.rows).map(rows => read(rows).x)]); Object.assign(best.x, { people: v.people, fields: v.fields }); v.odd.forEach(k => odd.add(k)); }
       if (best.n) any = true; for (const id in best.x.people) { const { a, ...m } = best.x.people[id], old = out.people[id]; out.people[id] = { ...(old || {}), ...m, a: old && a === 'P' ? old.a : a }; } Object.assign(out.fields, best.x.fields); best.x.unknown.forEach(n => left.add(n));
-    } catch (e) { console.warn(e); error = t({ old: 'uold', lock: 'ulock', big: 'ubig', empty: 'unone', image: 'uimg', net: 'jnet', ztab: 'ztab' }[e && e.kind] || 'uopen'); }
+    } catch (e) { console.warn(e); error = t({ old: 'uold', lock: 'ulock', big: 'ubig', empty: 'unone', image: 'uimg', net: 'jnet', ztab: 'ztab', wnone: 'wnone' }[e && e.kind] || 'uopen'); }
   }
   if (Z.length) {
+    // A list of the whole store in one shift's report, or the other way round, would give people wrong numbers. It is not used, and the person is told where it belongs.
+    if (Z.some(T => T.kind === 'packer' && !!T.whole !== whole)) return { error: t(whole ? 'wshift' : 'wwhole'), wrong: true };
     // Two putaway lists (or two packer lists) that say different things are from two shifts. Nothing is mixed up: the person is told.
-    for (const [i, a] of Z.entries()) for (const b of Z.slice(i + 1)) if (twoReports(a, b)) return { error: t(a.kind === 'putaway' ? 'z2put' : 'z2pack') };
+    for (const [i, a] of Z.entries()) for (const b of Z.slice(i + 1)) if (twoReports(a, b)) return { error: t(whole ? 'w2' : a.kind === 'putaway' ? 'z2put' : 'z2pack') };
     const who = keep('sheet-who'); let R = Z.map(T => [T, zeptoPeople(T, list, who)]); const ask1 = [...new Set(R.flatMap(x => x[1].unknown))];
     if (ask1.length && ask1.length <= 40) {
       const G = Object.assign({}, ...R.map(x => x[1].guess)), o = [['', t('uskip')], ['-', t('unever')], ...[...list].sort((a, b) => a.name.localeCompare(b.name)).map(s => [s.id, s.name])], a = await ask(t('uwho'), t('uwhoz'), ask1.map(n => ({ k: n, l: n, o, v: G[n] || '' })), t('uuse'), t('uskipall'));
       if (a && Object.values(a).some(Boolean)) { for (const n in a) if (a[n]) who[nameKey(n)] = a[n]; keep('sheet-who', who); R = Z.map(T => [T, zeptoPeople(T, list, who)]); }
     }
     for (const [T, x] of R) {
-      any = true; for (const id in x.people) out.people[id] = { ...(out.people[id] || {}), a: 'P', ...x.people[id] }; x.odd.forEach(k => odd.add(k)); x.unknown.forEach(n => left.add(n));
+      any = true; if (whole) for (const { name, ...v } of x.rest) { const o = out.rest.find(q => nameKey(q.name) === nameKey(name)); o ? Object.assign(o, v) : out.rest.push({ name, ...v }); }
+      for (const id in x.people) out.people[id] = { ...(out.people[id] || {}), a: 'P', ...x.people[id] }; x.odd.forEach(k => odd.add(k)); x.unknown.forEach(n => left.add(n));
       const k = (out.kinds[T.kind] ??= { n: 0, sum: 0, total: null, skip: 0 }); k.n += T.rows.length; k.skip += x.skip.length; if (T.kind === 'putaway') { k.sum += T.sum || 0; if (T.total != null) k.total = T.total; }
     }
-    const p = out.kinds.packer, q = out.kinds.putaway, nf = v => Number(v).toLocaleString('en-IN'); if (q && q.total != null && q.sum !== q.total) out.warn.push(t('zsum', { a: nf(q.sum), b: nf(q.total) })); else if (q && q.total == null) out.warn.push(t('znosum'));
+    const p = out.kinds.packer, q = out.kinds.putaway, nf = v => Number(v).toLocaleString('en-IN'); if (q && q.total != null && q.sum !== q.total) out.warn.push(t('zsum', { a: nf(q.sum), b: nf(q.total) })); else if (q && q.total == null) out.warn.push(t('znosum')); if (whole && Z.some(T => T.kind === 'packer' && T.short)) out.warn.push(t('wshort'));
     out.said = [p && t('zpack', { n: p.n }), q && t(q.total != null && q.sum === q.total ? 'zputok' : 'zput', { n: q.n, x: nf(q.sum) }), !p && !got.packer && t('zneedpack'), !q && !got.putaway && got.wantPut !== false && t('zneedput')].filter(Boolean).join(' ');
   }
   if (!any) return { error: error || t(files.length === 1 && isPhoto(files[0]) ? 'uphotono' : 'unone') };
-  out.said = `${Z.length ? out.said : t('uread', { n: Object.keys(out.people).length, t: Object.keys(out.fields).length })}${left.size ? ` ${t('uleft', { x: [...left].slice(0, 5).join(', ') })}` : ''}${odd.size ? ` ${t(odd.size === 1 ? 'uodd1' : 'uodd', { n: odd.size })}` : ''}${error ? ` ${error}` : ''}`; out.odd = [...odd]; return out;
+  out.said = `${Z.length ? out.said : t('uread', { n: Object.keys(out.people).length, t: Object.keys(out.fields).length })}${left.size && !whole ? ` ${t('uleft', { x: [...left].slice(0, 5).join(', ') })}` : ''}${odd.size ? ` ${t(odd.size === 1 ? 'uodd1' : 'uodd', { n: odd.size })}` : ''}${error ? ` ${error}` : ''}`; out.odd = [...odd]; return out;
 }

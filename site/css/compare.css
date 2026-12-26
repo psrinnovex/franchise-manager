@@ -54,3 +54,9 @@ summary>.rk{flex:1;color:var(--ink)}.list summary>.row{color:var(--ink)}.mdet su
 .quick.four{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:560px){.quick.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .card>.pfrow:first-child{border-top:0;padding-top:0}
 @media(max-width:759px){.figs.flips>:last-child:nth-child(odd){grid-column:1/-1}}
+
+/* the two lists of the whole store: a name and its numbers in one line */
+.wl h3{margin-bottom:6px}details.wl summary h3{margin:0}.wr{display:grid;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.wt.n2 .wr{grid-template-columns:minmax(0,1fr) 74px 74px}.wt.n1 .wr{grid-template-columns:minmax(0,1fr) 104px}.wr>b{font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.wr>b small{display:block;font-weight:400;font-size:13.5px;color:var(--mut)}.wr>span{text-align:right;font-weight:600;font-size:17px;padding-right:11px}
+.wr.wh{padding:0 0 6px}.wr.wh span{font-size:14.5px;color:var(--mut)}.wr.wh span:first-child{text-align:left;padding:0}.wr.ws{border-bottom:0;padding-top:10px}.wr.ws span{font-size:18px}.wr input[data-wk]{width:100%;min-width:0;height:44px;padding:0 10px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:17px;font-weight:600;color:inherit}.wadd{margin-top:14px;display:grid;gap:6px;max-width:420px}
+.wls .dcard{box-shadow:none;padding:4px 0 10px;background:none}.wls+.list{margin-top:6px}
+.wl+p{margin-top:12px!important}

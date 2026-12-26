@@ -1,10 +1,11 @@
-// Reads the two reports that Zepto gives after each shift, from a photo, a screenshot, Excel, CSV or PDF:
-//  - the packer report: Packer, Shift (how much of the shift was used, in %), IPP, Defect (%)
-//  - the putaway report: user, Sum of transactionQty, with a Grand Total at the end
+// Reads Zepto's reports from a photo, a screenshot, Excel, CSV or PDF:
+//  - the packer report of one shift: Packer, Shift (how much of the shift was used, in %), IPP, Defect (%)
+//  - the packer report of the whole store, once a day: Packer, IPP, Orders. `whole` is set on it
+//  - the putaway report, of a shift or of the whole store: user, Sum of transactionQty, with a Grand Total at the end
 // grid.js finds the boxes of the table. Every number is read three times or more. Then it is checked against what the report itself says:
-// the putaway numbers must add up to the Grand Total, and both lists run from the highest number to the lowest.
+// the putaway numbers must add up to the Grand Total, both lists run from the highest number to the lowest, and Zepto colours every number by its size.
 // What does not agree is marked for a person to look at. Nothing is guessed, and nothing leaves the phone.
-import { pixels, straighten, findGrid, softness, sheetOf } from './grid.js';
+import { pixels, straighten, findGrid, softness, sheetOf, ground } from './grid.js';
 import { nearName, near, flat } from './readshift.js';
 
 const abc = v => String(v ?? '').toLowerCase().replace(/[^a-z]/g, ''), low = v => String(v ?? '').toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -15,13 +16,15 @@ export function headKind(t) {
   const x = abc(t); if (!x || x.length > 40) return '';
   if (/transactionqty|transactionquantity|^sumof.*(qty|quantity|units?)$|^put(ter|away)?(qty|quantity|units?|done)$|^putaway$|^(qty|quantity|units?)$/.test(x) || near(x, 'sumoftransactionqty') > 0.72 || near(x, 'transactionqty') > 0.76) return 'units';
   if (/^[il]pp$|^avgipp|^ippavg|itemsper(hour|packer|person)/.test(x)) return 'ipp';
+  if (/^(no|number|count|total|sum)?(of)?orders?(packed|picked|done|count|qty)?$/.test(x) || (x.length > 4 && x.length < 9 && near(x, 'orders') >= 0.8)) return 'orders';
   if (/^shift(util\w*|usage|used|pct|percent\w*)?$|utili[sz]ation|^util$/.test(x) || (x.length > 3 && x.length < 8 && near(x, 'shift') >= 0.8)) return 'util';
   if (/^defects?(pct|percent\w*|rate)?$/.test(x) || (x.length > 4 && x.length < 9 && near(x, 'defect') >= 0.8)) return 'defPct';
   if (/^(packer|picker|putter|putawayuser|user|staff|associate|employee|person|rowlabels)(name)?$|^name$|^fullname$/.test(x) || (x.length > 3 && x.length < 9 && (near(x, 'packer') >= 0.8 || near(x, 'user') >= 0.75))) return 'name';
   return '';
 }
-const KEYS = { packer: ['util', 'ipp', 'defPct'], putaway: ['units'] }, isTotal = t => /^(grand)?totai?l?$/.test(abc(t)) || (abc(t).length > 6 && near(abc(t), 'grandtotal') > 0.75);
-const kindBy = K => (['util', 'ipp', 'defPct'].filter(k => K.includes(k)).length > 1 ? 'packer' : K.includes('units') ? 'putaway' : '');
+const KEYS = { packer: ['util', 'ipp', 'defPct', 'orders'], putaway: ['units'] }, COUNT = ['units', 'ipp', 'orders'], isTotal = t => /^(grand)?totai?l?$/.test(abc(t)) || (abc(t).length > 6 && near(abc(t), 'grandtotal') > 0.75);
+// Orders alone, or orders with defects, are in lists that someone typed. IPP or Shift % makes it Zepto's.
+const kindBy = K => (KEYS.packer.filter(k => K.includes(k)).length > 1 && (K.includes('ipp') || K.includes('util')) ? 'packer' : K.includes('units') ? 'putaway' : ''), isWhole = at => at.orders !== undefined && at.util === undefined && at.defPct === undefined;
 
 /* ---------- Excel, CSV and PDF ----------
    Gives every one of these tables that is in the rows, also when two stand side by side or one under the other. */
@@ -30,8 +33,8 @@ export function zeptoTables(rows) {
   R.forEach((r, i) => {
     const K = r.map(c => (typeof c === 'number' ? '' : headKind(c))), names = K.map((k, j) => (k === 'name' ? j : -1)).filter(j => j >= 0);
     names.forEach((n, x) => {
-      const end = names[x + 1] ?? r.length, at = {}; for (let j = n + 1; j < end; j++) if (K[j] && K[j] !== 'name' && at[K[j]] === undefined) at[K[j]] = j; const kind = kindBy(Object.keys(at)); if (!kind) return;
-      const T = { kind, rows: [], total: null }, by = new Map(); let gap = 0;
+      const end = names[x + 1] ?? r.length, at = {}; for (let j = n + 1; j < end; j++) if (K[j] && K[j] !== 'name' && at[K[j]] === undefined) at[K[j]] = j; const kind = kindBy(Object.keys(at)); if (!kind || (at.orders !== undefined && at.util === undefined && r.some(c => /^items?(packed|picked)?$/.test(abc(c))))) return;   // a list with items is not Zepto's
+      const T = { kind, rows: [], total: null, ...(kind === 'packer' && isWhole(at) ? { whole: true } : {}) }, by = new Map(); let gap = 0;
       for (const b of R.slice(i + 1)) {
         const nm = String(b[n] ?? '').trim(), any = KEYS[kind].some(k => at[k] !== undefined && !blank(b[at[k]])); if (!nm && !any) { if (++gap > 2) break; continue; } gap = 0; if (headKind(nm) === 'name') break;
         if (isTotal(nm)) { if (kind === 'putaway') T.total = number(b[at.units]); break; } if (!nm || !/\p{L}/u.test(nm)) continue;
@@ -41,7 +44,7 @@ export function zeptoTables(rows) {
       if (!T.rows.length) return;
       // A percent in Excel is 0.36 for 36%. When no number of the column is above 1, that is what it is.
       if (kind === 'packer') { const S = T.rows.flatMap(p => ['util', 'defPct'].map(k => p.v[k])).filter(v => typeof v === 'number'), part = S.length > 0 && Math.max(...S) <= 1; for (const p of T.rows) for (const k of ['util', 'defPct']) if (part && typeof p.v[k] === 'number') p.v[k] = r2(p.v[k] * 100); }
-      for (const p of T.rows) for (const k in p.v) { const q = number(p.v[k]); if (q === null || (k !== 'units' && k !== 'ipp' && q > 100)) { delete p.v[k]; p.odd.push(k); } else p.v[k] = k === 'units' || k === 'ipp' ? Math.round(q) : r2(q); }
+      for (const p of T.rows) for (const k in p.v) { const q = number(p.v[k]); if (q === null || (!COUNT.includes(k) && q > 100)) { delete p.v[k]; p.odd.push(k); } else p.v[k] = COUNT.includes(k) ? Math.round(q) : r2(q); }
       out.push(proof(T, false));
     });
   }); return out;
@@ -60,6 +63,7 @@ function proof(T, photo) {
 
 /* ---------- a photo or screenshot ---------- */
 const WAYS = [{ tall: 64, sharp: 0.8 }, { tall: 48, sharp: 0.5 }, { tall: 80, sharp: 0.3 }, { tall: 56, sharp: 1.3 }, { tall: 40, sharp: 0 }];
+const MORE = [{ tall: 40, sharp: 0 }, { tall: 100, sharp: 0 }, { tall: 40, sharp: 0.5 }, { tall: 72, sharp: 0.3 }, { tall: 40, sharp: 0.9 }, { tall: 120, sharp: 0.5 }];
 const softWays = sf => [{ tall: 64, blur: sf, turns: 14 }, { tall: 56, sharp: 1.2 }, { tall: 64, blur: sf, turns: 30 }, { tall: 48, blur: sf, turns: 22 }, { tall: 80, sharp: 0.8 }];
 /* read(canvas, step, {letters}) gives lines of words with their places. Gives one table, or null when the picture has none of the two. */
 export async function zeptoPhoto(img, read, step = () => {}) {
@@ -71,7 +75,8 @@ export async function zeptoPhoto(img, read, step = () => {}) {
 const larger = (img, k) => { const c = document.createElement('canvas'); c.width = (img.naturalWidth || img.width) * k; c.height = (img.naturalHeight || img.height) * k; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); return c; };
 async function onePhoto(img, read, step) {
   const px0 = pixels(img); let S = null, g = null; for (const dark of [false, true]) { const s = straighten(px0, dark), q = s && findGrid(s, true); if (q && q.cols.length >= 3 && q.rows.length >= 4 && (!g || q.cols.length * q.rows.length > g.cols.length * g.rows.length * 1.5)) { S = s; g = q; } } if (!g) return null; g = trueLines(S, g);
-  const { px } = S, sf = softness(S, g), soft = Math.max(sf.sx, sf.sy), dull = soft >= 0.9, ways = dull ? softWays(sf) : WAYS, nc = g.cols.length - 1, nr = g.rows.length - 1, mx = Math.min(6, sf.sx * 1.2), my = Math.min(4, sf.sy * 0.6);
+  const { px } = S; { const z = g.rows, i = z.length - 1, last = z[i] - z[i - 1]; if (last > g.pitch * 0.6 && last < g.pitch * 0.95) z[i] = Math.min(px.h - 1, z[i - 1] + g.pitch); }   // the edge of the picture hides the last line
+  const sf = softness(S, g), soft = Math.max(sf.sx, sf.sy), dull = soft >= 0.9, ways = dull ? softWays(sf) : WAYS, nc = g.cols.length - 1, nr = g.rows.length - 1, mx = Math.min(6, sf.sx * 1.2), my = Math.min(4, sf.sy * 0.6);
   const box = (r, c) => { const y0 = g.rows[r], y1 = g.rows[r + 1], q = Math.max(1.6, (y1 - y0) * 0.07); return [g.cols[c] + q * 1.2 + mx, y0 + q + my, g.cols[c + 1] - q * 1.2 - mx, y1 - q - my]; };
   let done = 0, all = 9; const lines = async (B, way, o = {}) => { if (!B.length) return []; const s = sheetOf(px, B, way), L = await read(s.canvas, p => step(Math.min(0.99, (done + p) / all)), o); done++; return s.at.map(([a, b]) => L.filter(l => l.length && (l[0].y0 + l[0].y1) / 2 >= a - 4 && (l[0].y0 + l[0].y1) / 2 <= b + 4).flat().sort((p, q) => p.x0 - q.x0).map(x => x.t).join(' ').replace(/\s+/g, ' ').trim()); };
 
@@ -80,35 +85,52 @@ async function onePhoto(img, read, step) {
   for (const way of [ways[1], ways[0]]) { const ht = await lines(H.map(([r, c]) => box(r, c)), way); for (let r = 0; r < top; r++) { const q = {}; H.forEach(([a, c], i) => { if (a === r) { const k = headKind(ht[i]); if (k && q[k] === undefined) q[k] = c; } }); if (kindBy(Object.keys(q)) && Object.keys(q).length > Object.keys(at).length) { at = q; hr = r; } } if (kindBy(Object.keys(at)) && at.name !== undefined && (at.units !== undefined || Object.keys(at).length > 3)) break; }
   let kind = kindBy(Object.keys(at));
   // The packer report always has the same order: Packer, Shift, IPP, Defect. One heading that was not read is filled in from its place.
-  if (kind === 'packer') { const O = ['name', 'util', 'ipp', 'defPct'], base = O.map((k, i) => (at[k] === undefined ? null : at[k] - i)).filter(v => v !== null); if (base.length > 1 && base.every(v => v === base[0]) && base[0] >= 0 && base[0] + 3 < nc) O.forEach((k, i) => { at[k] ??= base[0] + i; }); }
-  let mustAdd = false; const body = from => Array.from({ length: nr }, (_, i) => i).slice(from).filter(r => g.rows[r + 1] - g.rows[r] > g.pitch * 0.45);
+  if (kind === 'packer' && !isWhole(at)) { const O = ['name', 'util', 'ipp', 'defPct'], base = O.map((k, i) => (at[k] === undefined ? null : at[k] - i)).filter(v => v !== null); if (base.length > 1 && base.every(v => v === base[0]) && base[0] >= 0 && base[0] + 3 < nc) O.forEach((k, i) => { at[k] ??= base[0] + i; }); }
+  let mustAdd = false, mustSort = false; const body = from => Array.from({ length: nr }, (_, i) => i).slice(from).filter(r => g.rows[r + 1] - g.rows[r] > g.pitch * 0.45);
   // The headings were cut off or not clear: the packer report is known by its shape, two columns with % and one without between them.
   if (!kind || at.name === undefined) {
     const B = body(hr >= 0 ? hr + 1 : g.head).slice(0, 6), P = []; for (let c = 0; c < Math.min(nc, 6); c++) for (const r of B) P.push([c, box(r, c)]); const t = await lines(P.map(p => p[1]), ways[0]), K = Array.from({ length: Math.min(nc, 6) }, (_, c) => { const L = t.filter((_, i) => P[i][0] === c), n = re => L.filter(x => re.test(x)).length; return n(/^\d[\d.,]*\s*%$/) >= L.length * 0.6 ? '%' : n(/^\d[\d,]*$/) >= L.length * 0.6 ? '9' : n(/\p{L}{3}/u) >= L.length * 0.6 ? 'a' : ''; });
-    const s = K.join(''), i = K.length === nc ? s.indexOf('a%9%') : -1; if (!kind && nc === 2 && s === 'a9') { kind = 'putaway'; at = { name: 0, units: 1 }; mustAdd = true; } else if (i >= 0) { kind = 'packer'; at = { name: i, util: i + 1, ipp: i + 2, defPct: i + 3 }; } else if (kind === 'putaway' && at.units > 0 && K[at.units - 1] === 'a') at.name = at.units - 1; else if (kind === 'packer' && K.includes('a')) at.name = K.indexOf('a'); else return null;
+    const s = K.join(''), i = K.length === nc ? s.indexOf('a%9%') : -1; if (!kind && nc === 2 && s === 'a9') { kind = 'putaway'; at = { name: 0, units: 1 }; mustAdd = true; } else if (i >= 0) { kind = 'packer'; at = { name: i, util: i + 1, ipp: i + 2, defPct: i + 3 }; } else if (!kind && nc === 3 && s === 'a99' && (at.ipp ?? 1) === 1 && (at.orders ?? 2) === 2) { mustSort = at.ipp === undefined && at.orders === undefined; kind = 'packer'; at = { name: 0, ipp: 1, orders: 2 }; } else if (kind === 'putaway' && at.units > 0 && K[at.units - 1] === 'a') at.name = at.units - 1; else if (kind === 'packer' && K.includes('a')) at.name = K.indexOf('a'); else return null;
   }
   const keys = KEYS[kind].filter(k => at[k] !== undefined), rowsAt = body(hr >= 0 ? hr + 1 : g.head); all = 3 + 2 + keys.length * 3;
 
   /* Names twice, numbers three times. Then only what is not clear, in more ways. */
   const NB = rowsAt.map(r => box(r, at.name)), names = []; for (const way of ways.slice(0, 2)) names.push((await lines(NB, way)).map(clean));
-  const cut = rowsAt.map((r, i) => full(px, [g.cols[at.name], g.rows[r], g.cols[at.name + 1], g.rows[r + 1]]) && (names[0][i] || '').length > 8), T = { kind, rows: [], total: null, soft };
-  const V = {}; for (const k of keys) { const pct = k !== 'units' && k !== 'ipp', B = rowsAt.map(r => box(r, at[k])), o = { letters: pct ? '0123456789.%' : '0123456789,' }, one = v => cell(v, pct); V[k] = rowsAt.map(() => []); for (const way of ways.slice(0, 3)) (await lines(B, way, o)).forEach((t, i) => V[k][i].push(one(t)));
-    for (const [n, way] of [...ways.slice(3), ways[0], ways[1]].entries()) { const left = rowsAt.map((_, i) => i).filter(i => !sure(V[k][i])); if (!left.length) break; (await lines(left.map(i => B[i]), way, n > 1 ? {} : o)).forEach((t, j) => V[k][left[j]].push(one(t))); } }
+  const cut = rowsAt.map((r, i) => full(px, [g.cols[at.name], g.rows[r], g.cols[at.name + 1], g.rows[r + 1]]) && (names[0][i] || '').length > 8), T = { kind, rows: [], total: null, soft, ...(kind === 'packer' && isWhole(at) ? { whole: true } : {}) };
+  const V = {}, shade = {}; for (const k of keys) { const pct = !COUNT.includes(k), B = rowsAt.map(r => box(r, at[k])), o = { letters: pct ? '0123456789.%' : '0123456789,' }, one = v => cell(v, pct); V[k] = rowsAt.map(() => []); for (const way of ways.slice(0, 3)) (await lines(B, way, o)).forEach((t, i) => V[k][i].push(one(t)));
+    for (const [n, way] of [...ways.slice(3), ways[0], ways[1]].entries()) { const left = rowsAt.map((_, i) => i).filter(i => !sure(V[k][i])); if (!left.length) break; (await lines(left.map(i => B[i]), way, n > 1 ? {} : o)).forEach((t, j) => V[k][left[j]].push(one(t))); }
+    // The colour behind a number says how high it is. One that does not fit its colour is read in more ways, and a reading that does fit is used.
+    let S1 = shades(px, B, V[k]); if (S1) { for (const way of MORE) { const left = rowsAt.map((_, i) => i).filter(i => S1.at(i) !== null && !settled(V[k][i], S1.at(i), S1.off)); if (!left.length) break; (await lines(left.map(i => B[i]), way, o)).forEach((t, j) => V[k][left[j]].push(one(t))); }
+      S1 = shades(px, B, V[k]) || S1; } rowsAt.forEach((_, i) => { const p = S1 ? S1.at(i) : null; if (p === null) { if (k === 'orders' && g.pitch < 15) shade[`${i}.${k}`] = false; return; }   // nothing else can check the orders, and in letters this small a digit gets lost
+       const L = V[k][i], fit = L.filter(v => v !== null && Math.abs(v - p) <= S1.off(p)); shade[`${i}.${k}`] = fit.length ? settled(L, p, S1.off) : false; if (fit.length) V[k][i] = fit; }); }
   rowsAt.forEach((r, i) => {
     const N = names.map(L => L[i]), nm = N.find(x => abc(x).length > 1) || ''; if (N.some(isTotal)) { if (kind === 'putaway') { T.total = best(V.units[i]); T.totalFirm = firm(V.units[i]); } return; } const got = keys.map(k => best(V[k][i])); if (!nm && got.every(v => v === null)) return;
-    T.rows.push({ at: r, name: nm, names: N.filter(Boolean), cut: cut[i], v: Object.fromEntries(keys.map((k, j) => [k, got[j]]).filter(x => x[1] !== null)), odd: keys.filter(k => !sure(V[k][i])), alt: V.units ? others(V.units[i]) : [] });
+    T.rows.push({ at: r, name: nm, names: N.filter(Boolean), cut: cut[i], v: Object.fromEntries(keys.map((k, j) => [k, got[j]]).filter(x => x[1] !== null)), odd: keys.filter(k => !(shade[`${i}.${k}`] ?? sure(V[k][i]))), alt: V.units ? others(V.units[i]) : [] });
   });
   if (T.rows.length < 2 || T.rows.filter(p => abc(p.name).length > 2).length < T.rows.length * 0.5) return null;
   // A last row that the edge of the picture cuts through is not used, and the person is told that the list may go on.
-  if (kind === 'putaway') T.short = T.total === null; if (g.rows[nr] - g.rows[nr - 1] < g.pitch * 0.8 && T.total === null) { const z = T.rows[T.rows.length - 1]; T.short = true; if (z && z.at === nr - 1) T.rows.pop(); }
+  if (kind === 'putaway') T.short = T.total === null; if (g.rows[nr] - g.rows[nr - 1] < g.pitch * 0.8 && T.total === null) { const z = T.rows[T.rows.length - 1]; T.short = true; if (z && z.at === nr - 1) T.rows.pop(); else T.short = kind === 'putaway'; }
   if (mustAdd && T.total === null) return null;   // two columns with no heading: only the Grand Total shows what they are
-  if (kind === 'putaway') mend(T); step(1); return proof(T, true);
+  if (kind === 'putaway') mend(T); step(1); proof(T, true); return mustSort && !T.sorted ? null : T;   // no heading at all: only the order of the list, from the highest IPP down, shows what it is
 }
 // Numbers that stand exactly under one another ("0.00%" in every row) can look like an upright line. A true line also goes through the empty strip above and below the words.
 function trueLines({ px: { w, h }, g }, G) {
   const rows = G.rows.slice(Math.max(0, G.rows.indexOf(G.first))), at = x => { let n = 0, all = 0, sum = 0; for (let i = 1; i < rows.length; i++) { const a = rows[i - 1], p = rows[i] - a; for (const [q, e] of [[0.1, 0.2], [0.8, 0.9]]) { let v = 0, k = 0; for (let y = Math.round(a + p * q); y <= Math.round(a + p * e) && y < h; y++) { let top = 0; for (let d = -1; d <= 1; d++) { const X = x + d; if (X < 5 || X > w - 6) continue; const c = Math.min(g[y * w + X - 4], g[y * w + X + 4]) - g[y * w + X]; if (c > top) top = c; } v += top; k++; } if (!k) continue; v /= k; all++; sum += v; if (v > 7) n++; } } return { share: all ? n / all : 1, mean: all ? sum / all : 0 }; };
   const M = G.cols.map(at), most = Math.max(...M.map(m => m.mean)), cols = G.cols.filter((x, i) => i === 0 || i === G.cols.length - 1 || (M[i].share > 0.55 && M[i].mean > most * 0.3)); return cols.length >= 3 ? { ...G, cols } : G;
 }
+/* Excel colours each number between red, white and green, evenly by its size. So the colour of a box gives its number once more, apart from the reading: 48 cannot be 43.
+   B: the boxes of one column, V: what was read in each. Gives {at(i): what the colour says, off(v): how far a number may be from it}, or null when the colours do not run like that. */
+function shades({ w, d }, B, V) {
+  const P = B.map(b => { const [r, g] = ground(d, w, ...b.map(Math.round)).c; return r < g ? (252 - r) / 153 : (g - 252) / 147; }), Q = P.map((p, i) => [p, best(V[i])]).filter(x => x[1] !== null), mid = L => [...L].sort((a, b) => a - b)[L.length >> 1];
+  const side = up => {
+    const L = Q.filter(([p]) => (up ? p > -0.015 : p < 0.015)), sl = []; if (L.length < 5 || Math.max(...L.map(x => x[0])) - Math.min(...L.map(x => x[0])) < 0.25) return null;
+    for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) if (Math.abs(L[i][0] - L[j][0]) > 0.08) sl.push((L[i][1] - L[j][1]) / (L[i][0] - L[j][0])); if (sl.length < 6) return null;
+    const m = mid(sl), a = mid(L.map(([p, v]) => v - m * p)), R = L.map(([p, v]) => Math.abs(v - a - m * p)), off = Math.max(6 * mid(R), Math.abs(m) * 0.022); return !m || off > Math.abs(m) * 0.1 || R.filter(x => x <= off).length < L.length * 0.7 ? null : { m, a, off };
+  }, U = side(true), D = side(false); if (!U && !D) return null;
+  const of = p => (p >= 0 ? U : D), f = i => of(P[i]); return { at: i => (f(i) ? f(i).a + f(i).m * P[i] : null), off: p => Math.max(...[U, D].filter(Boolean).map(x => x.off)) };
+}
+// Read at least twice, it fits the colour, and nothing else that fits was read as often.
+const settled = (L, p, off) => { const T = tally(L.filter(v => v !== null && Math.abs(v - p) <= off(p))); return !!T.length && T[0][1] >= 2 && (T.length < 2 || T[0][1] >= 3 * T[1][1]); };
 const clean = t => String(t).replace(/[^\p{L}\p{M}. ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 // One box as a number. "3600%" is 36.00% with a point that was too small to see.
 function cell(t, pct) {
@@ -134,15 +156,16 @@ function full({ w, h, d }, [x0, y0, x1, y1]) { const a = Math.max(0, Math.round(
 
 /* ---------- who is who ----------
    list: the people of the store. who: answers given on this phone before: {name: id, or '-' for someone who is not our staff}.
-   Gives {people: {id: numbers}, odd: ['id.key'], unknown: [names to ask], skip: [names that are not our staff], names: {id: the name in the report}}. */
+   Gives {people: {id: numbers}, odd: ['id.key'], unknown: [names to ask], skip: [names that are not our staff], names: {id: the name in the report},
+   rest: [{name, ...numbers}] of everyone who is not one of ours, so that the totals of the report still come out}. */
 export const nameKey = low;
 export function zeptoPeople(T, list, who = {}) {
-  const out = { people: {}, odd: [], unknown: [], skip: [], names: {}, guess: {} }, used = new Map();
+  const out = { people: {}, odd: [], unknown: [], skip: [], names: {}, guess: {}, rest: [] }, used = new Map(), other = p => out.rest.push({ name: p.name, ...p.v });
   for (const p of T.rows) {
-    const said = p.names.map(n => who[low(n)]).find(Boolean); if (said === '-') { out.skip.push(p.name); continue; } let s = said && list.find(x => x.id === said), sure = !!s, g = null;
+    const said = p.names.map(n => who[low(n)]).find(Boolean); if (said === '-') { out.skip.push(p.name); other(p); continue; } let s = said && list.find(x => x.id === said), sure = !!s, g = null;
     if (!s) { const M = p.names.map(n => nearName(list, n)), ok = M.filter(m => m.sure); if (ok.length && ok.every(m => m.s === ok[0].s)) { s = ok[0].s; sure = true; } else { const c = p.names.map(n => cutName(list, n, p.cut)), k = c.filter(x => x && x.sure); if (k.length && k.every(x => x.s === k[0].s)) { s = k[0].s; sure = true; } else g = (M.find(m => m.guess) || {}).guess || (c.find(Boolean) || {}).s || null; } }
-    if (s && used.has(s.id)) { if (low(used.get(s.id)) !== low(p.name)) { out.unknown.push(p.name); continue; } }
-    if (!s || !sure) { if (p.name) { out.unknown.push(p.name); if (g) out.guess[p.name] = g.id; } continue; }
+    if (s && used.has(s.id)) { if (low(used.get(s.id)) !== low(p.name)) { out.unknown.push(p.name); other(p); continue; } }
+    if (!s || !sure) { if (p.name) { out.unknown.push(p.name); if (g) out.guess[p.name] = g.id; other(p); } continue; }
     used.set(s.id, p.name); out.names[s.id] = p.name; out.people[s.id] = { ...(out.people[s.id] || {}), ...p.v }; for (const k of p.odd) out.odd.push(`${s.id}.${k}`);
   }
   return out;
@@ -153,4 +176,4 @@ function cutName(list, text, cut) {
   if (!a || a[0] < 0.75) return null; return { s: a[1], sure: a[0] >= (cut ? 0.86 : 0.93) && (!b || a[0] - b[0] >= 0.12) };
 }
 // Two reports of the same kind that do not say the same. Two halves of one long list are fine.
-export function twoReports(A, B) { if (A.kind !== B.kind) return false; const k = A.kind === 'putaway' ? 'units' : 'ipp', M = new Map(A.rows.map(p => [flat(p.name), p.v[k]])); let same = 0, not = 0; for (const p of B.rows) { const v = M.get(flat(p.name)); if (v === undefined || p.v[k] === undefined) continue; v === p.v[k] ? same++ : not++; } return not > 1 && not > same; }
+export function twoReports(A, B) { if (A.kind !== B.kind || !A.whole !== !B.whole) return false; const k = A.kind === 'putaway' ? 'units' : 'ipp', M = new Map(A.rows.map(p => [flat(p.name), p.v[k]])); let same = 0, not = 0; for (const p of B.rows) { const v = M.get(flat(p.name)); if (v === undefined || p.v[k] === undefined) continue; v === p.v[k] ? same++ : not++; } return not > 1 && not > same; }
