@@ -1,0 +1,24 @@
+// Made-up people for the tests of the own screenshots (attack10.mjs and own.browser.mjs): two stores, an owner, a manager, a shift incharge, packers and putaway. Needs an empty database (fresh.sh).
+import { execSync } from 'node:child_process'; import crypto from 'node:crypto';
+export const U = 'http://127.0.0.1:8790', K = 'local-key', sql = q => execSync('psql -h /tmp -p 5544 -U postgres -At -v ON_ERROR_STOP=1', { input: q, stdio: ['pipe', 'pipe', 'inherit'] }).toString().trim();
+const hash = p => crypto.createHash('sha256').update(p).digest('hex'), q = x => `'${JSON.stringify(x).replace(/'/g, "''")}'::jsonb`, box = id => `${id.toLowerCase()}@id.pshr-franchise-manager.netlify.app`;
+export const india = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })), iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, ago = n => { const d = india(); d.setDate(d.getDate() - n); return iso(d); };
+export const PEOPLE = { pA: ['Asha Test', 'packer', 'x1'], pB: ['Bala Test', 'packer', 'x1'], pC: ['Chitra Test', 'packer', 'x1'], uA: ['Uma Test', 'putaway', 'x1'], iA: ['Irfan Test', 'si', 'x1'], mA: ['Mani Test', 'other', 'x1'], gA: ['Gopi Test', 'guard', 'x1'], pZ: ['Zoya Test', 'packer', 'x2'], iZ: ['Inder Test', 'si', 'x2'] };
+export function seed() {
+  // One shift that began just after midnight and one that begins just before the next, so the tests give the same answers at every hour.
+  const shifts = [{ name: 'Morning', start: '00:01', end: '09:00' }, { name: 'Late', start: '23:59', end: '08:00' }], docs = [['stores', 'x1', { name: 'Test store one', active: true, since: ago(40), shifts, targets: { orders: 500, ipp: 100, ontime: 95, stockLoss: 1000 } }], ['stores', 'x2', { name: 'Test store two', active: true, since: ago(40), shifts, targets: { orders: 500, ipp: 100, ontime: 95, stockLoss: 1000 } }], ['settings', 'app', {}], ['managers', 'mA', { storeId: 'x1' }]];
+  for (const [id, [name, team, storeId]] of Object.entries(PEOPLE)) docs.push(['staff', id, { name, team, storeId, shift: 'Morning', active: true, joined: ago(40), off: '' }]);
+  sql(`delete from public.members; delete from auth.users; delete from public.docs; delete from public.shared; delete from public.logs;` + docs.map(([c, i, d]) => `insert into public.docs (coll, id, data) values ('${c}','${i}',${q(d)});`).join(''));
+  const user = (mail, pass, cols, vals) => `insert into auth.users (email, pass) values ('${mail}','${hash(pass)}'); insert into public.members (user_id, joined_at, ${cols}) select id, now(), ${vals} from auth.users where email='${mail}';`;
+  sql(user('owner@test.in', 'a-long-password-1', 'role', `'owner'`) + user('look@test.in', 'a-long-password-2', 'role', `'owner'`) + user('two@test.in', 'a-long-password-3', 'role', `'owner'`) + Object.entries(PEOPLE).map(([id, [, team, store]], i) => user(box(`FM90000${i}`), `pass-of-${id}-1`, 'role, staff_id, store_id, team, shift, login_id', `'staff','${id}','${store}','${team}','Morning','FM90000${i}'`)).join('')
+    // The database decides what a new owner may do, from their invitation. So it is set afterwards.
+    + `update public.members set level='view' where user_id=(select id from auth.users where email='look@test.in'); update public.members set level='view', stores=array['x2'] where user_id=(select id from auth.users where email='two@test.in');`);
+  if (sql(`select count(*) from public.members where level='view' and stores=array['x2']`) !== '1') throw new Error('the owner of one store is not set up');
+}
+export const logins = Object.fromEntries(Object.keys(PEOPLE).map((id, i) => [id, [`FM90000${i}`, `pass-of-${id}-1`]]));
+export const H = t => ({ apikey: K, 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) });
+export const tok = async (email, password) => (await fetch(`${U}/auth/v1/token?grant_type=password`, { method: 'POST', headers: H(), body: JSON.stringify({ email, password }) }).then(r => r.json())).access_token;
+export const tokens = async () => ({ owner: await tok('owner@test.in', 'a-long-password-1'), look: await tok('look@test.in', 'a-long-password-2'), two: await tok('two@test.in', 'a-long-password-3'), ...Object.fromEntries(await Promise.all(Object.entries(logins).map(async ([id, [l, p]]) => [id, await tok(box(l), p)]))) });
+export const svc = async (t, body) => { const r = await fetch(`${U}/functions/v1/join`, { method: 'POST', headers: H(t), body: JSON.stringify(body) }); return { s: r.status, ...(await r.json()) }; };
+export const day = (store, date) => JSON.parse(sql(`select data from public.docs where coll='days' and id='${store}_${date}'`) || 'null');
+export const feed = id => JSON.parse(sql(`select data from public.shared where coll='feed' and id='${id}'`) || 'null');

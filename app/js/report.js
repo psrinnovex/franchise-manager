@@ -6,6 +6,7 @@ import { intake } from './intake.js';
 import { tr } from './lang.js';
 import { strip, fill, ACCEPT } from './proof.js';
 import { dayView, dayAfter, kindTabs } from './storeday.js';
+import { ownChip } from './ownshot.js';
 import { V, A, ui, esc, n0, n1, dayName, ic, stores, empty, message, open, close, form, confirm, go, render, save, toast, now, today, $, team, opt, plural, hint } from './ui.js';
 
 const FIELDS = { packer: [['util', 'Shift %'], ['ipp', 'IPP'], ['defPct', 'Defect %']], putaway: [['units', 'Quantity put away']], si: [], other: [] }, PUT = ['units', 'Put away'], PACK = FIELDS.packer;
@@ -65,12 +66,14 @@ const warnCard = () => (R().warn || []).map(w => `<p class="note bad"><b class="
 A.addout = el => { const x = (R().out || []).find(o => o.id === el.dataset.id); if (!x) return; R().draft.people[x.id] = { a: 'P', ...x.m }; for (const k in x.m) if (k !== 'a') R().read.push(`${x.id}.${k}`); R().dirty = true; render(true); };
 const lowText = m => (C.lowUse(box.D, m) ? (C.has(m.util) ? `Shift ${n1(C.num(m.util)).replace(/\.0$/, '')}% is below ${C.num(box.D.cfg.minUtil)}%, so this shift does not count for the packer prize.` : 'Without the Shift %, this shift does not count for the packer prize.') : '');
 
+// What this person's own Zepto screen says, beside the boxes. The mark follows what is typed.
+const ownLine = (id, m) => { const F = C.ownFacts(box.D, st(), R().date, id), o = F.own, r = o && C.ownResult(F, [R().shift, m]); return r ? `${ownChip(r.st, (a, b) => tr(0, a, b))} <span>Own screenshot: IPP ${Math.round(o.v.ipp * 100) / 100}, ${plural(o.v.orders, 'order')}, ${plural(o.v.defects, 'defect')} (${Math.round(o.v.defPct * 100) / 100}%)</span>` : ''; };
 const person = id => {
   const p = C.staffOf(box.D, id), m = R().draft.people[id]; if (!p) return '';
   const f = fieldsOf(p, m), old = isOld(m), rd = k => (R().odd.includes(`${id}.${k}`) ? ' class="read odd"' : R().read.includes(`${id}.${k}`) ? ' class="read"' : '');
   const ipp = p.team === 'packer' ? C.ippOf(m, st(), R().shift) : null;
   return `<div class="per" data-p="${esc(id)}" data-a="${esc(m.a)}"><div class="row"><b>${esc(p.name)}</b></div>
-  ${f.length ? `<div class="nums">${f.map(([k, l]) => `<label>${l}<input id="p-${esc(id)}-${k}" inputmode="decimal" data-in="${k}" value="${esc(val(m[k]))}"${rd(k)}></label>`).join('')}${old && f.length < 4 ? `<span class="ipp">${p.team === 'packer' ? `IPP<b>${ipp ? Math.round(ipp) : '–'}</b>` : ''}</span>` : ''}</div>` : ''}${p.team === 'packer' && !old ? `<p class="lowu"${lowText(m) ? '' : ' hidden'}>${esc(lowText(m))}</p>` : ''}
+  ${f.length ? `<div class="nums">${f.map(([k, l]) => `<label>${l}<input id="p-${esc(id)}-${k}" inputmode="decimal" data-in="${k}" value="${esc(val(m[k]))}"${rd(k)}></label>`).join('')}${old && f.length < 4 ? `<span class="ipp">${p.team === 'packer' ? `IPP<b>${ipp ? Math.round(ipp) : '–'}</b>` : ''}</span>` : ''}</div>` : ''}${p.team === 'packer' && !old ? `<p class="lowu"${lowText(m) ? '' : ' hidden'}>${esc(lowText(m))}</p>` : ''}${(h => (h ? `<p class="ownl">${h}</p>` : ''))(ownLine(id, m))}
   <details><summary>Hours, overtime${p.team === 'other' ? '' : ', false scan'}</summary><div class="g2" style="padding-bottom:6px"><label class="f">Hours worked<input id="p-${esc(id)}-hrs" inputmode="decimal" data-in="hrs" value="${esc(val(m.hrs))}" placeholder="${C.hoursOf({ a: m.a }, st(), R().shift)}"></label><label class="f">Overtime hours<input id="p-${esc(id)}-ot" inputmode="decimal" data-in="ot" value="${esc(val(m.ot))}" placeholder="0"></label>${p.team === 'other' ? '' : `<label class="sw w"><input type="checkbox" data-in="breach"${m.breach ? ' checked' : ''}><span>Safety breach or false scan<br><small class="mut sm" style="font-weight:400">No incentive this month</small></span></label>`}<button class="link fix" data-do="unperson">Remove from this shift</button></div></details></div>`;
 };
 
@@ -114,7 +117,7 @@ const sure = el => { if (!el.classList || !el.classList.contains('odd') || !R().
 document.addEventListener('focusout', e => { if (ui.view === 'report' && e.target.classList && e.target.classList.contains('odd') && !e.target.dataset.wk) { sure(e.target); live(); } });
 document.addEventListener('input', e => {
   const el = e.target, d = R().draft; if (!d || ui.view !== 'report') return;
-  if (el.dataset.t) d[el.dataset.t] = el.value; else if (el.dataset.in) { const id = el.closest('.per').dataset.p, m = d.people[id]; m[el.dataset.in] = el.type === 'checkbox' ? el.checked : el.value; const lw = $('.lowu', el.closest('.per')); if (lw) { lw.textContent = lowText(m); lw.hidden = !lw.textContent; } const b = $('.ipp b', el.closest('.per')); if (b) { const v = C.ippOf(m, st(), R().shift); b.textContent = v ? Math.round(v) : '–'; } } else return;
+  if (el.dataset.t) d[el.dataset.t] = el.value; else if (el.dataset.in) { const id = el.closest('.per').dataset.p, m = d.people[id]; m[el.dataset.in] = el.type === 'checkbox' ? el.checked : el.value; const lw = $('.lowu', el.closest('.per')); if (lw) { lw.textContent = lowText(m); lw.hidden = !lw.textContent; } const ow = $('.ownl', el.closest('.per')); if (ow) ow.innerHTML = ownLine(id, m); const b = $('.ipp b', el.closest('.per')); if (b) { const v = C.ippOf(m, st(), R().shift); b.textContent = v ? Math.round(v) : '–'; } } else return;
   sure(el); el.classList.remove('read'); R().dirty = true; live(); const tag = $('#savedtag'); if (tag) tag.remove();
 });
 A.toatt = () => go('staff', { staffTab: 'attend', am: C.payMonth(box.D.cfg, R().date), store: R().storeId });
@@ -134,7 +137,7 @@ A.savereport = () => {
   for (const [id, m] of ppl) for (const k of KEEP) if (!['a', 'breach'].includes(k) && val(m[k]) !== '' && (!C.has(m[k]) || C.num(m[k]) < 0)) return toast(`Check ${C.staffOf(box.D, id).name}: "${m[k]}" is not a number`, true);
   for (const [id, m] of ppl) for (const k of ['util', 'defPct']) if (C.num(m[k]) > 100) return toast(`Check ${C.staffOf(box.D, id).name}: ${SHORT[k]} cannot be more than 100`, true);
   for (const [k, l] of TOTAL) if (val(d[k]) !== '' && (!C.has(d[k]) || C.num(d[k]) < 0)) return toast(`Check "${l}": it must be a number`, true);
-  const odd = [...C.sameText(C.sameAs(box.D, st(), R().date, R().shift, d.people)), ...C.oddText(C.oddities(box.D, st(), R().shift, asShift()))], G = gapList(), left = begun() ? C.partsLeft(box.D, st(), R().shift, asShift()) : [];
+  const odd = [...C.sameText(C.sameAs(box.D, st(), R().date, R().shift, d.people)), ...C.ownText(C.ownDiffs(C.ownList(box.D, st(), R().date, R().shift), R().shift, id => d.people[id])), ...C.oddText(C.oddities(box.D, st(), R().shift, asShift()))], G = gapList(), left = begun() ? C.partsLeft(box.D, st(), R().shift, asShift()) : [];
   if ((R().odd || []).length) odd.push(`${plural(R().odd.length, 'number')} from the photo ${R().odd.length === 1 ? 'was' : 'were'} not clear and not looked at yet.`); if (left.length) odd.push(`The ${left[0]} report is not added yet. You can save now and add it later.`);
   if (G.length) odd.push(`${plural(G.length, 'box').replace('boxs', 'boxes')} still empty: ${G.slice(0, 3).map(g => (g[0] === 't' ? LABEL[g[1]].toLowerCase() : `${C.staffOf(box.D, g[0]).name}, ${SHORT[g[1]].toLowerCase()}`)).join('; ')}${G.length > 3 ? ' and more' : ''}.`);
   if (odd.length) confirm(`Please look again. ${odd.slice(0, 4).join(' ')} Save anyway?`, 'Save anyway', write); else write();

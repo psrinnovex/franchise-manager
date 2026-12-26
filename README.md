@@ -16,7 +16,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql` and `012-alerts.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql` and `013-own-screenshots.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -29,6 +29,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Owners with full control: everything. Owners set to view only: see everything and send messages, but cannot add, change or delete. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
 - Store managers (Staff ID, on the owner page): their own store, without costs or profit. They see salary only for housekeeping and security.
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
+- A person's own Zepto screenshot: that person, the shift incharges and the manager of that store, and the owners.
 - Proof photos and files are in the private Supabase folder `proof`. Only the service opens it, with links that end after 15 minutes.
 
 ## Activity log
@@ -162,6 +163,18 @@ Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders)
 - `readzepto.js` checks every number against the colour behind it, because Excel colours a number by its size. A number that does not fit its colour is read again, or marked for a person to look at.
 - A shift's packer report is refused under Whole store and the other way round. The same photo for two days is noticed (`sameWhole`).
 - `test/whole.test.mjs`, `test/whole.py` and `test/readzepto.py` check all of this.
+
+## A person's own screenshot after the shift
+
+After the shift each packer sends a screenshot of the screen **Shift Details** in Zepto's Thor app, from the staff app (home screen, or More, My shift numbers). The phone reads Orders, IPP, Defect count, Defect Rate and the time it was refreshed. The person checks the four boxes and sends. Putaway staff and shift incharges can send one too, but are not reminded.
+
+- `readthor.js` reads it. The labels are found first, then each number is cut out and read again at least three times, and the reading must fit the shapes that are there: how many digits, where the point is, how many holes. What is not clear is marked and must be looked at before sending. Another picture is refused, and the numbers can be typed; the owner sees which ones were typed.
+- The screen shows no name and no date. The person is the login. The day comes from the name of the file or its time, together with the refreshed time and the shift (`ownDate`). The person can change it. Today and the two days before can be sent.
+- It is kept in `days/<store>_<date>` as `own: {staffId: {v, rt, at, n, shift, hand, f, was}}`. Only the service writes it (`own-save`), and only for the person who is logged in. Up to 12 photos a person a day, in the folder `self` of `proof`. A checked report closes the day for changes.
+- When the shift report or the whole store's lists are there, `ownResult` compares them: **Matches**, **Different**, **Only a part** (refreshed before the shift ended, or a shift that goes past midnight), **Not in the report**, or **Waiting for the report**. Small differences from rounding are allowed. It follows every later change of a report by itself.
+- The person sees the result on their own page. The shift incharge sees the whole team below the numbers they fill in, who did not send one, and is asked again before sending when numbers differ. Owners and managers see it on the report's card, in the report editor and in the log. The same numbers and time from two people, or on two days, are pointed out.
+- Points, prizes, attendance and pay come only from the reports. The screenshot fills only the person's own day view where the report has an empty box, such as Orders.
+- `test/own.test.mjs` checks the rules, `test/attack10.mjs` tries to break the service, and `test/own.browser.mjs` goes through the screens of all roles. The last two need `fresh.sh`.
 
 ## Alerts on the phone
 
