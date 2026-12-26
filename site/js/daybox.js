@@ -3,10 +3,14 @@ import * as C from './core.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), inr = v => `₹${Math.round(C.num(v)).toLocaleString('en-IN')}`;
 
-const GROUPS = ['sale', 'loss', 'speed', 'dash', 'own'], val = v => (v == null ? '' : v);
-/* The boxes. n: the numbers so far, cfg: the settings (for the owner's own numbers), t: the words, extra: what comes after the last group, ph: a number that is used while a box is empty. */
-export function dayBoxes({ n, cfg, t, extra = '', open = {}, ph = {} }) {
-  const all = C.dayNums(cfg), one = ([k, g, kind, name, more]) => `<label for="dn-${esc(k)}"><b>${g === 'own' ? esc(name) : t('d_' + k)}</b><span class="dnb">${kind === 'rs' ? '<i>₹</i>' : ''}<input id="dn-${esc(k)}" inputmode="decimal" autocomplete="off" data-dn="${esc(k)}" value="${esc(val(n[k]))}"${C.has(ph[k]) ? ` placeholder="${C.num(ph[k])}"` : ''}>${kind === 'pct' ? '<i>%</i>' : kind === 'min' ? `<i>${t('dmin')}</i>` : ''}</span>${more ? `<small>${t('dx_' + k)}</small>` : ''}</label>`;
+const GROUPS = ['sale', 'out', 'loss', 'speed', 'dash', 'own'], val = v => (v == null ? '' : v), LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V8a4 4 0 018 0v3M12 15v2.500"/></svg>';
+// Zepto's Outbound screen is long, so a small heading stands before these boxes.
+const HEAD = { pat80: 'dh_speed', manual: 'dh_def', rets: 'dh_back' };
+// Items sold: OPD × U2O. Nobody can type it, and it follows the two boxes. list: the orders of the packers' list, used while OPD is empty.
+export const soldText = (n, list) => { const x = C.withSold(plain(n), list).items; return C.has(x) ? C.num(x).toLocaleString('en-IN') : '–'; };
+/* The boxes. n: the numbers so far, cfg: the settings (for the owner's own numbers), t: the words, extra: what comes after the last group, ph: a number that is used while a box is empty, sales: this store needs its sales. */
+export function dayBoxes({ n, cfg, t, extra = '', open = {}, ph = {}, sales = false }) {
+  const all = C.dayNums(cfg).filter(x => x[0] !== 'sales' || sales), one = ([k, g, kind, name, more]) => k === 'items' ? `<label for="dn-items"><b>${t('d_items')}</b><span class="dnb lk"><output id="dn-items" for="dn-orders dn-upo" data-sold>${soldText(n, ph.orders)}</output>${LOCK}</span><small>${t('dx_items')}</small></label>` : `${HEAD[k] ? `<h4>${t(HEAD[k])}</h4>` : ''}<label for="dn-${esc(k)}"><b>${g === 'own' ? esc(name) : t('d_' + k)}</b><span class="dnb">${kind === 'rs' ? '<i>₹</i>' : ''}<input id="dn-${esc(k)}" inputmode="decimal" autocomplete="off" data-dn="${esc(k)}" value="${esc(val(n[k]))}"${C.has(ph[k]) ? ` placeholder="${C.num(ph[k])}"` : ''}>${kind === 'pct' ? '<i>%</i>' : kind === 'min' ? `<i>${t('dmin')}</i>` : ''}</span>${more ? `<small>${t('dx_' + k)}</small>` : ''}</label>`;
   return GROUPS.map(g => { const L = all.filter(x => x[1] === g), grid = `<div class="dnums">${L.map(one).join('')}</div>`, some = L.some(x => C.has(n[x[0]])); if (g === 'own') return L.length || extra ? `<div class="dcard"><h3>${t('dg_own')}</h3>${L.length ? grid : ''}${extra}</div>` : ''; return g === 'dash' ? `<details class="dcard" data-k="dash"${open.dash || some ? ' open' : ''}><summary><h3>${t('dg_dash')}</h3></summary>${grid}</details>` : `<div class="dcard"><h3>${t('dg_' + g)}</h3>${grid}${g === 'loss' ? `<p class="dsum" data-dsum>${lossText(n, t)}</p>` : ''}</div>`; }).join('');
 }
 export const lossText = (n, t) => { const L = C.LOSSES.filter(k => C.has(n[k])); return L.length ? t('dlossall', { x: inr(C.sum(L.map(k => n[k]))) }) : ''; };
