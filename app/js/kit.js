@@ -87,7 +87,7 @@ new MutationObserver(L => { for (const x of L) for (const n of x.addedNodes) if 
 
 /* ---------- hints ---------- */
 // A small ? beside a heading or a field. Tapping it opens a bright note next to it; tapping anywhere closes it.
-export const hint = (t, cls = '') => (t ? `<button type="button" class="hq ${cls}" data-hint="${esc(t)}" aria-expanded="false" aria-label="${esc(W.help)}">?</button>` : '');
+export const hint = (t, cls = '') => (t ? `<button type="button" class="hq ${cls}" data-hint="${esc(t)}" aria-expanded="false" aria-label="${esc(W.help)}"></button>` : '');
 let bub = null, from = null, since = 0;
 export function hideHint() { if (bub) { bub.remove(); bub = null; } if (from) { from.setAttribute('aria-expanded', 'false'); from = null; } }
 function showHint(b) {
