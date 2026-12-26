@@ -161,7 +161,10 @@ Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders)
 - Prizes and points stay on the shift reports. Only when a shift's putaway report was missed, the quantity of the list counts in that person's shift (`scoreDays`). A packer needs the shift's own report, because only that has the Shift %.
 - The lists say nothing about attendance or pay.
 - `readzepto.js` checks every number against the colour behind it, because Excel colours a number by its size. A number that does not fit its colour is read again, or marked for a person to look at.
-- A shift's packer report is refused under Whole store and the other way round. The same photo for two days is noticed (`sameWhole`).
+- The packer reports of the shifts can be added in the same upload: they fill Shift % and Defect %, which the whole list does not have. A whole list is still refused in one shift's report. The same photo for two days is noticed (`sameWhole`).
+- **For the prizes** (`scoreDays`): Shift %, IPP and Defect % of a shift come from its own report, the orders from the whole list, each once. Whoever is in no shift report gets the numbers of the list, in the shift of the roster. The end of a night shift, in the next day's list, goes to that night. A day without Shift % shows in the ranking with the reason, and does not count for the prize.
+- **Minimum targets** ask only for what the reports have (`ASK`): IPP, orders and Defect % for packers, the quantity for putaway. An older target in wrong items for each 1,000 is the same limit in % (`goalNow`). Shift % is the setting `minUtil`.
+- The ranking in both apps shows these numbers under each name (`rowNums`).
 - `test/whole.test.mjs`, `test/whole.py` and `test/readzepto.py` check all of this.
 
 ## A person's own screenshot after the shift
