@@ -91,12 +91,12 @@ export async function thorPhoto(pic, read, onStep = () => {}) {
     const R = await read(c, p => onStep(((n ? 0.35 : 0) + p * 0.35) * (n ? 0.6 : 1)), { mode }); seen += `\n${text(R)}`; T.push(...R.flat().map(w => ({ ...w, x0: w.x0 / k, x1: w.x1 / k, y0: w.y0 / k, y1: w.y1 / k }))); at = thorPlaces(R.flat(), c.width); if (at) { size = 1 / k; break; }
   }
   if (!at) return null;
-  const v = {}, odd = []; let done = 0;
-  for (const key of THOR) {
+  const v = {}; let done = 0;
+  const odd = (await Promise.all(THOR.map(async key => {
     const k = ink(pic, size, at[key]), letters = key === 'defPct' ? '0123456789.%' : '0123456789.', look = async (high, times = 1) => { const L = (await read(closeUp(k, high, times), () => {}, { mode: '7', letters })).flat().map(w => w.t).join(''); return times > 1 ? thrice(L) : L; };
-    const R = k ? [await look(32), await look(24), await look(32, 3)] : []; let x = thorValue(R, key, k && k.shape); if (k && !x.sure) { R.push(await look(44), await look(28)); x = thorValue(R, key, k.shape); }
-    v[key] = x.v; if (!x.sure) odd.push(key); onStep(0.4 + (++done / 4) * 0.5);
-  }
+    const R = k ? await Promise.all([look(32), look(24), look(32, 3)]) : []; let x = thorValue(R, key, k && k.shape); if (k && !x.sure) { R.push(...(await Promise.all([look(44), look(28)]))); x = thorValue(R, key, k.shape); }
+    v[key] = x.v; onStep(0.4 + (++done / 4) * 0.5); return x.sure ? '' : key;
+  }))).filter(Boolean);
   // No wrong order, but a rate above 0, cannot be: one of the two was read wrong.
   if (v.defects === 0 && v.defPct > 0) for (const q of ['defects', 'defPct']) if (!odd.includes(q)) odd.push(q);
   // The time is small print, so its line is read again from close by. Only the same time twice is taken.

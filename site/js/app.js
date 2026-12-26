@@ -1,6 +1,6 @@
 // Starts the app: header, menu, routing and one listener for every button and field.
 import { box, onChange, start, needMonth } from './data.js';
-import { V, A, ui, $, esc, ic, opt, stores, render, go, confirm, toast, mayNot } from './ui.js';
+import { V, A, ui, $, esc, ic, opt, stores, render, go, confirm, toast, mayNot, act } from './ui.js';
 import { openCount } from './today.js';
 import './alerts-view.js';
 import * as hist from './nav.js';
@@ -49,7 +49,7 @@ A.month = el => { ui.month = el.value; needMonth(ui.month); render(true); };
 const guard = fn => (el, e) => { const r = ui.rep; if (el.dataset.n === '*' && !el.dataset.d && r.dayDirty) { r.shift = '*'; return go('report'); } if (!(r.dirty || r.dayDirty) || (r.storeId === el.dataset.s && r.date === el.dataset.d && r.shift === el.dataset.n)) return fn(el, e); confirm(`You have a ${r.dirty ? 'shift' : 'store'} report that is not saved. Leave it?`, 'Leave it', () => { r.dirty = r.dayDirty = false; fn(el, e); }); };
 A.bin = guard(A.bin); A.edrep = guard(A.edrep);
 
-document.addEventListener('click', e => { const el = e.target.closest('[data-do]'); if (!el || el.disabled) return; const f = A[el.dataset.do]; if (mayNot(el.dataset.do)) return toast('You can look at everything, but not change it.', true); if (f) f(el, e); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-do]'); if (!el || el.disabled) return; const f = A[el.dataset.do]; if (mayNot(el.dataset.do)) return toast('You can look at everything, but not change it.', true); if (f) act(el.dataset.do, () => f(el, e)); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (el && mayNot(el.dataset.ch)) { toast('You can look at everything, but not change it.', true); return render(true); } if (el && A[el.dataset.ch]) A[el.dataset.ch](el, e); });
 $('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') { const r = e.target.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right) e.target.close(); } });
 const route = () => { const h = location.hash.slice(1); if (V[h] && !['frame', 'wait', 'after'].includes(h)) ui.view = h; };

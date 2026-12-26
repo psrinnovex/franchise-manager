@@ -8,7 +8,8 @@ import { hint, pager, PAGE } from './kit.js';
 import { readRoster } from './readroster.js';
 import { shiftPhoto, shiftTable, nearName, codeOf, teamOf } from './readshift.js';
 import { photoRoster, fileRoster } from './readgrid.js';
-import { ask, keep } from './intake.js';
+import { ask, keep, getting } from './intake.js';
+import { readerNews } from './reader.js';
 import { view } from './proof.js';
 
 const G = { key: '', week: '', edit: {}, mk: {}, brush: '', shift: '', page: 0, said: '', left: [] }; let host = null, sheet = null, X = null;
@@ -147,7 +148,7 @@ const WHY = e => ({ old: 'uold', lock: 'ulock', big: 'ubig', image: 'uimg', net:
 async function upload(files, box) {
   const { t } = host, T = await import('./sheet.js'), N = names(), L = [...files].slice(0, 9); G.said = ''; G.bad = false; G.left = []; X.err = {}; let whose = box, moved = false; const gone = {};
   for (const [i, f] of L.entries()) {
-    const more = L.length > 1 ? ` (${i + 1}/${L.length})` : '', photo = T.isPhoto(f), opt = () => ({ list: sheet.people, shifts: sheet.shifts, week: sheet.week, slot: box === '*' ? '' : box, who: keep('sheet-who'), codes: keep('roster-emp') }); say(box, t(photo ? 'uphoto' : 'ufile') + more); let out = null, tables = [];
+    const more = L.length > 1 ? ` (${i + 1}/${L.length})` : '', photo = T.isPhoto(f), opt = () => ({ list: sheet.people, shifts: sheet.shifts, week: sheet.week, slot: box === '*' ? '' : box, who: keep('sheet-who'), codes: keep('roster-emp') }); say(box, t(photo ? 'uphoto' : 'ufile') + more); readerNews(x => say(box, getting(t, x) + more)); let out = null, tables = [];
     try {
       if (photo) {
         // First as a table, box by box. Only a photo that is no such table is read by its words.
@@ -167,7 +168,7 @@ async function upload(files, box) {
     whose = slot || told[0]; X.files.push({ slot: whose, file: f }); for (const n of told) if (n !== whose && out.rows.filter(r => r.shift === n).length > 1) X.files.push({ slot: n });
     const code = keep('roster-emp'); for (const r of out.rows) { if (r.id && r.code && !code[r.code]) code[r.code] = r.id; const old = X.rows.find(x => shiftOfRow(x) === (r.shift || whose) && ((r.id && x.id === r.id) || (!r.id && !x.id && ((r.code && x.code === r.code) || (r.name && flatName(x.name) === flatName(r.name)))))); if (old) { if (r.off) old.off = r.off; if (r.marks) { old.marks = { ...(old.marks || {}) }; for (const [d, m] of Object.entries(r.marks)) if (!old.marks[d] || m.v || m.v === null) old.marks[d] = m; if (r.line) { old.line = r.line; delete old.rowcut; } } if (r.codeSure && !old.codeSure) { old.code = r.code; old.codeSure = true; } continue; } const lost = told.length > 1 && !r.shift; X.rows.push({ ...r, slot: lost ? '' : whose, ...(lost ? { ask: told } : {}), k: ++X.n }); } keep('roster-emp', code);
   }
-  T.freePhoto && T.freePhoto(); X.busy = {}; lastPeople = ''; host.draw(); const c = document.querySelector('.rschk'); if (c && (open().length || clash().length)) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  readerNews(null); X.busy = {}; lastPeople = ''; host.draw(); const c = document.querySelector('.rschk'); if (c && (open().length || clash().length)) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 // After the roster is saved its photos are kept, so the owners can compare them.
 async function keepPhotos(F, week) { const { t, photos } = host, L = F.filter(x => x.file); if (!photos || !photos.box || !L.length) return true; let ok = true; for (const [i, x] of L.entries()) { toast(t('roskeep', { i: i + 1, n: L.length })); const r = await photos.box.add([x.file], { ...photos.where, week, slot: x.slot }).catch(() => ({ error: 'net' })); if (r.error) ok = false; } return ok; }

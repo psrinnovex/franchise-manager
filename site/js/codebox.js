@@ -1,5 +1,7 @@
 // Finds where a square code (QR) is in a photo, also when a flash shines on a part of it: a large, nearly square place that is full of tiny dark and light squares, as many side by side as one under the other.
 // Rows of words have empty paper between them, and cloth or wood has no such even pattern.
+// An empty picture to draw on, on the screen's side or beside it.
+export const blank = (w, h) => { if (!globalThis.document) return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 /* g: brightness of every point, w and h: its size. Gives {x0, y0, x1, y1, on, bw, bh, B} in the same points, or null. on: which squares of B points belong to it. */
 export function codeBox({ g, w, h }) {
   const B = 20, bw = Math.floor(w / B), bh = Math.floor(h / B); if (bw < 6 || bh < 6) return null; const kind = new Uint8Array(bw * bh);   // 1: code, 2: too bright to see
@@ -19,7 +21,7 @@ export function codeBox({ g, w, h }) {
 /* The same for a picture. Tried in two sizes, because the tiny squares may be large or small. Gives {x0, y0, x1, y1} as parts of the picture from 0 to 1, how full it is, and the squares that belong to it. */
 export function codeIn(img) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height; let best = null;
-  for (const most of [1600, 1000, 640]) { const z = Math.min(1, most / Math.max(iw, ih)), w = Math.round(iw * z), h = Math.round(ih * z), c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(img, 0, 0, w, h); const d = q.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); for (let k = 0; k < g.length; k++) g[k] = d[k * 4] * 0.3 + d[k * 4 + 1] * 0.59 + d[k * 4 + 2] * 0.11;
+  for (const most of [1600, 1000, 640]) { const z = Math.min(1, most / Math.max(iw, ih)), w = Math.round(iw * z), h = Math.round(ih * z), c = blank(w, h), q = c.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(img, 0, 0, w, h); const d = q.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); for (let k = 0; k < g.length; k++) g[k] = d[k * 4] * 0.3 + d[k * 4 + 1] * 0.59 + d[k * 4 + 2] * 0.11;
     const b = codeBox({ g, w, h }); if (!b) continue; const W = b.x1 - b.x0, H = b.y1 - b.y0, area = (W * H) / (w * h), r = { x0: b.x0 / w, y0: b.y0 / h, x1: b.x1 / w, y1: b.y1 / h, area, even: Math.min(W, H) / Math.max(W, H), full: b.on.reduce((s, v) => s + v, 0) * b.B * b.B / (W * H) }; if (!best || r.area > best.area * 1.25) best = r; }
   return best;
 }

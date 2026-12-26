@@ -1,0 +1,20 @@
+// Fills the local test database with the app's own examples and older months behind them, all salary months closed: the state of a store that has used the app for half a year. Owners: main, full control, view only, and view only of one store.
+import crypto from 'node:crypto'; import { seed, sql, ago } from './ownseed.mjs'; import { sample } from '../app/js/sample.js'; import * as C from '../app/js/core.js';
+export const FIRST = C.addDays(C.weekStart(ago(0)), -7 * 24), OLD = C.addDays(C.weekStart(ago(0)), -7 * 18 + 2);   // the first day with a report, and a day long before the reports that load at the start
+export function rich() {
+  seed(); const D = sample(new Date()), q = x => `'${JSON.stringify(x).replace(/'/g, "''")}'::jsonb`, docs = [], sh = [], add = (c, i, d) => docs.push([c, i, d]), t = ago(0), pf = C.addDays(FIRST, 21);
+  for (const s of D.stores) add('stores', s.id, { ...s, since: FIRST, payFrom: s.id === 's1' ? pf : FIRST, vendor: s.id === 's1' ? 'VN-4471' : '' });
+  for (const p of D.staff) add('staff', p.id, { ...p, joined: p.joined <= D.days.map(d => d.date).sort()[0] ? FIRST : p.joined, ...(p.id === 'p1' ? { edu: 'PUC', skill: 'SS', off: '2', code: 'ZP-77' } : {}) });
+  // The same reports again, eight and sixteen weeks earlier. One old day has only Zepto's attendance.
+  const seen = new Set(); for (const back of [0, 56, 112]) for (const d of D.days) { const date = C.addDays(d.date, -back), id = `${d.storeId}_${date}`; if (seen.has(id) || date < FIRST) continue; seen.add(id); const { id: _, ...x } = d; add('days', id, { ...x, date, ...(d.storeId === 's1' ? { support: { g1: { a: 'P', ot: 2, note: 'Gate duty' } } } : {}) }); }
+  const only = C.addDays(FIRST, 4), at = docs.find(x => x[1] === `s1_${only}`), ids = D.staff.filter(p => p.storeId === 's1' && p.active !== false).slice(0, 6).map(p => p.id), zep = { storeId: 's1', date: only, att: Object.fromEntries(ids.map((i, n) => [i, n < 4 ? { a: 'P', p: 1, z: 'P', h: 8.5, w: 9 } : n === 4 ? { a: 'A', p: 0, z: 'A', h: 0, w: 0 } : { a: 'O', p: 0, z: 'WO', h: 0, w: 0 }])) }; if (at) at[2] = zep; else add('days', `s1_${only}`, zep);
+  for (const c of ['costs', 'payouts', 'advances', 'warnings', 'tasks', 'licences']) for (const x of D[c]) add(c, x.id, { ...x, ...(c === 'licences' && x.id === 'l1' ? { number: 'FSSAI-1122' } : {}), ...(c === 'tasks' ? { who: 'Ramesh the electrician' } : {}) });
+  for (const c of ['pay', 'money', 'letters']) for (const i in D[c]) add(c, i, D[c][i]);
+  add('staff', 'g1', { name: 'Gate Guard', team: 'guard', storeId: 's1', from: '20:00', to: '08:00', agency: 'Eagle Security', active: true, joined: FIRST, off: 0, phone: '9000000001' }); add('pay', 'g1', { mode: 'monthly', amount: 12000 });
+  add('ids', 'p1', { pan: 'ABCDE1234F', aadhaar: '0124', holder: 'Ravi Kumar', acct: '123456789012', ifsc: 'HDFC0000053', at: Date.now() }); add('settings', 'app', {}); add('managers', 'p2', { storeId: 's1' });
+  for (const s of D.stores) for (let m = C.monthOf(FIRST), end = C.payMonth(C.mergeCfg({}), t); m < end; m = C.addMonths(m, 1)) add('closed', `${s.id}_${m}`, { at: 1, rows: [] });
+  for (const n of D.notices) sh.push(['notices', n.id, n]); sh.push(['policy', 'rules', D.policy]);
+  const h = crypto.createHash('sha256').update('a-long-password-4').digest('hex'), put = (tb, L) => L.map(([c, i, d]) => `insert into public.${tb} (coll,id,data) values ('${c}','${i}',${q(d)});`).join('');
+  sql(`delete from public.docs; delete from public.shared;${put('docs', docs)}${put('shared', sh)}insert into auth.users (email, pass) values ('full@test.in','${h}'); insert into public.members (user_id, joined_at, role) select id, now(), 'owner' from auth.users where email='full@test.in'; update public.members set level='full' where user_id=(select id from auth.users where email='full@test.in'); update public.members set stores=array['s1'] where user_id=(select id from auth.users where email='two@test.in'); delete from public.members where role='staff';`);
+  return { days: seen.size, only, payFrom: pf };
+}

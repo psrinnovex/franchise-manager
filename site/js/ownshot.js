@@ -32,11 +32,12 @@ export function whenOf(file, now = new Date()) {
   const x = Number(file && file.lastModified); return x > 0 && x < now - 6e5 ? { at: new Date(x), sure: true } : { at: now, sure: false };
 }
 // Reads the picture. {v, odd, rt, part: a picture of the numbers alone}, or null when it is not the screen "Shift Details".
-export async function readShot(file, step) {
-  const [{ thorPhoto }, S] = await Promise.all([import('./readthor.js'), import('./sheet.js')]);
+// news: hears how much of the reader's files has come, when they are not on the phone yet.
+export async function readShot(file, step, news = null) {
+  const [{ thorPhoto }, S, { readerNews }] = await Promise.all([import('./readthor.js'), import('./sheet.js'), import('./reader.js')]); readerNews(news);
   try {
     const pic = await S.drawnPicture(file), r = await thorPhoto(pic, (c, s, o) => S.readCanvas(c, s, o), step); if (!r) return null;
     // The part with the numbers, large enough to compare with the boxes.
     const [x, y, w, h] = r.part, k = Math.min(1, 900 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(pic, x, y, w, h, 0, 0, c.width, c.height); return { ...r, part: c.toDataURL('image/jpeg', 0.85) };
-  } finally { S.freePhoto(); }
+  } finally { readerNews(null); }
 }

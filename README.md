@@ -92,6 +92,9 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - The address on an Aadhaar back comes from its square code (`qr.js`). `codebox.js` finds where the code is. `qrhard.js` opens worn or squeezed codes, also with a camera flash on them, and only gives text when the code's own spare data and check sum prove it right. If the code cannot be opened, `home.js` reads the printed lines under "Address:" and nothing beside them.
 - `test/mkbank.py` and `test/mkback.py` draw such papers with made-up people, photographed in ten ways. `test/readbank.py all`, `test/readhome.py`, `test/readbank.test.mjs` and `test/paperforms.py` check them.
 - Each number is read twice in different sizes. If the two differ, a third reading decides and the box is marked.
+- `reader.js` is the one reader of words for every screen that takes a photo. Its files are big (4.4 MB). They come once, in pieces that the phone keeps, also when the internet breaks off or the app is updated (`sw.js` leaves the place `reader-…` alone). They are fetched ahead when the Papers of a person are open. While a photo waits for them, the screen says how much has come.
+- On a phone with 6 cores or more, two looks are read at the same time (`together`). The search for a worn square code runs beside them (`qrwork.js`) and is not waited for when the printed words were surely enough. Stop ends everything at once, and a reader that falls silent for 50 seconds is started again.
+- A file in `vendor/ocr` that changes needs a new name and the next number in `KEEP`, because phones keep these files for a year. `test/reader.test.mjs` checks the sizes, `test/reader.browser.mjs` weak and broken internet, Stop and an app update.
 - An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
 
 ## The two shift reports from Zepto
@@ -212,6 +215,12 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - Weekly, Monday to Sunday. Every shift has its own packers, its own putaway and its own incharge, each with their own prizes (`lists: 'shift'`): night 2 and 2, other shifts 3 and 3, or 5 when the shift has only packers. Such a shift has no putaway prize until it gets a putaway person or amounts of its own (`hasPut`). The best incharge of each shift wins `prize.si`, or the store's own `Evening|si`. In Prizes, Usual prizes the owner can choose one list for the whole store instead (`lists: 'store'`), then the best incharge of all shifts wins once (`si`). Weeks before 21 December 2026 had one incharge of all shifts.
 - `test/points.test.mjs` and `test/points.browser.mjs` check the points, the lists and the screens.
 - A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
+
+## Older days, and what other owners see
+- The app starts with the days since the last closed salary month or so. An older month is fetched when a screen needs it, and after that its changes arrive by themselves too (`needMonth` in `data.js`). A screen that shows older days asks `hasDays(from, to)` first and shows `notHere(...)` until it is `true`. Otherwise a day that is only not loaded looks as if nobody had sent a report.
+- The page of a day also shows who came, with the hours. For a day before "Salary counts from" the marks are only to look at: they are not paid, not listed and not asked for.
+- An owner who may only look gets every screen and every detail. Details that stand only in a form to edit (`SEE` in `ui.js`) open as a list to read, without fields and without Save. The database refuses their changes in any case. A new form with details that no screen shows belongs in `SEE`.
+- `test/owners.browser.mjs` compares the main owner, one with full control, one who may only look and one of a single store, on half a year of made-up days (`richseed.mjs`). It needs `fresh.sh`.
 
 ## Shared touch parts
 

@@ -1,6 +1,7 @@
 // The square code on an Aadhaar card holds the name, birth date, gender, "care of" and the whole address, so nothing has to be guessed from a photo.
 // It is opened on this phone only. Of the number, only the last 4 digits are in the new codes, and only those are ever given back.
 import { exactHome } from './home.js';
+import { blank } from './codebox.js';
 const cap = s => String(s || '').toLowerCase().replace(/(^|[\s.,'/(-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()), tidy = s => String(s || '').replace(/\s+/g, ' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '');
 const date = t => { const m = String(t || '').match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/), n = String(t || '').match(/^(\d{4})-(\d\d)-(\d\d)$/); return n ? n[0] : m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 // "S/O: Ramesh Kumar", "D/O Ramesh" or only a name.
@@ -23,14 +24,25 @@ export async function openQr(text) {
   const o = /^V\d/.test(F[0]) ? 1 : 0; if (F.length < o + 16 || !/^\d{4}/.test(F[o + 1])) return null;
   const [, ref, name, dob, gender, co, dist, lm, house, loc, pc, po, state, street, sub, vtc] = F.slice(o); return person({ last4: ref.slice(0, 4), name, dob, gender, co, dist, lm, house, loc, pc, po, state, street, sub, vtc });
 }
-/* Looks for the code in a picture. The phone's own reader is used when it has one. */
-export async function findQr(canvas, slow) {
+/* Looks for the code in a picture. The phone's own reader is used when it has one.
+   slow: when that finds nothing, it is searched with patience. rest: called now and then meanwhile; an error from it ends the search. */
+export async function findQr(canvas, slow, rest = () => new Promise(k => setTimeout(k))) {
   const D = globalThis.BarcodeDetector; if (D) try { if ((await D.getSupportedFormats()).includes('qr_code')) { for (const q of await new D({ formats: ['qr_code'] }).detect(canvas)) { const r = await openQr(q.rawValue); if (r) return r; } } } catch (e) { console.warn('qr', e); }
-  if (!slow) return null; const { default: jsQR } = await import('../vendor/jsqr.js'), W = canvas.width, H = canvas.height, big = Math.max(W, H);
+  if (!slow) return null; let r = await aside(canvas, rest); if (r === undefined) r = await slowQr(canvas, rest); return r ? openQr(r) : null;
+}
+// The patient search, away from the screen: the words can be read at the same time, and the screen does not stand still. undefined: this phone cannot do that, or it did not start in time.
+async function aside(canvas, rest) {
+  if (!globalThis.OffscreenCanvas || !globalThis.Worker || !globalThis.createImageBitmap) return undefined; let w, t, n = 0, on = false; try { const pic = await createImageBitmap(canvas); w = new Worker(new URL('./qrwork.js', import.meta.url), { type: 'module' });
+    return await new Promise((ok, no) => { w.onmessage = e => { if (e.data.on) on = true; else ok(e.data.bad ? undefined : e.data.r); }; w.onerror = e => { e.preventDefault(); ok(undefined); }; t = setInterval(() => { rest().catch(no); if (++n > 24 && !on) ok(undefined); }, 250); w.postMessage({ pic }, [pic]); });
+  } catch (e) { if (e && e.kind) throw e; console.warn('qr', e); return undefined; } finally { clearInterval(t); if (w) w.terminate(); }
+}
+// Gives the text of the code, or ''.
+export async function slowQr(canvas, rest = () => new Promise(k => setTimeout(k))) {
+  const { default: jsQR } = await import('../vendor/jsqr.js'), W = canvas.width, H = canvas.height, big = Math.max(W, H);
   for (const [size, x, y, w, h] of [[Math.min(big, 1600), 0, 0, 1, 1], [1000, 0, 0, 1, 1], [1500, 0.5, 0, 0.5, 1], [1500, 0, 0, 0.5, 1]]) {
-    const cw = W * w, ch = H * h, z = size / Math.max(cw, ch), c = document.createElement('canvas'); c.width = Math.round(cw * z); c.height = Math.round(ch * z); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, W * x, H * y, cw, ch, 0, 0, c.width, c.height);
-    const q = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' }), r = q && (await openQr(q.data)); if (r) return r; await new Promise(k => setTimeout(k));
+    const cw = W * w, ch = H * h, z = size / Math.max(cw, ch), c = blank(Math.round(cw * z), Math.round(ch * z)), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, W * x, H * y, cw, ch, 0, 0, c.width, c.height);
+    const q = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' }), r = q && (await openQr(q.data)); if (r) return q.data; await rest();
   }
   // A worn or squeezed code needs the patient reader.
-  const { openHard } = await import('./qrhard.js'), x = await openHard(canvas); return x ? openQr(x) : null;
+  const { openHard } = await import('./qrhard.js'), x = await openHard(canvas, { rest }); return x && (await openQr(x)) ? x : '';
 }

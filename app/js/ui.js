@@ -1,8 +1,8 @@
 // Shared pieces: state, escaping, dialogs, forms, saving, copying.
 import * as C from './core.js';
-import { box } from './data.js';
+import { box, askAgain } from './data.js';
 import * as nav from './nav.js';
-import { dress, enter, hint, picking, pressing, pager, PAGE } from './kit.js';
+import { dress, enter, hint, picking, pressing, pager, PAGE, clock12 } from './kit.js';
 export { hint, flip, swipe, tabs, cheer, setPlace, clock12 } from './kit.js';
 
 export const V = {}, A = {};                     // views and actions, filled in by the view files
@@ -114,7 +114,14 @@ const field = (f, v) => {
   if (f.say) return `<div class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}><label class="f">${name}${box}</label><p class="under" id="fs-${f.k}" role="status">${esc(f.say(val))}</p></div>`;
   return `<label class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}>${name}${box}</label>`;
 };
-export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done }) {
+// The same details, only to read, for an owner who may look and not change. `look`: a line above them.
+const readOnly = (title, f, v, look) => {
+  const say = x => { const w = v[x.k] ?? x.d ?? '', none = esc(x.empty || x.none || ''); if (x.t === 'shifts') return (w || []).map(s => esc(`${s.name}, ${clock12(s.start)} to ${clock12(s.end)}`.replace(/:00/g, ''))).join('<br>'); if (x.t === 'toggle') return w ? 'Yes' : 'No'; if (x.t === 'select') return esc((x.o.find(o => String(o[0]) === String(w)) || [])[1] || ''); if (w === '' || w == null) return none; return x.t === 'date' ? day(w, { day: 'numeric', month: 'short', year: 'numeric' }) : x.t === 'time' ? clock12(w) : x.t === 'number' && / ₹$/.test(x.l) ? inr(w) : esc(w); };
+  const L = f.filter(x => x.t !== 'note' && (!x.on || x.on[1].split('|').includes(String(v[x.on[0]] ?? ''))));
+  onSave = null; open(`<div class="in2"><h2 id="dlgt">${esc(title)}</h2>${look ? `<p class="mut">${esc(look)}</p>` : ''}<div class="list">${L.map(x => (x.t === 'head' ? `<h3 class="fh" style="margin-top:18px">${esc(x.l)}</h3>` : `<div class="row"><span class="mut">${esc(x.l.replace(/ ₹$/, ''))}</span><b class="r rdo">${say(x) || '<span class="mut" style="font-weight:400">Not filled</span>'}</b></div>`)).join('')}</div><div class="foot"><button class="btn main" data-do="close">Close</button></div></div>`);
+};
+export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done, look }) {
+  if (peek) return readOnly(title, f, v, look);
   fields = f; onSave = done;
   open(`<div class="in2"><h2 id="dlgt">${esc(title)}${hint(tip)}</h2>${intro ? `<p class="mut">${esc(intro)}</p>` : ''}<div class="g2">${f.map(x => field(x, v[x.k])).join('')}</div><p class="fix b" id="ferr" role="alert" hidden></p>
     <div class="foot"><button class="btn main" data-do="formok">${esc(ok)}</button><button type="button" class="btn line" data-do="close">Cancel</button>${del ? `<button type="button" class="btn bad" data-do="formdel">${esc(del.label || 'Delete')}</button>` : ''}</div></div>`);
@@ -188,9 +195,15 @@ for (const e of ['focusout', 'picked']) document.addEventListener(e, () => setTi
 const DEEP = { today: 0, get day() { return box.view ? 0 : 1; }, report: 0, staff: 0, money: 0, more: 0, compare: 1 };
 // An owner who may only look: buttons that add, change or delete are taken out, and boxes cannot be changed. The database refuses them too.
 const EDITS = new Set('saveday dayok daydel dayadd dayless dayproof addissue addlic addpay addrule addstaff addstore addsupport addtask addwarn advance advgo answer att begin boss bulk bulkform bulksave cameback cfgpay cfgprize cfgproof cfgwarn contract deladv delcost delpay delwarn editchecks editlic editrule editstaff editstore edittask edrep endlogin exitform exitstay finpaid finsave finundo fixcost goalform idsall idsform idsok invite letterform lettersettings makeall makeplan markleft okall onecost paid paperletter payform plantask prizeform probation proofclean publishrules reopen repok rok ruleon savepays savereport sendletter settle shut stopplan supall supmark supot tkdrop tkstate unperson winok ownerlink ownerset showlogins showlogin addproof phoneform walogin copypass bringin bulkfile checkproof idsfile paper paperfile papersmany paymode payfrom rule rulev tdone tick upload winpaid finbefore fincut finlieu finown billfile billtype billedit billdel billsave gotform gstdone handform invmake invform invsent invvoid invdel bizform oldinv signfile signok signdel payone payall payundo ownerdrop mfile mpaste medit msave atfile atsave atwho atadd atdate'.split(' '));
-export const mayNot = k => box.view && EDITS.has(k);
+// Of these, what has details that no other screen shows can still be opened, only to read. The word is what the button then says. Without a word only a row opens it.
+const SEE = { editstaff: 'See all details', payform: 'See all', editstore: 'Store details', edittask: 'See all', editlic: '', contract: '', cfgpay: '', cfgwarn: '', cfgprize: 'Usual prizes', lettersettings: 'Letter details', bizform: 'See all', gotform: 'See the payment' };
+let peek = false; export const act = (k, run) => { peek = box.view && k in SEE; try { run(); } finally { peek = false; } };
+export const mayNot = k => box.view && EDITS.has(k) && !(k in SEE);
+// What stands in for days that are not here yet, or that did not load.
+export const notHere = r => `<div class="shc" role="status"><b>${r === null ? 'These days did not load' : 'Getting these days'}</b><br><span class="mut">${r === null ? 'Check your internet and try again.' : 'Older reports take a moment.'}</span>${r === null ? '<div class="acts"><button class="btn main" data-do="askagain">Try again</button></div>' : ''}</div>`;
+A.askagain = () => { askAgain(); render(true); };
 function lookOnly(m) {
-  for (const e of m.querySelectorAll('[data-do],[data-ch]')) { if (!EDITS.has(e.dataset.do || e.dataset.ch)) continue; if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'file') { e.disabled = true; continue; } const b = e.type === 'file' ? e.closest('label') || e : e; if (b.matches('.btn,.link,label') || b.closest('.quick,.fb')) b.remove(); else { delete b.dataset.do; b.disabled = true; b.querySelectorAll('svg.i:last-child').forEach(x => x.parentNode === b && x.remove()); } }
+  for (const e of m.querySelectorAll('[data-do],[data-ch]')) { const k = e.dataset.do || e.dataset.ch; if (!EDITS.has(k)) continue; if (k in SEE) { if (!e.matches('.btn,.link') && !e.closest('.quick')) continue; const t = [...e.childNodes].reverse().find(n => n.nodeType === 3 && n.data.trim()); if (e.matches('.main') || !SEE[k] || !t || (k === 'bizform' && !e.dataset.id)) e.remove(); else t.data = SEE[k]; continue; } if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'file') { e.disabled = true; continue; } const b = e.type === 'file' ? e.closest('label') || e : e; if (b.matches('.btn,.link,label') || b.closest('.quick,.fb')) b.remove(); else { delete b.dataset.do; b.disabled = true; b.querySelectorAll('svg.i:last-child').forEach(x => x.parentNode === b && x.remove()); } }
   m.querySelectorAll('[data-pay]').forEach(e => { e.disabled = true; }); m.querySelectorAll('.acts,.quick').forEach(e => { if (!e.children.length) e.remove(); });
 }
 const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', bulkup: 'Many days', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', alerts: 'Alerts', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving', roster: 'Roster', biz: 'Business details', paidlist: 'Salary paid', many: 'Add many' };

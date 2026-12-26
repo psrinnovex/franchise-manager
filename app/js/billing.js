@@ -5,6 +5,7 @@ import * as B from './bill.js';
 import { box, put, patch, remove, removeAll, unhandle, newId, needMonth } from './data.js';
 import { V, A, ui, $, esc, inr, n0, ic, day, stores, oneStore, empty, form, open, close, confirm, go, render, save, toast, today, opt, hint, monthName, download, fileOf, plural } from './ui.js';
 import { dress } from './kit.js';
+import { readerNews, stopReading, mb } from './reader.js';
 import { LETTER_DEFAULTS } from './letter.js';
 
 const rs = n => `₹${B.money2(n)}`, rsm = n => (n < 0 ? `−₹${B.money2(-n)}` : `₹${B.money2(n)}`), bizName = b => (b && b.name) || 'Your business';
@@ -55,8 +56,7 @@ A.billopen = el => { ui.billMonth = el.dataset.m; needMonth(el.dataset.m); rende
 A.billsal = el => { ui.store = el.dataset.s; ui.pm = el.dataset.m; ui.moneyTab = 'salary'; needMonth(ui.pm); render(true); scrollTo(0, 0); };
 
 /* ---------- reading the bill ---------- */
-let stop = false;
-const wait = (title, text) => { open(`<div class="in2 rdg"><h2 id="dlgt">${title}</h2><p class="mut" id="rdt">${text}</p><div class="bar" style="height:12px;border-radius:6px;overflow:hidden"><i id="rdb" style="width:4%"></i></div><div class="foot"><button class="btn line" data-do="rdstop">Stop</button></div></div>`); stop = false; A.rdstop = () => { stop = true; close(); }; };
+const wait = (title, text) => { open(`<div class="in2 rdg"><h2 id="dlgt">${title}</h2><p class="mut" id="rdt">${text}</p><div class="bar" style="height:12px;border-radius:6px;overflow:hidden"><i id="rdb" style="width:4%"></i></div><div class="foot"><button class="btn line" data-do="rdstop">Stop</button></div></div>`); const mine = { stop: false }; readerNews(x => { const p = x.got / x.all; if (!mine.stop && p < 1) step(p, `Getting the photo reader. This is needed only once on this phone: ${mb(x.got)} of ${mb(x.all)} MB.`); }); A.rdstop = () => { mine.stop = true; stopReading(); close(); }; return mine; };
 const step = (p, t) => { const b = $('#rdb'); if (b) b.style.width = `${Math.max(4, p * 100)}%`; if (t && $('#rdt')) $('#rdt').textContent = t; };
 async function rowsOf(f, on) {
   const S = await import('./sheet.js'), pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; if (f.size > 25e6) throw { kind: 'big' };
@@ -65,15 +65,14 @@ async function rowsOf(f, on) {
   if (pdf) { const out = []; for (const p of await S.pdfPages(new Uint8Array(await f.arrayBuffer()), 4)) out.push(...(p.rows ? B.textRows(p.rows) : await pic(p.canvas))); return [out]; }
   const T = await S.fileTables(f); return T.flatMap(t => B.sheetBills(t));
 }
-const BAD = { big: 'That file is too big.', old: 'This is an old Excel file. Open it, save it as .xlsx or CSV, and add that.', lock: 'This PDF has a password. Take a screenshot of it and add that.', net: 'The reader did not load. Check your internet and try again.', image: 'This picture could not be opened.' };
+const BAD = { big: 'That file is too big.', old: 'This is an old Excel file. Open it, save it as .xlsx or CSV, and add that.', lock: 'This PDF has a password. Take a screenshot of it and add that.', net: 'The internet is too slow, so the photo reader could not come. What has come is kept. Try again where the internet is better.', slow: 'The photo reader stopped. Check the internet, close the other apps on the phone and try again.', stop: 'Stopped.', image: 'This picture could not be opened.' };
 A.billfile = async el => {
-  const F = [...el.files].slice(0, 6); el.value = ''; if (!F.length) return; wait('Reading the bill', 'This happens on your phone. It takes a few seconds for each picture.'); let parts = [];
-  try { for (const [i, f] of F.entries()) { const L = await rowsOf(f, p => step((i + (Number(p) || 0)) / F.length, F.length > 1 ? `Picture ${i + 1} of ${F.length}` : '')); if (stop) return; parts.push(...L.map(rows => ({ rows, f }))); step((i + 1) / F.length); } }
-  catch (e) { console.warn('bill', e); close(); return toast(BAD[e && e.kind] || 'That file could not be read. Try a clear screenshot.', true); }
-  try { (await import('./sheet.js')).freePhoto(); } catch {}
+  const F = [...el.files].slice(0, 6); el.value = ''; if (!F.length) return; const mine = wait('Reading the bill', 'This happens on your phone. It takes a few seconds for each picture.'); let parts = [];
+  try { for (const [i, f] of F.entries()) { const L = await rowsOf(f, p => step((i + (Number(p) || 0)) / F.length, F.length > 1 ? `Picture ${i + 1} of ${F.length}` : 'This happens on your phone. It takes a few seconds for each picture.')); if (mine.stop) return; parts.push(...L.map(rows => ({ rows, f }))); step((i + 1) / F.length); } }
+  catch (e) { if (mine.stop) return; console.warn('bill', e); close(); return toast(BAD[e && e.kind] || 'That file could not be read. Try a clear screenshot.', true); }
   parts = parts.filter(p => p.rows.length); const names = [...new Set(parts.map(p => B.billStore(p.rows)).filter(Boolean))], other = names.filter(n => B.alike(n, names[0]) < 0.8);
   const st = matchStore(names[0]), one = parts.length > 1 && other.length ? parts.filter(p => { const n = B.billStore(p.rows); return n && B.alike(n, names[0]) >= 0.8; }) : parts;
-  one.sort((a, b) => B.startsAt(a.rows) - B.startsAt(b.rows)); const R = B.readBill(one.flatMap(p => p.rows)); if (stop) return; close();
+  one.sort((a, b) => B.startsAt(a.rows) - B.startsAt(b.rows)); const R = B.readBill(one.flatMap(p => p.rows)); if (mine.stop) return; close();
   if (R.hits < 5) return toast('This does not look like a Zepto payout bill. Add a clear screenshot of the whole table.', true);
   review({ ...R, files: [...new Set(one.map(p => p.f))], store: st, more: other });
 };
@@ -207,9 +206,9 @@ function bizEdit(id, b, title, extra) {
 }
 // The owner's last invoice as a PDF gives the names, addresses, tax numbers, the invoice number and the store.
 A.oldinv = async el => {
-  const f = el.files[0]; el.value = ''; if (!f) return; wait('Reading your invoice', 'This happens on your phone.'); let o = null, sign = '';
+  const f = el.files[0]; el.value = ''; if (!f) return; const mine = wait('Reading your invoice', 'This happens on your phone.'); let o = null, sign = '';
   try { const S = await import('./sheet.js'), P = await S.pdfPages(new Uint8Array(await f.arrayBuffer()), 3); step(0.5); o = P.some(p => p.rows) ? B.readInvoice(P.flatMap(p => p.rows || [])) : null; if (o) sign = await signIn(f).catch(e => (console.warn(e), '')); } catch (e) { console.warn('invoice', e); close(); return toast(BAD[e && e.kind] || 'That PDF could not be opened.', true); }
-  if (stop) return; close(); if (!o || !o.biz.gstin || !o.biz.buyer.gstin) return toast('The app could not find both GSTINs in this PDF. Use the invoice you sent to Zepto, saved as a PDF, not a photo.', true);
+  if (mine.stop) return; close(); if (!o || !o.biz.gstin || !o.biz.buyer.gstin) return toast('The app could not find both GSTINs in this PDF. Use the invoice you sent to Zepto, saved as a PDF, not a photo.', true);
   const had = Object.entries(box.D.biz).find(([, b]) => b.gstin === o.biz.gstin), nm = o.store.name || '', s = matchStore(nm) || store(); bizEdit(had ? had[0] : '', { ...(had ? had[1] : {}), ...o.biz, owner: (had && had[1].owner) || ownerName(), ...(had && had[1].last > o.biz.last ? { last: had[1].last } : {}) }, 'Check your details', { no: o.no, st: s, store: { ...o.store, ...(nm ? { zname: nm } : {}) }, sign: sign && !(had && had[1].sign) ? sign : '', old: { month: o.store.month, no: o.no, date: o.date, store: nm } });
 };
 /* The signature is the picture between "For …" and "Authorised Signatory" on the invoice: cut out, and its paper made clear. */

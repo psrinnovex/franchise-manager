@@ -4,6 +4,7 @@
 // What does not agree is marked for a person to look at. Nothing is guessed, and nothing leaves the phone.
 import { pixels } from './grid.js';
 import { near } from './readshift.js';
+import { together } from './reader.js';
 
 /* ---------- the lines of the screen ----------
    [key of the store report, the words on the screen, what it is: n a count, d with decimals, pct percent] in the order of the screen. */
@@ -243,22 +244,21 @@ export async function metricsCells(pic, px, T, F, { read }, own = [], now = new 
   // The dates and the names first. Only rows whose name is known are read. A name ends where a wide gap follows it: what comes after is the pattern of the screen, not text.
   step(0.05); const hd = Array.from({ length: cols }, (_, c) => box(c, F.head, -0.08, 0.6, 0.3)), long = (bucket - left - 0.1) * kx, dates = Array.from({ length: cols }, () => []), names = rows.map(() => []), upto = L => { const T = L.filter(w => /[\p{L}\p{N}]/u.test(w.t)).map(w => w.y1 - w.y0), tall = T.length ? mid(T) : 0, i = L.findIndex((w, k) => k && w.x0 - L[k - 1].x1 > Math.max(tall * 2, w.y1 - w.y0 + L[k - 1].y1 - L[k - 1].y0) * 0.75); return i < 0 ? L : L.slice(0, i); };
   for (const k of new Set((T.words || []).map(w => w.look))) { const R = rows.map(() => []); for (const w of T.words) if (w.look === k) { const [u, v] = see(back, w.x * z, w.y * z), i = Math.round(v) - r0; if (R[i] && Math.abs(v - Math.round(v)) < 0.3 && u > left - 0.35 && u < bucket - 0.12) R[i].push({ t: w.t, x0: w.x, x1: w.x1, y0: 0, y1: w.h }); } R.forEach((L, i) => { if (L.length) names[i].push(upto(L.sort((a, b) => a.x0 - b.x0)).map(w => w.t).join(' ')); }); }
-  const NW = [{ s: 0.6, tall: 64, up: 0.34 }, { s: 0, tall: 48, up: 0.3 }, { s: 1, tall: 80, up: 0.38 }], nameAt = async (L, way) => (await lines(L.map(q => [q.x - 6, q.y - way.up * ky, q.x + long, q.y + way.up * ky]), way, {}, upto)).forEach((t, i) => names[L[i].r - r0].push(t));
-  for (const way of NW) { (await lines(hd, way, {})).forEach((t, i) => dates[i].push(t)); await nameAt(NM, way); }
+  const NW = [{ s: 0.6, tall: 64, up: 0.34 }, { s: 0, tall: 48, up: 0.3 }, { s: 1, tall: 80, up: 0.38 }], nameAt = async L => { for (const R of await together(NW, way => lines(L.map(q => [q.x - 6, q.y - way.up * ky, q.x + long, q.y + way.up * ky]), way, {}, upto))) R.forEach((t, i) => names[L[i].r - r0].push(t)); };
+  for (const R of await together(NW, way => lines(hd, way, {}))) R.forEach((t, i) => dates[i].push(t)); await nameAt(NM);
   // The dates of the first look count too. When the days are still not clear, the heading is read in more ways.
   for (const w of T.words || []) if (dateOf(w.t)) { const [u, v] = see(back, w.x * z, w.y * z), i = Math.round(u); if (dates[i] && Math.abs(u - i) < 0.2 && Math.abs(v - F.head) < 0.4) dates[i].push(w.t); }
   for (const way of [{ s: 0.4, tall: 80 }, { s: 1.3, tall: 64 }, { s: 0.8, tall: 44 }, { s: 1.6, tall: 96 }]) { const D = daysOf(dates.map(L => L.map(dateOf)), now); if (D && (D.votes ?? 9) > 3) break; (await lines(hd.map(([a, b, x, y]) => [a - 4, b - 3, x, y + 3]), way, {})).forEach((t, i) => dates[i].push(t)); }
   // Names that are still not known: once more where the table says they are.
-  { const K = nameRows(names, own), L = rows.map(r => place(0, r, left)).filter((q, i) => !K[i]?.key); if (L.length && L.length < rows.length) for (const way of NW) await nameAt(L, way); }
+  { const K = nameRows(names, own), L = rows.map(r => place(0, r, left)).filter((q, i) => !K[i]?.key); if (L.length && L.length < rows.length) await nameAt(L); }
   const named = nameRows(names, own), kindOf = k => (LINES.find(l => l[0] === k) || own.map(q => [q.id, q.name, ['pct', 'd'].includes(q.kind) ? q.kind : q.kind === 'n' ? 'n' : 'd']).find(l => l[0] === k))[2], C = rows.flatMap((r, i) => (named[i] && named[i].key ? A[i].map(q => ({ ...q, key: named[i].key, kind: kindOf(named[i].key), got: [], more: [], raw: [] })) : []));
-  const look = async (L, way, letters = '0123456789.-') => (await lines(L.map(q => [q.x - 0.1 * kx, q.y - way.up * ky, q.x + 0.62 * kx, q.y + way.up * ky]), way, { letters })).forEach((t, i) => { const q = L[i], v = tidy(t, q.kind); q.got.push(v); q.raw.push(t.replace(/[oO]/g, '0').replace(/[^0-9]/g, '')); if (!v) q.more.push(...lost(t, q.kind)); });
+  let k = 0; const look = async (L, ways, a, b) => { k = 0; for (const R of await together(ways, async way => { const R = await lines(L.map(q => [q.x - 0.1 * kx, q.y - way.up * ky, q.x + 0.62 * kx, q.y + way.up * ky]), way, { letters: '0123456789.-' }); step(a + (b - a) * (++k / ways.length)); return R; })) R.forEach((t, i) => { const q = L[i], v = tidy(t, q.kind); q.got.push(v); q.raw.push(t.replace(/[oO]/g, '0').replace(/[^0-9]/g, '')); if (!v) q.more.push(...lost(t, q.kind)); }); };
   step(0.3);
   // Three looks at every box, then the shapes. Boxes on which not all agree are looked at in more ways.
-  for (const way of WAYS.slice(0, 3)) await look(C, way); for (const q of C) { const T1 = tally(q.got); q.best = T1.length === 1 && T1[0][1] === 3 ? T1[0][0] : ''; }
+  await look(C, WAYS.slice(0, 3), 0.3, 0.6); for (const q of C) { const T1 = tally(q.got); q.best = T1.length === 1 && T1[0][1] === 3 ? T1[0][0] : ''; }
   step(0.6); inkAround(I, C, ky); const t0 = performance.now(), learn = learnDigits(I, C, ky), shape = q => { q.seen = learn ? learn(q) : []; q.soft = learn ? learn.softOf(q.c) : 0; }; C.forEach(shape); const tl = Math.round(performance.now() - t0), agreed = q => q.best && q.seen[0] && q.seen[0][0] === q.best && q.seen[0][1] > 0.8 && q.seen[0][1] - (q.seen[1]?.[1] || 0) > 0.008, void1 = q => q.got.every(v => !v) && !q.more.length && learn && !(q.seen[0]?.[1] > 0.6);
   step(0.8);
-  const rest = C.filter(q => !agreed(q) && !void1(q)); for (const way of [...WAYS.slice(3), ...MORE]) await look(rest, way); for (const q of rest) { const was = q.seen.map(s => s[0]); if ([...q.got, ...q.more].some(v => v && !was.includes(v))) shape(q); } const nrest = rest.length;
-  step(1);
+  const rest = C.filter(q => !agreed(q) && !void1(q)); await look(rest, [...WAYS.slice(3), ...MORE], 0.8, 1); for (const q of rest) { const was = q.seen.map(s => s[0]); if ([...q.got, ...q.more].some(v => v && !was.includes(v))) shape(q); } const nrest = rest.length;
   for (const r of new Set(C.map(q => q.r))) { const L = C.filter(q => q.r === r); if (L.every(q => q.ink < 0.2 || (q.ink < 0.45 && noNumber(q)))) L.forEach(q => { q.bare = true; }); }
   return { cols, rows, flat, dates, names, named, C, learn: learn && { D: learn.D, P: learn.P, n: learn.n, xs: learn.xs, fine: learn.fine, soft: learn.soft }, tl, nrest, move, move2, F, pitch: Math.hypot(cx - ax, cy - ay), geo: { kx, ky, u0, v0 } };
 }
