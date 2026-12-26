@@ -55,13 +55,20 @@ export function csvRows(text) {
   out[out.length - 1].push(v.trim()); return out.filter(r => r.some(Boolean));
 }
 const tableRows = d => [...d.querySelectorAll('table')].map(t => [...t.rows].map(r => [...r.cells].map(c => c.textContent.trim())));
+// A big sheet, as text: the browser's own reader needs several seconds and a lot of memory for thousands of rows. Gives null when the file is written in another way.
+export function quickRows(xml, S0) {
+  if (!/<row[\s>]/.test(xml)) return null; const un = s => s.replace(/&(?:lt|gt|quot|apos|amp|#(\d+)|#x([\da-f]+));/gi, (m, d, h) => (d ? String.fromCodePoint(Number(d)) : h ? String.fromCodePoint(parseInt(h, 16)) : { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' }[m.toLowerCase()])), out = [], at = new Map();
+  const place = s => { let i = at.get(s); if (i === undefined) at.set(s, i = [...s].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1); return i; }, R = /<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g, Q = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let r;
+  while ((r = R.exec(xml)) && out.length < 60000) { const o = []; let c; Q.lastIndex = 0; if (r[1]) while ((c = Q.exec(r[1]))) { const ref = c[1].match(/\br="([A-Z]+)\d/i), i = ref ? place(ref[1].toUpperCase()) : o.length, ty = (c[1].match(/\bt="(\w+)"/) || [])[1], v = ((c[2] || '').match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [])[1]; if (i > 200) continue; o[i] = ty === 'inlineStr' ? un([...(c[2] || '').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join('')) : ty === 's' ? S0[Number(v)] ?? '' : v === undefined ? '' : ty === 'str' || ty === 'e' ? un(v) : ty === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : Number(v); } out.push(Array.from(o, v => v ?? '')); }
+  return out;
+}
 async function xlsxRows(buf) {
   const { unzipSync, strFromU8 } = await import('../vendor/fflate.js'); let z;
   try { z = unzipSync(buf, { filter: f => /^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/i.test(f.name) && f.originalSize < 4e7 }); } catch { throw E('open'); }
-  const all = (n, t) => [...n.getElementsByTagNameNS('*', t)], doc = p => { const f = z[p] || z[Object.keys(z).find(k => k.toLowerCase() === p.toLowerCase())]; return f ? new DOMParser().parseFromString(strFromU8(f), 'application/xml') : null; };
+  const all = (n, t) => [...n.getElementsByTagNameNS('*', t)], part = p => z[p] || z[Object.keys(z).find(k => k.toLowerCase() === p.toLowerCase())], doc = p => { const f = part(p); return f ? new DOMParser().parseFromString(strFromU8(f), 'application/xml') : null; };
   const wb = doc('xl/workbook.xml'), rel = doc('xl/_rels/workbook.xml.rels'), sst = doc('xl/sharedStrings.xml'); if (!wb) throw E('open');
   const S0 = sst ? all(sst, 'si').map(si => all(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [], to = rel ? Object.fromEntries(all(rel, 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')])) : {};
-  return all(wb, 'sheet').filter(s => !/hidden/i.test(s.getAttribute('state') || '')).slice(0, 12).map(s => { const t = to[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id')] || '', d = doc(t.startsWith('/') ? t.slice(1) : 'xl/' + t); if (!d) return [];
+  return all(wb, 'sheet').filter(s => !/hidden/i.test(s.getAttribute('state') || '')).slice(0, 12).map(s => { const t = to[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id')] || '', p = t.startsWith('/') ? t.slice(1) : 'xl/' + t, big = part(p), fast = big && big.length > 1e6 ? quickRows(strFromU8(big), S0) : null; if (fast) return fast; const d = doc(p); if (!d) return [];
     return all(d, 'row').slice(0, 20000).map(r => { const o = []; for (const c of all(r, 'c')) { const ref = (c.getAttribute('r') || '').match(/^[A-Z]+/i), i = ref ? [...ref[0].toUpperCase()].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : o.length, ty = c.getAttribute('t'), v = all(c, 'v')[0]; if (i > 200) continue; o[i] = ty === 's' ? S0[Number(v && v.textContent)] ?? '' : ty === 'inlineStr' ? all(c, 't').map(t => t.textContent).join('') : !v ? '' : ty === 'str' || ty === 'e' ? v.textContent : ty === 'b' ? (v.textContent === '1' ? 'TRUE' : 'FALSE') : Number(v.textContent); } return Array.from(o, v => v ?? ''); }); });
 }
 // Every table found in the file, as rows of cells.

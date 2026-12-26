@@ -336,17 +336,18 @@ function storePart(st, day, t) {
 export const STORE = '*', isStore = n => n === STORE;
 export const DAYNUMS = [
   ['orders', 'sale', 'n', 'OPD', 'Orders delivered in the day'], ['upo', 'sale', 'd', 'U2O', 'Average items in one order'], ['items', 'sale', 'n', 'Items sold', 'OPD × U2O, never typed'], ['rto', 'sale', 'n', 'RTO', 'Orders that came back to the store'], ['sales', 'sale', 'rs', 'Sales', ''],
-  // The other lines of Zepto's Outbound screen, in its own order and words. A line with a dash there stays empty here.
+  // The other lines of Zepto's Outbound screen, in its own order and words. A dash there means 0.
   ['pat80', 'out', 'n', 'PAT (80th Percentile)', ''], ['packt', 'out', 'n', 'Packing Time', ''], ['hand', 'out', 'n', 'Handshake Time', ''], ['sipp', 'out', 'n', 'Outbound IPP', ''],
   ['manual', 'out', 'pct', 'Manual Packed Orders', ''], ['tdef', 'out', 'pct', 'Total Defects', ''], ['dhdef', 'out', 'pct', 'DH Defects', ''], ['missing', 'out', 'pct', 'Missing', ''], ['expiry', 'out', 'pct', 'Expiry', ''], ['crush', 'out', 'pct', 'Crush Damage', ''], ['melted', 'out', 'pct', 'Melted', ''],
   ['cfcc', 'out', 'pct', 'Complete Manual FCC', ''], ['afcc', 'out', 'pct', 'Auto FCC', ''], ['mfcc', 'out', 'pct', 'Manual FCC', ''], ['catdef', 'out', 'pct', 'CAT Defects', ''], ['stale', 'out', 'pct', 'Stale Rotten', ''], ['othdef', 'out', 'pct', 'Others (CAT)', ''],
   ['rets', 'out', 'n', 'Return Orders', ''], ['repl', 'out', 'n', 'Replacement Orders', ''], ['rbsug', 'out', 'pct', 'RB Bag Suggested', ''], ['rbscan', 'out', 'pct', 'RB Bag Scanned', ''],
-  ['defLoss', 'loss', 'rs', 'Defect loss', 'Wrong, missing or damaged items in orders'], ['shrink', 'loss', 'rs', 'Shrinkage', 'Stock that is missing'], ['expired', 'loss', 'rs', 'Expired stock', ''], ['damaged', 'loss', 'rs', 'Damaged stock', ''],
+  // From Zepto's two Excel reports (losses.js). Shrinkage is what was missing less what was found again, so on some days it is below 0.
+  ['defLoss', 'loss', 'rs', 'DQ loss', 'From the DQ loss report'], ['shrink', 'loss', 'rs', 'Shrinkage', 'Below 0 when more was found than missing'], ['expired', 'loss', 'rs', 'Expired stock', ''], ['damaged', 'loss', 'rs', 'Damaged stock', ''],
   ['late', 'speed', 'n', 'Late orders', ''], ['ontime', 'speed', 'pct', 'Orders on time', ''], ['cancelled', 'speed', 'n', 'Cancelled orders', ''], ['dtime', 'speed', 'min', 'Average delivery time', ''],
   ['pipp', 'dash', 'n', 'Putaway IPP', ''], ['mutil', 'dash', 'pct', 'Manpower utilization', ''], ['adhere', 'dash', 'pct', 'Task adherence', ''], ['pat', 'dash', 'd', 'Avg. PAT', ''],
   ['pend', 'dash', 'n', 'Pending inventory tasks', ''], ['pexp', 'dash', 'n', 'Expiry (ATA) tasks', ''], ['pcc', 'dash', 'n', 'CC (ATA) tasks', ''], ['psbc', 'dash', 'n', 'SBC (ATA) tasks', ''], ['pd2f', 'dash', 'n', 'D2F (ATA) tasks', ''],
 ];
-export const LOSSES = ['defLoss', 'shrink', 'expired', 'damaged'], UNITS = { n: '', d: '', rs: '₹', pct: '%', min: 'min' };
+export const UNDER0 = ['shrink'], LOSSES = ['defLoss', 'shrink', 'expired', 'damaged'], UNITS = { n: '', d: '', rs: '₹', pct: '%', min: 'min' };
 // The owner's own numbers come after these: cfg.dayMore = [{id, name, kind}].
 export const dayNums = cfg => [...DAYNUMS, ...((cfg || {}).dayMore || []).map(x => [x.id, 'own', x.kind || 'n', x.name, ''])];
 /* Items sold are always OPD × U2O, so nobody types them. They are worked out whenever they are shown and never saved, so they cannot be out of step. list: the orders of the packers' list, used while OPD is empty.
@@ -399,6 +400,8 @@ export function cleanWhole(D, st, ppl, rest) {
   return { people: out, rest: R };
 }
 // The days of a store on which at least one of these numbers is known, oldest first.
+// The losses of several days together. Stock that is found again takes away from the shrinkage of other days, but it is never an income.
+export const lossSum = L => { const s = sum(L.map(x => num((x.n || {}).shrink))); return sum(L.map(x => num(x.loss))) - Math.min(0, s); };
 export const storeDays = (D, storeId, from, to) => { const st = storeOf(D, storeId); return st ? daysFor(D, storeId, from, to).map(d => dayOf(D, st, d)).filter(x => x.done || ['orders', 'sales', 'loss', 'cancelled', 'penalty'].some(k => x[k] != null)).sort((a, b) => a.date.localeCompare(b.date)) : []; };
 // Probably a typing mistake in a store report: [kind, values].
 export function dayOdd(n) {
@@ -416,7 +419,7 @@ export function daySheet(D, st, date, now) {
 }
 // some: the report has the two lists, so all the other numbers may be empty.
 export function cleanNums(cfg, n, some) {
-  const out = {}; for (const [k, , kind, name] of dayNums(cfg)) { const x = (n || {})[k]; if (x === null || x === undefined || String(x).trim() === '') { out[k] = null; continue; } if (!has(x) || num(x) < 0 || num(x) > (kind === 'pct' ? 100 : 1e9)) return { error: 'number', name, kind }; out[k] = Math.round(num(x) * 100) / 100; }
+  const out = {}; for (const [k, , kind, name] of dayNums(cfg)) { const x = (n || {})[k]; if (x === null || x === undefined || String(x).trim() === '') { out[k] = null; continue; } if (!has(x) || (num(x) < 0 && !UNDER0.includes(k)) || Math.abs(num(x)) > (kind === 'pct' ? 100 : 1e9)) return { error: 'number', name, kind }; out[k] = Math.round(num(x) * 100) / 100; }
   if (soldOf(out) != null) out.items = null;
   return some || Object.values(out).some(x => x !== null) ? { n: out } : { error: 'empty' };
 }
@@ -852,7 +855,8 @@ export function profit(D, storeId, month, today) {
   const begin = st.since && st.since > from && st.since <= to ? st.since : from;
   const frac = current && !lastDay ? 0 : clamp((diffDays(begin, asOf) + 1) / dim, 0, 1);
   let orders = 0, sales = 0, loss = 0, penalty = 0, cancelled = 0;
-  for (const x of SD) { orders += num(x.orders); sales += num(x.sales); loss += num(x.loss); penalty += num(x.penalty); cancelled += num(x.cancelled); }
+  for (const x of SD) { orders += num(x.orders); sales += num(x.sales); penalty += num(x.penalty); cancelled += num(x.cancelled); }
+  loss = lossSum(SD);
   const m = D.money[storeId] || {};
   const vary = num(m.perOrder) * orders + (num(m.pct) / 100) * sales;
   const plain = vary + num(m.fixed) * frac, floor = num(m.minimum) * frac;
@@ -901,7 +905,7 @@ export function leaks(D, storeId, today, n = 28) {
     if (t.ipp != null && g.ipp > 0) { const e = Math.max(0, t.hrs - (t.ipp * t.hrs) / g.ipp); extraHrs += e; byShift[x.name] = (byShift[x.name] || 0) + e; }
     for (const [id, mk] of people(x.sh)) { const s = staffOf(D, id), p = s && D.pay[id]; if (p && num(mk.ot)) ot += num(mk.ot) * (has(p.ot) && num(p.ot) > 0 ? num(p.ot) : (p.mode === 'daily' ? num(p.amount) / 8 : num(p.amount) / 26 / 8) * num(D.cfg.otTimes)); }
   }
-  for (const x of SD) { loss += num(x.loss) * share; pen += num(x.penalty); cancelled += num(x.cancelled); orders += num(x.orders); sales += num(x.sales); }
+  loss = lossSum(SD) * share; for (const x of SD) { pen += num(x.penalty); cancelled += num(x.cancelled); orders += num(x.orders); sales += num(x.sales); }
   const k = 30 / days, dn = k0 => Math.max(1, SD.filter(x => x[k0] != null).length), each = orders ? (num(m.perOrder) * orders + (num(m.pct) / 100) * sales) / orders : num(m.perOrder);
   const worst = Object.entries(byShift).sort((a, b) => b[1] - a[1])[0];
   const rows = [
@@ -1391,7 +1395,7 @@ export function dailyMessage(D, date, now) {
     const xs = eachShift(D, st.id, date, date).filter(x => x.sh.done).map(x => totals(D, st, x.name, x.sh)), g = targets(st);
     L.push('', `*${st.name}*`);
     const x = dayOf(D, st, D.days.find(d => d.storeId === st.id && d.date === date)); if (!xs.length && !(x && x.done)) { L.push('No report yet'); continue; }
-    const T = k => sum(xs.map(t => t[k])), o = x && x.orders, it = T('items'), rs = v => `₹${fmt(v)}`;
+    const T = k => sum(xs.map(t => t[k])), o = x && x.orders, it = T('items'), rs = v => `${v < 0 ? '−' : ''}₹${fmt(Math.abs(v))}`;
     const Z = xs.filter(t => t.ipp != null), zh = sum(Z.map(t => t.hrs)), ipp = zh ? sum(Z.map(t => t.ipp * t.hrs)) / zh : null, df = xs.filter(t => t.defPct != null), ut = xs.filter(t => t.util != null), un = T('units'), wa = (L, k) => sum(L.map(t => t[k] * t.packers)) / Math.max(1, sum(L.map(t => t.packers)));
     if (o) L.push(`Orders: ${fmt(o)}${g.orders ? ` (target ${fmt(g.orders)})` : ''}`);
     if (x && x.done && x.upo != null) L.push(`Items in one order: ${fmt1(x.upo)}${x.items != null ? `, ${fmt(x.items)} items sold` : ''}`);
@@ -1405,7 +1409,7 @@ export function dailyMessage(D, date, now) {
     if (un) L.push(`Put away: ${fmt(un)}`);
     if (it) L.push(`Wrong items: ${fmt(T('defects'))} (${((T('defects') / it) * 1000).toFixed(1)} per 1,000)`);
     if (xs.length) L.push(`Staff present: ${T('here')} of ${T('rostered')}`);
-    if (x && x.loss) L.push(`Stock loss: ${rs(x.loss)}${x.done ? ` (${LOSSES.filter(k => num(x.n[k])).map(k => `${DAYNUMS.find(q => q[0] === k)[3].toLowerCase()} ${rs(x.n[k])}`).join(', ')})` : ''}`);
+    if (x && x.loss) L.push(`${x.loss < 0 ? 'More stock found than lost' : 'Stock loss'}: ${rs(Math.abs(x.loss))}${x.done ? ` (${LOSSES.filter(k => num(x.n[k])).map(k => `${DAYNUMS.find(q => q[0] === k)[3].toLowerCase()} ${rs(x.n[k])}`).join(', ')})` : ''}`);
     if (x && !x.done && x.orders == null) L.push('Store report not added yet');
     if (xs.length < shiftsOf(st).length) L.push(`${xs.length} of ${shiftsOf(st).length} shifts reported`);
   }
