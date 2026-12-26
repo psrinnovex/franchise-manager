@@ -14,15 +14,25 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 ## Staff logins
 
-An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
+An owner or the store's manager adds a person (Staff, People, Add one or Add many), and the `join` service makes a Staff ID and a first password. The app shows them to whoever added the person, to copy and hand over. A manager can add people only to their own store, and never a salary. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql` and `013-own-screenshots.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql` and `014-own-details.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
 - Salary: everyone gets the whole amount that was typed for them. Only an absence takes something off: that day’s base pay (half for a half day) and the attendance bonus of the month. PF, ESI, professional tax, monthly cuts and one-time cuts are not taken unless an owner turns on **Take off anything else** in Scoring and pay rules (`cfg.cuts`). An advance is taken back, because it is money already given. Months that were closed before keep their numbers.
 
 Each person's page has the mobile number, copy buttons for the Staff ID and the first password, and a WhatsApp button. It opens the owner's own WhatsApp on that person's chat with the message written; the owner taps send. WhatsApp links cannot carry a file, so the message has the link to `/store-staff.apk`. Put the signed Staff app in `online/web/store-staff.apk`; `online/build.sh` copies it to the site. Without that file the message has the web link only.
+
+### What a person adds about themself
+
+At the first login the staff app of a packer, a putaway person or a shift incharge opens **My details** with only the boxes that nobody filled in yet: mobile, gender, birth date, parent or husband, address, PAN, the last 4 digits of Aadhaar, and the bank account. UAN, ESI, UPI and education are there too, and are not asked for. **Later** closes it. What is missing stays as a line under For you to do, and in More.
+
+- `SELF`, `selfBlank`, `selfNeed` and `cleanSelf` in `core.js` say what can be added and check it, in the app and again in the service. The staff app learns from `blank` in its feed what is empty.
+- `details-save` in the service calls `public.details_save`, which only the service may run. It fills a box only when it is still empty at that moment. What is there can be changed only by the store or an owner: the person uses Something wrong, tell the store.
+- A bank account that a person adds waits for an owner, like one from a manager (`checked: false`), and the owners get an alert. The log names the boxes, never what is in them.
+- Housekeeping and security have no login, so the manager adds theirs.
+- `test/details.test.mjs` checks the rules, `test/attack11.mjs` tries to break the service, `test/details.browser.mjs` goes through the first login in all four languages.
 
 ## Who sees what
 
@@ -62,7 +72,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - A day of leave (`L` in Zepto's report or in the roster) is paid while one is left, the earliest day first. After that it is `U`, not paid, and for salary it counts like an absent day, also for the attendance bonus. `leaveIn` in `core.js` works it out. Nothing is stored, so it is right again after every upload.
 - Absent is never turned into leave. An owner can: choose Paid leave on the day, or approve a leave request. An approval has three choices: only the paid leaves they have (`paid: 'rule'`), pay every day (`true`), do not pay (`false`).
 - A month that is closed counts the leave that was paid in it. The days of older months that are not closed are loaded too (`leaveFrom`, `leaveDays` in `data.js`, `load` in the service), because the leave left depends on them.
-- Shift reports have no attendance of their own. `knownMark` gives what Attendance says, and `reportMarks` decides which marks a report saves: someone without a number whom nobody has marked is left out.
+- The store report has no attendance of its own. Attendance comes from Zepto's report, the roster and marks set by hand.
 - `paySpan`, `payMonth` and `payDate` in `core.js` are the only places that know the dates. Salary, payslips, registers, weekly incentives (by their Sunday), final pay, housekeeping and the staff app all use them. Every day is in one salary month only.
 - Zepto's bill, GST, the profit and the monthly store report stay on the calendar month. The salary list of the same name is taken off a bill. While a month runs, the profit counts salaries for the days so far.
 
@@ -70,7 +80,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Staff, Attendance, Upload Zepto's report (`attup.js`, read by `readatt.js`): one row for each person and day, headings in any order. Owners with full control and store managers can upload. The same days can be uploaded again.
 - The column `muster_payable` decides, for everyone (`dayMark`): 1 is a full day, 0.5 half a day. At 0 the status says why: WO is a weekly off and is paid, L is a leave (see Paid leave), anything else is not paid. Pending with 0 stays open. A weekly off with 1 is a worked day. The hours are only shown.
 - Days without the payable (saved before the app kept it, or a file without that column) follow the status. `noPayable` finds them, and Attendance, Salary and Close the month ask to upload the report again.
-- Marks are kept in the record of the day: `att[person] = {a, p, h, w, z, fix, note}`: `p` is the payable, `z` the status. `fix` is a mark set by hand and always wins. Zepto's report wins over the shift report and the roster. An approved paid leave stays paid.
+- Marks are kept in the record of the day: `att[person] = {a, p, h, w, z, fix, note}`: `p` is the payable, `z` the status. `fix` is a mark set by hand and always wins. Zepto's report wins over the roster and over marks in old shift reports. Overtime of a day is typed in the same place (`ot`, in hours). An approved paid leave stays paid.
 - `DH_` people (Zepto's own roll) and `FLEX` people are left out, and also the days someone worked on Zepto's roll before coming over.
 - Joining dates and Zepto IDs are filled only when empty. A joining date later than a day the person already worked is put right.
 
@@ -98,37 +108,30 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - A file in `vendor/ocr` that changes needs a new name and the next number in `KEEP`, because phones keep these files for a year. `test/reader.test.mjs` checks the sizes, `test/reader.browser.mjs` weak and broken internet, Stop and an app update.
 - An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
 
-## The two shift reports from Zepto
+## Points and prizes from the store report
 
-- After each shift the incharge uploads two photos or files: the packer report (Packer, Shift, IPP, Defect) and the putaway report (user, Sum of transactionQty, Grand Total). If one is missed, an owner or manager adds it for that shift in Shift report.
-- `readzepto.js` reads them. `grid.js` finds the boxes, every number is read at least three times, and the putaway numbers must add up to the Grand Total. What is not clear is marked, never used silently. Names that are cut off by their box are matched by their beginning. A name that is not in the staff list is asked once and remembered on that phone.
-- A person has `util` (the Shift column: how much of the shift was used, in %), `ipp`, `defPct` and `units` in the report. Older reports with items and orders still work.
-- Zepto's lists can hold people of other shifts. `elsewhere` in `core.js` finds them by the roster of the day, or because they have numbers in another report of that day. They are shown, and count only when someone taps them. `sameAs` notices when the same photo is sent for two shifts.
-- `minUtil` (20) is the least Shift % for a packer's shift to count for the prize: More, Prizes, Usual prizes.
-- Points, from the week of 21 December 2026 (`POINTS_FROM`): a packer gets 40 for reaching the IPP target in a shift, 30 for the orders target and 30 for staying within the Defect % limit (`PT`), all or nothing. The week is the average of the shifts, and `minScore` (70) can win. The same points: whoever is further above the IPP and orders targets (`over`, weighted 40 and 30) comes first, then fewer defects, then more shifts. So there is always a 1st to 5th place.
-- Putaway has its own report with only a quantity, so it has its own rule: quantity against the target, and the whole target is needed to win. Whoever put something away is in that list, in every shift.
+There is no report for each shift any more. Once a day the packers' list and the putaway list of the whole store are uploaded (see The two lists of the whole store), and everything comes from them. Shift reports that were saved before stay readable on the page of their day, and their numbers still count for their week.
+
+- `readzepto.js` reads the lists. `grid.js` finds the boxes, every number is read at least three times, and the putaway numbers must add up to the Grand Total. What is not clear is marked, never used silently. Names that are cut off by their box are matched by their beginning. A name that is not in the staff list is asked once and remembered on that phone.
+- `scoreDays` puts each person's numbers in the shift that the roster gives them that day. The end of a night shift, in the next day's list, goes to that night. The incharge of that shift gets the points of its people.
+- Points, from the week of 21 December 2026 (`POINTS_FROM`): a packer gets 40 for reaching the IPP target in a shift, 30 for the orders target and 30 for staying within the Defect % limit (`PT`), all or nothing. Zepto's list has no Defect %, so it can be typed. When it is empty, IPP and orders count out of 100. The week is the average of the shifts, and `minScore` (70) can win. The same points: whoever is further above the IPP and orders targets (`over`, weighted 40 and 30) comes first, then fewer defects, then more shifts. So there is always a 1st to 5th place.
+- Putaway has only a quantity, so it has its own rule: quantity against the target, and the whole target is needed to win.
+- A False scan or Safety warning means no prize in that week.
 - Earlier weeks, and packers without any target, keep the points against the best in the shift: defects 40, IPP 30, orders 30.
-- These reports have no orders. Orders, late orders and stock can still be typed under Other numbers. Without orders the profit waits for Zepto's bill.
-- `test/mkzepto.py` draws such reports with made-up people. `test/zepto.test.mjs`, `test/readzepto.py` and `test/zepto.py` check all of this.
-
-## Report photos
-
-- This is for other sheets and photos, with items and orders.
-
-- `photoRows` in `core.js` uses the place of each word, so a number that could not be read leaves an empty box and never moves the others. The photo is read three times, and `vote` marks each number that did not come out the same.
+- `test/mkzepto.py` draws such lists with made-up people. `test/zepto.test.mjs`, `test/points.test.mjs` and `test/readzepto.py` check all of this.
 
 ## Adding many people
 
 - `readpeople.js` finds out what each column of a list is, by its headings, in any order: name, work type, pay, mobile, and the other details such as address, PAN and bank. A heading can also be the work type itself, such as Packers and Putaway with names below. `people.js` then checks each detail. Zepto's own roles are known too: FR_Associate and FR_Packer are packers, FR_IB Associate is putaway.
 - Someone who is in the app already (same mobile, Zepto ID or name) is not added twice: only empty details are filled. The same name with another number is switched off until someone switches it on.
-- No shift is asked for. A new person has none until the roster gives it: `shiftOn` for one day, and `rosterMoves` when one shift fills the week. Until then `noShift` lists them in the shift report, and nobody is marked present by themselves.
+- No shift is asked for. A new person has none until the roster gives it: `shiftOn` for one day, and `rosterMoves` when one shift fills the week. Nobody is marked present by themselves.
 
 ## Rosters
 
 - Staff, Upload roster: one photo or file for each shift (a Zepto screenshot, a photo, Excel, CSV or PDF), or all of them at once. Every name in it gets that shift for the week. An owner with full control, the store's manager and a shift incharge can do it. It can also be tapped in by hand.
 - The same sheet is uploaded again each day. Its days say Present, Absent, Leave, Half Day or Week Off, by word and by colour. `grid.js` finds the table in the photo by its lines, also when it is tilted, dark, shaken or a little blurred: it measures the blur on the lines and undoes it. `readgrid.js` reads every box and checks each answer in two ways: name with Zepto ID, word with colour, date with the dates beside it. What does not agree is shown with that piece of the photo and asked.
 - Weekly offs go on the date in the sheet. When a date is missing in between (26, then 28), the app asks once which day it is. A day of the next week is saved in the next week.
-- Attendance is kept in `m` of the roster (`010-roster-marks.sql`). `attendance` in `core.js` uses it for salary, for days that are not in Zepto's own attendance report: that one comes first. A shift report counts instead when it is newer, or when it shows items, orders or units of that person. Leave in the roster follows the paid leaves of the month, like leave in Zepto's report. Present and absent cannot be set for a day that has not come.
+- Attendance is kept in `m` of the roster (`010-roster-marks.sql`). `attendance` in `core.js` uses it for salary, for days that are not in Zepto's own attendance report: that one comes first. Leave in the roster follows the paid leaves of the month, like leave in Zepto's report. Present and absent cannot be set for a day that has not come.
 - Once Zepto's report has a day, the roster shows present, absent, half day, leave and weekly off from it, in both apps and in the Excel and PDF files. `zeptoMarks` reads them when the roster is shown, so there is no second copy: a new upload or a change by hand is there at once. The planned shifts stay, and such a day can only be changed in Attendance.
 - A Zepto ID that was read clearly fills the empty place of that person, never one that is taken.
 - `test/mksheet.py` draws such sheets with made-up people and damages them. `test/rosterdays.py`, `test/readphotos.py` and `test/attack8.mjs` check all of this.
@@ -139,7 +142,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 ## Housekeeping and security
 
-- They have no login and are not in scores, prizes or shift reports. The manager marks their days, and the owners set their salary.
+- They have no login and are not in scores, prizes or reports. The manager marks their days, and the owners set their salary.
 
 ## Leaving and final pay
 
@@ -157,15 +160,15 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - **Sales** is asked only where it is needed: in a store that is paid a share of its sales (`wantSales`). Every other store sees RTO in its place.
 - **From Zepto's Outbound screen** (group `out`) has the lines of Metrics, Outbound, in Zepto's order and with Zepto's names. Photos of 19 to 25 December 2026 gave two sums that are true on every day, and `dayOdd` asks to look again when they are not: Total Defects = DH Defects + CAT Defects, and Complete Manual FCC = Auto FCC + Manual FCC. The other lines do not add up in Zepto either, so they are not checked.
 - `core.js` is also inside the `join` service, which drops numbers it does not know. After a new box in `DAYNUMS`, or a new rule for one, publish the service first and the site after it.
-- It is kept as `shifts['*']` of the day, so sending, checking, proof, the log and the lock work like for a shift. `eachShift` never gives it. Read the numbers of a day only with `dayOf` or `storeDays`: the store report comes first, then what an older shift report has.
+- It is kept as `shifts['*']` of the day, so sending, checking, proof, the log and the lock work like for a shift. `eachShift` never gives it. Read the numbers of a day only with `dayOf` or `storeDays`: the store report comes first, then what a shift report from before has.
 - Profit, payouts, the bill, alerts, the daily message, Today, the store page and the monthly files use `storeDays`. A day can have a report once it is over, or from 8 in the evening (`dayReady`).
-- A shift incharge has no report from Zepto. The 100 points come only from the packer and putaway reports of their own shift (`SIP` in `core.js`): IPP of the packers 28, their orders 21, packers within the defect limit 21, quantity of each putaway person 30, each against its minimum target. A part without numbers is left out. A shift without its packer report does not count yet. Weeks before 21 December 2026 keep the earlier parts (`SI`), with 20 for the store report.
+- A shift incharge has no report from Zepto. The 100 points come from the people of their own shift, by the roster (`SIP` in `core.js`): IPP of the packers 28, their orders 21, packers within the defect limit 21, quantity of each putaway person 30, each against its minimum target. A part without numbers is left out. Weeks before 21 December 2026 keep the earlier parts (`SI`), with 20 for the store report.
 - Nobody wins a putaway prize without a minimum quantity, from the week of 21 December 2026 (`noMin`). Owners set it in Minimum targets. "No minimum" for one shift is still possible.
 - `test/storeday.test.mjs` and `test/storeday.py` check all of this.
 
-### One shift, Whole store, Store metrics
+### Whole store, Store metrics
 
-Report has three parts in both apps. Tap one of the three at the top, or swipe left and right. Store metrics also has its own button on the first screen, on the store page and on the page of a day.
+The store report has two parts in both apps. Tap one of them at the top, or swipe left and right. Store metrics also has its own button on the first screen, on the store page and on the page of a day.
 
 - **Whole store** has the two lists (packers and putaway), **Store metrics** the numbers of the day and the Outbound photos. Both are the same record, `shifts['*']`: `people` and `rest` are the lists, `n` the numbers. There is one check for both.
 - What is typed on one screen stays while the other is open, and one Save or Send takes both along. In the owner's app `ui.rep` keeps `dayDirty` for the numbers and `listDirty` for the lists; `met` says which screen is open. In the staff app it is `S.whole` and `S.met`, and `SD.hand` is set when something is typed that the photos do not keep.
@@ -203,12 +206,11 @@ Zepto gives two Excel files a month for a store. **Shrinkage and DQ loss files**
 Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders) and the putaway of the whole store (user, Sum of transactionQty). Both are uploaded together under Whole store, in either app, and everyone in them is filled in at once.
 
 - They are kept in `shifts['*']` as `people: {staffId: {ipp, orders, units}}` and `rest: [{name, ...}]` for names that are not in the staff list, so the totals stay those of Zepto. Someone added to the staff later under the same name gets the numbers by themselves (`wholeOf`).
-- Prizes and points stay on the shift reports. When a shift's putaway report was missed, the quantity of the list counts in that person's shift (`scoreDays`), for packers who put something away too. `strangers` gives the people of the lists who are not in the staff list, and the ranking offers to add them. A packer needs the shift's own report, because only that has the Shift %.
+- `strangers` gives the people of the lists who are not in the staff list, and the ranking offers to add them.
 - The lists say nothing about attendance or pay.
 - `readzepto.js` checks every number against the colour behind it, because Excel colours a number by its size. A number that does not fit its colour is read again, or marked for a person to look at.
-- The packer reports of the shifts can be added in the same upload: they fill Shift % and Defect %, which the whole list does not have. A whole list is still refused in one shift's report. The same photo for two days is noticed (`sameWhole`).
-- **For the prizes** (`scoreDays`): Shift %, IPP and Defect % of a shift come from its own report, the orders from the whole list, each once. Whoever is in no shift report gets the numbers of the list, in the shift of the roster. The end of a night shift, in the next day's list, goes to that night. A day without Shift % shows in the ranking with the reason, and does not count for the prize.
-- **Minimum targets** ask only for what the reports have (`ASK`): IPP, orders and Defect % for packers, the quantity for putaway. An older target in wrong items for each 1,000 is the same limit in % (`goalNow`). Shift % is the setting `minUtil`.
+- The photo of one shift's packer report (it has a Shift column) is refused, with the words why. The same photo for two days is noticed (`sameWhole`).
+- **Minimum targets** ask only for what the reports have (`ASK`): IPP, orders and Defect % for packers, the quantity for putaway. An older target in wrong items for each 1,000 is the same limit in % (`goalNow`).
 - The ranking in both apps shows these numbers under each name (`rowNums`).
 - `test/whole.test.mjs`, `test/whole.py` and `test/readzepto.py` check all of this.
 
@@ -219,7 +221,7 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - `readthor.js` reads it. The labels are found first, then each number is cut out and read again at least three times, and the reading must fit the shapes that are there: how many digits, where the point is, how many holes. What is not clear is marked and must be looked at before sending. Another picture is refused, and the numbers can be typed; the owner sees which ones were typed.
 - The screen shows no name and no date. The person is the login. The day comes from the name of the file or its time, together with the refreshed time and the shift (`ownDate`). The person can change it. Today and the two days before can be sent.
 - It is kept in `days/<store>_<date>` as `own: {staffId: {v, rt, at, n, shift, hand, f, was}}`. Only the service writes it (`own-save`), and only for the person who is logged in. Up to 12 photos a person a day, in the folder `self` of `proof`. A checked report closes the day for changes.
-- When the shift report or the whole store's lists are there, `ownResult` compares them: **Matches**, **Different**, **Only a part** (refreshed before the shift ended, or a shift that goes past midnight), **Not in the report**, or **Waiting for the report**. Small differences from rounding are allowed. It follows every later change of a report by itself.
+- When the whole store's lists are there, `ownResult` compares them: **Matches**, **Different**, **Only a part** (refreshed before the shift ended, or a shift that goes past midnight), **Not in the report**, or **Waiting for the report**. Small differences from rounding are allowed. It follows every later change of a report by itself.
 - The person sees the result on their own page. The shift incharge sees the whole team below the numbers they fill in, who did not send one, and is asked again before sending when numbers differ. Owners and managers see it on the report's card, in the report editor and in the log. The same numbers and time from two people, or on two days, are pointed out.
 - Points, prizes, attendance and pay come only from the reports. The screenshot fills only the person's own day view where the report has an empty box, such as Orders.
 - `test/own.test.mjs` checks the rules, `test/attack10.mjs` tries to break the service, and `test/own.browser.mjs` goes through the screens of all roles. The last two need `fresh.sh`.
@@ -228,7 +230,7 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 
 - No Firebase and nothing to pay. The service sends with the open Web Push standard (`online/functions/alerts/push.js`). The phone's own browser maker carries the message (Google for Chrome, Apple for iPhone), locked so that only that phone can read it.
 - `012-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN.
-- `private.remind()` runs every 10 minutes with `pg_cron`: a shift that starts in an hour, a shift report or roster that is missing, licences, tasks, salary day, and one line in the morning. It works inside the database, so it uses none of the free calls. It also sends again what did not reach a phone, and removes alerts after 60 days.
+- `private.remind()` runs every 10 minutes with `pg_cron`: a shift that starts in an hour, yesterday's store report or a roster that is missing, licences, tasks, salary day, and one line in the morning. It works inside the database, so it uses none of the free calls. It also sends again what did not reach a phone, and removes alerts after 60 days.
 - The words are in `app/js/alert-text.js`, in four languages. After a change there, run `online/functions/alerts/make.sh` and put `publish/index.ts` into the `alerts` function in Supabase. It is apart from `join`, so publishing one never changes the other.
 - The service makes its own pair of sending keys the first time, and the database keeps them. If they are lost, everyone has to turn alerts on again.
 - `online/web/alerts.js` is the phone's side, and `sw.js` shows the alert and opens the right screen. Each app has its own scope (`/owner`, `/staff`), because Android uses it to find the app that shows the alert.
@@ -239,7 +241,7 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 
 - Weekly, Monday to Sunday. Every shift has its own packers, its own putaway and its own incharge, each with their own prizes (`lists: 'shift'`): night 2 and 2, other shifts 3 and 3, or 5 when the shift has only packers. Such a shift has no putaway prize until it gets a putaway person or amounts of its own (`hasPut`). The best incharge of each shift wins `prize.si`, or the store's own `Evening|si`. In Prizes, Usual prizes the owner can choose one list for the whole store instead (`lists: 'store'`), then the best incharge of all shifts wins once (`si`). Weeks before 21 December 2026 had one incharge of all shifts.
 - `test/points.test.mjs` and `test/points.browser.mjs` check the points, the lists and the screens.
-- A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
+- A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's lists do not have (`NOT_IN`) does not count for a week with those lists only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
 
 ## Older days
 - The app starts with the days since the last closed salary month or so. An older month is fetched when a screen needs it, and after that its changes arrive by themselves too (`needMonth` in `data.js`). A screen that shows older days asks `hasDays(from, to)` first and shows `notHere(...)` until it is `true`. Otherwise a day that is only not loaded looks as if nobody had sent a report.

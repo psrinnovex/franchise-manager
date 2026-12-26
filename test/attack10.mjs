@@ -39,14 +39,14 @@ const rows = async (t, p) => (await fetch(`${U}/rest/v1/${p}`, { headers: H(t) }
 ok('nor write it into the day', !(await fetch(`${U}/rest/v1/docs`, { method: 'POST', headers: { ...H(T.pA), prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ coll: 'days', id: `x1_${D1}`, data: { own: {} } }) })).ok && day('x1', D1).own.pA);
 
 /* ---------- the report comes, and everything is compared ---------- */
-await save('pB', V(40, 70)); const pf = await svc(T.iA, { do: 'put-url', date: D1, slot: 'Morning', type: JPG, size: 900 }); await put(T.iA, pf.path, pf.token); await svc(T.iA, { do: 'put-done', date: D1, slot: 'Morning', path: pf.path, name: 'a.jpg' });
-const sheet = await svc(T.iA, { do: 'sheet', date: D1, shift: 'Morning' }); ok('the incharge’s sheet says who sent and who did not', sheet.sheet.own.L.map(x => x.id).join() === 'pA,pB' && sheet.sheet.own.left.map(x => x.id).join() === 'pC', sheet.sheet?.own);
-const P = (ipp, defPct = 0) => ({ a: 'P', util: 60, ipp, defPct }), rep = await svc(T.iA, { do: 'report', date: D1, shift: 'Morning', totals: {}, people: { pA: P(91), pB: P(120), pC: P(66) } }); ok('the report is sent', rep.ok && rep.fed, rep);
-ok('one fits and one does not, in each person’s own app', feed('pA').own[D1].st === 'same' && feed('pB').own[D1].st === 'diff' && !feed('pC').own, [feed('pA').own, feed('pB').own]); ok('the orders that the report does not have are filled in', feed('pA').days[D1][4] === 60 && feed('pB').days[D1][4] == null, feed('pA').days);
-ok('the sheet afterwards', (await svc(T.iA, { do: 'sheet', date: D1, shift: 'Morning' })).sheet.own.left.map(x => x.id).join() === 'pC');
-sql(`update docs set data = jsonb_set(data, '{shifts,Morning,ok}', '5') where coll='days' and id='x1_${D1}'`); ok('checked: what was sent stays', (await save('pB', V(1, 120))).error === 'locked' && day('x1', D1).own.pB.v.ipp === 70); ok('checked: the first one can still come', (await save('pC', V(20, 66))).own?.st === 'same');
+await save('pB', V(40, 70)); const pf = await svc(T.iA, { do: 'put-url', date: D1, slot: '*', type: JPG, size: 900 }); await put(T.iA, pf.path, pf.token); await svc(T.iA, { do: 'put-done', date: D1, slot: '*', path: pf.path, name: 'a.jpg' });
+const sheet = await svc(T.iA, { do: 'day', date: D1 }); ok('the incharge’s store report says who sent and who did not', sheet.sheet.own.L.map(x => x.id).join() === 'pA,pB' && sheet.sheet.own.left.map(x => x.id).join() === 'pC', sheet.sheet?.own);
+const P = (ipp, orders, defPct = 0) => ({ ipp, orders, defPct }), rep = await svc(T.iA, { do: 'day-save', date: D1, n: {}, people: { pA: P(91, 60), pB: P(120, 90), pC: P(66, 20) }, rest: [] }); ok('the report is sent', rep.ok && rep.fed, rep);
+ok('one fits and one does not, in each person’s own app', feed('pA').own[D1].st === 'same' && feed('pB').own[D1].st === 'diff' && !feed('pC').own, [feed('pA').own, feed('pB').own]); ok('the numbers of the day are those of the report', feed('pA').days[D1][4] === 60 && feed('pB').days[D1][4] === 90, feed('pB').days);
+ok('the store report afterwards', (await svc(T.iA, { do: 'day', date: D1 })).sheet.own.left.map(x => x.id).join() === 'pC');
+sql(`update docs set data = jsonb_set(data, '{shifts,*,ok}', '5') where coll='days' and id='x1_${D1}'`); ok('checked: what was sent stays', (await save('pB', V(1, 120))).error === 'locked' && day('x1', D1).own.pB.v.ipp === 70); ok('checked: the first one can still come', (await save('pC', V(20, 66))).own?.st === 'same');
 // Two things at the same moment: nothing is lost.
-const [r1, r2] = await Promise.all([save('uA', V(0, 0)), save('iA', V(5, 50))]); ok('two at the same moment are both kept', r1.ok && r2.ok && Object.keys(day('x1', D1).own).sort().join() === 'iA,pA,pB,pC,uA' && day('x1', D1).shifts.Morning.people.pA.ipp === 91, [r1, r2]);
+const [r1, r2] = await Promise.all([save('uA', V(0, 0)), save('iA', V(5, 50))]); ok('two at the same moment are both kept', r1.ok && r2.ok && Object.keys(day('x1', D1).own).sort().join() === 'iA,pA,pB,pC,uA' && day('x1', D1).shifts['*'].people.pA.ipp === 91, [r1, r2]);
 let last; for (let i = 0; i < 14; i++) last = await photo('pZ'); ok('not more than 12 photos of one day', last.error === 'many', last);
 
 /* ---------- freeing space ---------- */

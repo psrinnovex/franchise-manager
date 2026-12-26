@@ -7,9 +7,9 @@ import { readGo } from './alert-go.js';
 
 const al = () => box.cloud && box.cloud.alerts, ART = { ask: ['chat', 'p'], rep: ['report', 'v'], due: ['clock', 'o'], ppl: ['staff', 'g'], ros: ['calendar', 'b'], msg: ['bell', 'y'] };
 // An owner who only looks answers no requests and does no tasks, so those two are not for them.
-const KINDS = () => [['ask', 'Requests and help desk', 'Leave, advances and questions from staff'], ['rep', 'Shift reports', 'A report came, was changed, or is missing'], ['ros', 'Rosters and attendance', 'Uploaded, or missing for next week'], ...(box.admin ? [['ppl', 'Staff changes', 'Bank details, letters accepted, people added or leaving'], ['due', 'Dates', 'Salary day, licences, tasks, and what waits each morning']] : [])].filter(([k]) => !box.view || !['ask', 'due'].includes(k));
+const KINDS = () => [['ask', 'Requests and help desk', 'Leave, advances and questions from staff'], ['rep', 'Store reports', 'A report came, was changed, or is missing'], ['ros', 'Rosters and attendance', 'Uploaded, or missing for next week'], ...(box.admin ? [['ppl', 'Staff changes', 'Bank details, letters accepted, people added or leaving'], ['due', 'Dates', 'Salary day, licences, tasks, and what waits each morning']] : [])].filter(([k]) => !box.view || !['ask', 'due'].includes(k));
 const HOW = {
-  off: ['Get alerts on this phone', 'Requests, shift reports and due dates come to your phone, even when the app is closed.', '<button class="btn main" data-do="alon">Turn on alerts</button>'],
+  off: ['Get alerts on this phone', 'Requests, store reports and due dates come to your phone, even when the app is closed.', '<button class="btn main" data-do="alon">Turn on alerts</button>'],
   update: ['Get the new Store Owner app first', 'The version on this phone cannot show alerts. Install the new one over it. You stay logged in.', null],
   blocked: ['Alerts are blocked on this phone', 'Open the phone’s Settings, Apps, Store Owner, Notifications, and allow them. Then open this app again.', '<button class="btn" data-do="alon">Try again</button>'],
   home: ['Add this app to your Home Screen first', 'On an iPhone: in Safari tap Share, then Add to Home Screen. Open the app from there and turn on alerts.', ''],
@@ -58,7 +58,7 @@ let wait; export function openGo(x) {
 function show(g) {
   const st = g.store && stores().some(s => s.id === g.store) ? { store: g.store } : {}, d = document.getElementById('dlg'); if (d && d.open) d.close();
   if (['person', 'ticket'].includes(g.v)) { const id = g.v === 'person' ? g.person : g.id, there = g.v === 'person' ? C.staffOf(box.D, id) : (box.D.tickets || []).find(t => t.id === id); return there ? go(g.v, { [g.v]: id }) : go(g.v === 'person' ? 'staff' : 'desk'); }
-  if (g.v === 'day' || g.v === 'report') { const has = g.date && g.date <= today(); if (g.v === 'report' && !box.view && has && g.shift && st.store) return go('report', { rep: { storeId: st.store, date: g.date, shift: g.shift } }); return go('day', { ...st, day: has ? g.date : today(), dayShift: g.shift || null }); }
+  if (g.v === 'day' || g.v === 'report') { const has = g.date && g.date <= today(); if (g.v === 'report' && !box.view && has && st.store) return go('report', { rep: { storeId: st.store, date: g.date } }); return go('day', { ...st, day: has ? g.date : today(), dayShift: g.shift || null }); }
   if (g.v === 'staff') return go('staff', { ...st, staffTab: ['attend', 'list', 'rank', 'warn'].includes(g.tab) ? g.tab : 'list' }); if (g.v === 'roster') return go('roster', { ...st, ...(g.week ? { rosWeek: g.week } : {}) });
   if (!box.admin) return go('today'); if (g.v === 'money') return go('money', { moneyTab: g.tab || 'profit', ...(g.month ? { pm: g.month } : {}) }); if (['requests', 'licences', 'tasks'].includes(g.v)) return go(g.v, st); go('today');
 }
