@@ -189,7 +189,7 @@ async function handle(req, admin, visitor, C) {
       // The store report. The day is chosen here: only days that are over, and today from the evening on.
       if (b.do === 'day') return J({ ok: true, sheet: C.daySheet(D, st, String(b.date || ''), now) });
       if (b.do === 'day-save') {
-        const x = C.cleanDay(D, st, p, { date: String(b.date || ''), n: b.n && typeof b.n === 'object' ? b.n : {} }, now); if (x.error) return J(x, 400);
+        const x = C.cleanDay(D, st, p, { date: String(b.date || ''), n: b.n && typeof b.n === 'object' ? b.n : {}, people: b.people && typeof b.people === 'object' ? b.people : {}, rest: Array.isArray(b.rest) ? b.rest : [], sure: b.sure === true }, now); if (x.error) return J(x, 400);
         x.sh.done = Date.now(); const s = await rpc('report_save', { store: st.id, day: String(b.date), sh: '*', part: x.sh }); if (s.error) return J(s, s.error === 'busy' ? 500 : 409);
         let fed = true; try { await feeds(admin, C, st.id); } catch (e) { fed = false; console.error('feeds', e.message); } return J({ ok: true, at: x.sh.done, fed });
       }

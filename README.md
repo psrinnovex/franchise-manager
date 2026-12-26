@@ -152,6 +152,17 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Nobody wins a putaway prize without a minimum quantity, from the week of 21 December 2026 (`noMin`). Owners set it in Minimum targets. "No minimum" for one shift is still possible.
 - `test/storeday.test.mjs` and `test/storeday.py` check all of this.
 
+### The two lists of the whole store
+
+Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders) and the putaway of the whole store (user, Sum of transactionQty). Both are uploaded together under Whole store, in either app, and everyone in them is filled in at once.
+
+- They are kept in `shifts['*']` as `people: {staffId: {ipp, orders, units}}` and `rest: [{name, ...}]` for names that are not in the staff list, so the totals stay those of Zepto. Someone added to the staff later under the same name gets the numbers by themselves (`wholeOf`).
+- Prizes and points stay on the shift reports. Only when a shift's putaway report was missed, the quantity of the list counts in that person's shift (`scoreDays`). A packer needs the shift's own report, because only that has the Shift %.
+- The lists say nothing about attendance or pay.
+- `readzepto.js` checks every number against the colour behind it, because Excel colours a number by its size. A number that does not fit its colour is read again, or marked for a person to look at.
+- A shift's packer report is refused under Whole store and the other way round. The same photo for two days is noticed (`sameWhole`).
+- `test/whole.test.mjs`, `test/whole.py` and `test/readzepto.py` check all of this.
+
 ## Alerts on the phone
 
 - No Firebase and nothing to pay. The service sends with the open Web Push standard (`online/functions/alerts/push.js`). The phone's own browser maker carries the message (Google for Chrome, Apple for iPhone), locked so that only that phone can read it.

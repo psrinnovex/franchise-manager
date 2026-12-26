@@ -39,7 +39,7 @@ const daySum0 = (sts, d) => { const xs = sts.flatMap(st => C.eachShift(box.D, st
 // The shifts of a day together with its store report. Orders, losses and late orders of the store report come first.
 const daySum = (sts, d) => {
   const a = daySum0(sts, d), W = sts.map(st => C.storeDays(box.D, st.id, d, d)[0]).filter(Boolean); if (!a && !W.length) return null; const add = k => { const f = W.filter(x => x[k] != null); return f.length ? C.sum(f.map(x => x[k])) : null; }, on = W.filter(x => x.ontime != null), w = C.sum(on.map(x => x.orders || 1)), up = W.filter(x => x.upo != null);
-  return { n: 0, here: 0, of: 0, units: null, util: null, def: null, ipp: null, wrong: null, ...a, orders: add('orders') ?? (a ? a.orders : null), loss: add('loss'), sales: add('sales'), on: on.length ? C.sum(on.map(x => x.ontime * (x.orders || 1))) / w : a ? a.on : null, upo: up.length ? C.sum(up.map(x => x.upo * (x.orders || 1))) / C.sum(up.map(x => x.orders || 1)) : null };
+  return { n: 0, here: 0, of: 0, units: null, util: null, def: null, ipp: null, wrong: null, ...a, orders: add('orders') ?? (a ? a.orders : null), units: add('put') ?? (a ? a.units : null), loss: add('loss'), sales: add('sales'), on: on.length ? C.sum(on.map(x => x.ontime * (x.orders || 1))) / w : a ? a.on : null, upo: up.length ? C.sum(up.map(x => x.upo * (x.orders || 1))) / C.sum(up.map(x => x.orders || 1)) : null };
 };
 // The numbers of a day. Turn a card to see the target and the day before.
 function figures(sts, d) {

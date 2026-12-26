@@ -25,6 +25,9 @@ def packer(P,**o):   # [(name, shift %, ipp, defect %)]
     return table(['Packer','Shift','IPP','Defect'],[[(n,'white'),(f'{u:.2f}%',scale(u,U)),(str(i),scale(i,I)),(f'{e:.2f}%',(99,190,123) if not e else (248,105,107))] for n,u,i,e in P],[202,138,92,92],(255,192,0),**o)
 def putaway(P,look=0,total=None,**o):   # [(name, quantity)]
     P=sorted(P,key=lambda p:-p[1]); Q=[p[1] for p in P]; return table(['user','Sum of transactionQty'],[[(n,'white'),(str(q),scale(q,Q))] for n,q in P],[327,236] if not look else [292,184],(255,192,0) if not look else (132,151,176),total=sum(Q) if total is None else total,tcol=(118,113,113) if not look else (146,208,80),**o)
+def whole(P,**o):   # [(name, ipp, orders)]: the packer list of the whole store, small as it comes by WhatsApp
+    P=sorted(P,key=lambda p:-p[1]); I,O=([p[k] for p in P] for k in (1,2)); o={'rh':17,'fs':12,**o}; k=o['rh']/17
+    return table(['Packer','IPP','Orders'],[[(n,'white'),(str(i),scale(i,I)),(str(q),scale(q,O))] for n,i,q in P],[round(228*k),round(63*k),round(63*k)],(165,165,165),**o)
 def crowd(n,seed):
     r=random.Random(seed); A='Ravi Anjali Kiran Mohan Farhan Joseph Lokesh Meera Vinod Dinesh Asha Imran Peter Suresh Manoj Harish Bhavana Nikhil Tarun Kavya Omkar Priyanka Girish'.split(); Z='Kumar Rao Shaikh Ali Babu Devi Patil Nair Das Gowda Subramanyam Venkatesh Choudhary Bora Reddy Naik Joshi Pillai'.split(); out=[]
     while len(out)<n:
@@ -39,10 +42,11 @@ if __name__=='__main__':
         return cv2.warpPerspective(c,cv2.getPerspectiveTransform(s,d),(int(d[:,0].max())+1,int(d[:,1].max())+1),borderValue=(60,70,80),flags=cv2.INTER_AREA)
     light=lambda im,lo: (im*np.linspace(1,lo,im.shape[1])[None,:,None]).clip(0,255).astype('uint8'); noise=lambda im,s: (im+np.random.default_rng(1).normal(0,s,im.shape)).clip(0,255).astype('uint8'); up=lambda im,k: cv2.resize(im,None,fx=k,fy=k,interpolation=cv2.INTER_CUBIC); blur=lambda im,s: cv2.GaussianBlur(im,(0,0),s)
     WAYS={'clean':lambda im:im,'small':lambda im:cv2.resize(im,None,fx=.75,fy=.75,interpolation=cv2.INTER_AREA),'blur':lambda im:blur(im,1.1),'dark':lambda im:noise(light(im*.55,.6),4),'photo':lambda im:noise(light(warp(blur(up(im,2),1.2),1,.06),.6),4),'tilted':lambda im:noise(light(warp(blur(up(im,2),1),5,.13),.7),3),'nohead':lambda im:im[36:]}
-    for i in range(6):
+    for i in range(10):
         N,r=crowd(8+i*2,40+i)
-        if i%2: rows=[(n,max(1,int(1700*.78**k+r.randrange(40)))) for k,n in enumerate(N)]; im=putaway(rows,look=i==3); keys=['units']
+        if i>5: rows=sorted([(n,r.randrange(20,190),r.choice([1,2,r.randrange(10,160),r.randrange(30,95)])) for n in N],key=lambda x:-x[1]); im=whole(rows) if i<8 else whole(rows,rh=24,fs=16); keys=['ipp','orders']
+        elif i%2: rows=[(n,max(1,int(1700*.78**k+r.randrange(40)))) for k,n in enumerate(N)]; im=putaway(rows,look=i==3); keys=['units']
         else: rows=[(n,r.choice([0,0,r.randrange(3,75)]),max(30,290-k*r.randrange(9,15)),r.choice([0,0,0,0,0,r.choice([2.5,7.69,12.5,100/3])])) for k,n in enumerate(N)]; rows=[(a,b,c,round(e,2)) for a,b,c,e in rows]; im=packer(rows); keys=['util','ipp','defPct']
-        key[f'r{i}']={'kind':'putaway' if i%2 else 'packer','keys':keys,'rows':[[x[0],*map(float,x[1:])] for x in rows],'names':N}; a=cv2.cvtColor(np.array(im),cv2.COLOR_RGB2BGR)
+        key[f'r{i}']={'kind':'packer' if i>5 or i%2==0 else 'putaway','keys':keys,'rows':[[x[0],*map(float,x[1:])] for x in rows],'names':[x[0] for x in rows]}; a=cv2.cvtColor(np.array(im),cv2.COLOR_RGB2BGR)
         for k,f in WAYS.items(): cv2.imwrite(f'{OUT}/r{i}_{k}.jpg',f(a),[cv2.IMWRITE_JPEG_QUALITY,45 if k=='clean' and i>3 else 85])
     json.dump(key,open(OUT+'/key.json','w'))
