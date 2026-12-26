@@ -92,6 +92,9 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - The address on an Aadhaar back comes from its square code (`qr.js`). `codebox.js` finds where the code is. `qrhard.js` opens worn or squeezed codes, also with a camera flash on them, and only gives text when the code's own spare data and check sum prove it right. If the code cannot be opened, `home.js` reads the printed lines under "Address:" and nothing beside them.
 - `test/mkbank.py` and `test/mkback.py` draw such papers with made-up people, photographed in ten ways. `test/readbank.py all`, `test/readhome.py`, `test/readbank.test.mjs` and `test/paperforms.py` check them.
 - Each number is read twice in different sizes. If the two differ, a third reading decides and the box is marked.
+- `reader.js` is the one reader of words for every screen that takes a photo. Its files are big (4.4 MB). They come once, in pieces that the phone keeps, also when the internet breaks off or the app is updated (`sw.js` leaves the place `reader-…` alone). They are fetched ahead when the Papers of a person are open. While a photo waits for them, the screen says how much has come.
+- On a phone with 6 cores or more, two looks are read at the same time (`together`). The search for a worn square code runs beside them (`qrwork.js`) and is not waited for when the printed words were surely enough. Stop ends everything at once, and a reader that falls silent for 50 seconds is started again.
+- A file in `vendor/ocr` that changes needs a new name and the next number in `KEEP`, because phones keep these files for a year. `test/reader.test.mjs` checks the sizes, `test/reader.browser.mjs` weak and broken internet, Stop and an app update.
 - An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
 
 ## The two shift reports from Zepto

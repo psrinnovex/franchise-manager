@@ -5,7 +5,8 @@ import { rulesOf } from './rules.js';
 import { letterHTML, clock } from './letter.js';
 import { compareHTML } from './compare.js';
 import { strip as proofs, fill as fillProof, view as viewProof, ACCEPT } from './proof.js';
-import { intake, readKeys } from './intake.js';
+import { intake, readKeys, getting } from './intake.js';
+import { readerAhead } from './reader.js';
 import { dayBoxes, dayLines, lossText, readNums, plain, wholeLists, wholeParts, wholeLabel, ratesText, joinWhole } from './daybox.js';
 import * as nav from './nav.js';
 import { readGo } from './alert-go.js';
@@ -97,7 +98,8 @@ const ownRow = () => { const f = me.feed, need = ownNeed(), last = C.reportDays(
 const ownCard = (d, r) => `<div class="mcard in ownc"><div class="gh"><h2>${dayWord(d)}</h2>${ownChip(r.st, t)}</div>${ownTable(r, t)}<p>${ownWhy(r, t)}</p>${r.rt ? `<p class="mmut">${t('ownat', { h: clock(r.rt) })}</p>` : ''}${me.proof && r.f ? ownPhotos(r.f, { date: d, person: me.feed.id }, 'data-m') : ''}</div>`;
 async function pickShot(file) {
   const now = new Date(), day0 = SH.date, picked = SH.picked; shClear(); Object.assign(SH, { file, url: URL.createObjectURL(file), busy: 'read' }); drawMe(true); scrollTo(0, 0); let r = null;
-  try { r = await readShot(file, p => { SH.said = `${t('ownread')} ${Math.round(p * 100)}%`; const e = root.querySelector('#m-said'); if (e) e.textContent = SH.said; }); } catch (e) { console.warn('shot', e); if (e && e.kind === 'image') { shClear(); SH.err = t('uimg'); return drawMe(true); } }
+  const said = x => { SH.said = x; const e = root.querySelector('#m-said'); if (e) e.textContent = x; };
+  try { r = await readShot(file, p => said(`${t('ownread')} ${Math.round(p * 100)}%`), x => said(getting(t, x))); } catch (e) { console.warn('shot', e); if (e && e.kind === 'image') { shClear(); SH.err = t('uimg'); return drawMe(true); } }
   if (SH.file !== file) return; SH.busy = ''; SH.said = '';
   if (!r) SH.note = 'ownnot'; else { SH.got = r.v; SH.part = r.part; SH.v = Object.fromEntries(Object.entries(r.v).map(([k, v]) => [k, v ?? ''])); SH.rt = r.rt; SH.odd = r.odd; }
   // The day comes from the picture: its name or its own time. A day that the person chose stays when the picture does not say.
@@ -422,7 +424,7 @@ export function refreshMe() {
   S.seen = new Set(ids); S.key = key; const hk = tickets().filter(x => x.last.side !== 's').map(x => `${x.id}|${x.last.ts}`), hn = S.hk && fresh().find(x => !S.hk.has(`${x.id}|${x.last.ts}`) && !(S.view === 'ticket' && H.id === x.id && !document.hidden)); if (hn) { toast(`${t('hdnew')}: ${hn.last.text || t('hphoto')}`.slice(0, 110)); try { navigator.vibrate && navigator.vibrate(120); } catch {} } S.hk = new Set(hk); drawMe();
 }
 // Opens a screen. how: 'tab' is the bottom bar; without it the screen opens on top of this one, and Back returns here.
-const go = (v, how) => { const was = S.view, TB = TABS.map(x => x[0]), i0 = TB.indexOf(was), i1 = TB.indexOf(v), change = () => { if (was === 'report' && v !== 'report' && (R.dirty || SD.dirty)) toast(t('kept')); if (v === 'report' && !R.dirty) R.sheet = null; if (v === 'checks') S.chk = null; if (v === 'shot' && !SH.file) Object.assign(SH, { date: '', picked: false, err: '' }); S.eyes = false; S.view = v; S.form = null; S.month = ['score', 'pay', 'cal'].includes(v) && ['day', 'pay', 'cal', 'score'].includes(S.from) ? S.month : 0; S.from = v; S.pg = 0; drawMe(true); scrollTo(0, 0); enter(root.querySelector('.mview'), how === 'tab' && i1 >= 0 && i1 < i0); }; if (how === 'tab') nav.tab(change, '', v === 'home'); else nav.open('me', change); };
+const go = (v, how) => { if (v === 'shot' || v === 'report') readerAhead(); const was = S.view, TB = TABS.map(x => x[0]), i0 = TB.indexOf(was), i1 = TB.indexOf(v), change = () => { if (was === 'report' && v !== 'report' && (R.dirty || SD.dirty)) toast(t('kept')); if (v === 'report' && !R.dirty) R.sheet = null; if (v === 'checks') S.chk = null; if (v === 'shot' && !SH.file) Object.assign(SH, { date: '', picked: false, err: '' }); S.eyes = false; S.view = v; S.form = null; S.month = ['score', 'pay', 'cal'].includes(v) && ['day', 'pay', 'cal', 'score'].includes(S.from) ? S.month : 0; S.from = v; S.pg = 0; drawMe(true); scrollTo(0, 0); enter(root.querySelector('.mview'), how === 'tab' && i1 >= 0 && i1 < i0); }; if (how === 'tab') nav.tab(change, '', v === 'home'); else nav.open('me', change); };
 const KEEP = ['view', 'month', 'note', 'crew', 'cmp', 'day', 'num', 'rlist', 'pg', 'from'];
 nav.on('me', { name: () => '', hide: () => onExit && onExit(), again: () => drawMe(true), snap: () => JSON.parse(JSON.stringify({ ...Object.fromEntries(KEEP.map(k => [k, S[k] ?? null])), help: H.id })),
   show: (s, y, back) => { if (S.view === 'report' && s.view !== 'report' && R.dirty) toast(t('kept')); for (const k of KEEP) S[k] = s[k] ?? (k === 'view' ? 'home' : k === 'month' || k === 'pg' ? 0 : null); S.crew ||= 'week'; if (s.help) H.id = s.help; S.form = null; S.eyes = false; S.chk = null; if (S.view === 'report' && !R.dirty) R.sheet = null; drawMe(true); scrollTo(0, y || 0); enter(root.querySelector('.mview'), back); } });

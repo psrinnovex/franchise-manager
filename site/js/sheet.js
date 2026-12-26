@@ -1,4 +1,5 @@
 // Excel files: writes clean .xlsx reports, and reads the .xlsx, .csv or saved web table that Zepto gives.
+import { read } from './reader.js';
 const x = t => String(t ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const col = i => (i >= 26 ? col(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
 const serial = d => Math.round((Date.UTC(...d.split('-').map((v, i) => Number(v) - (i === 1 ? 1 : 0))) - Date.UTC(1899, 11, 30)) / 864e5);
@@ -75,7 +76,6 @@ export const isPhoto = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$
 
 /* ---------- a photo or screenshot, read on this phone ----------
    The picture is never sent or kept anywhere. */
-let worker = null;
 const drawn = async file => { const url = URL.createObjectURL(file), img = new Image(); img.src = url; try { await img.decode(); } catch { throw E('image'); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); } return img; };
 // digits: only numbers are looked for. plain: the picture as it is, best for a screenshot. Without it the light is levelled first, best for a photo with shadows.
 // `src` is a photo file or a drawn page. part: [left, top, right, bottom] from 0 to 1, to read only that much of it. turn: 0, 90, 180 or 270. mode: '6' for a table or form, '11' for words spread over a card.
@@ -97,13 +97,10 @@ export async function photoWords(src, onStep = () => {}, { turn = 0, mode = '6',
   const lit = (x, y) => { const X = Math.min(gw - 1, Math.max(0, x / B - 0.5)), Y = Math.min(gh - 1, Math.max(0, y / B - 0.5)), a = Math.floor(X), b = Math.floor(Y), c = Math.min(gw - 1, a + 1), e = Math.min(gh - 1, b + 1), u = X - a, v = Y - b; return (light[b * gw + a] * (1 - u) + light[b * gw + c] * u) * (1 - v) + (light[e * gw + a] * (1 - u) + light[e * gw + c] * u) * v; };
   if (plain) for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const v = light ? Math.min(255, (grey[i] * 245) / Math.max(60, lit(xx, y))) : grey[i]; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
   else for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const q = Math.floor(y / B) * gw + Math.floor(xx / B), span = Math.max(60, Math.max(hi[q] - bg[q], bg[q] - lo[q])), v = 255 - Math.min(255, (Math.abs(grey[i] - bg[q]) / span) * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
-  g.putImageData(px, 0, 0); return readAt(c, onStep, mode, digits ? '0123456789 ' : '');
+  g.putImageData(px, 0, 0); const out = await readAt(c, onStep, mode, digits ? '0123456789 ' : ''); c.width = c.height = 0; return out;
 }
 async function readAt(c, onStep, mode, letters) {
-  onStep(0);
-  if (!worker) { const at = new URL('../vendor/ocr/', import.meta.url).href; const T = await import('../vendor/ocr/tesseract.esm.min.js'), mk = T.createWorker || T.default.createWorker; worker = await mk('eng', 1, { workerPath: at + 'worker.min.js', corePath: at, langPath: at, workerBlobURL: false, logger: m => m.status === 'recognizing text' && worker && worker.step && worker.step(m.progress) }).catch(e => { console.warn(e); throw E('net'); }); worker.mode = ''; }
-  const now = mode + letters; if (worker.mode !== now) { await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '200', preserve_interword_spaces: '1', tessedit_char_whitelist: letters }); worker.mode = now; }
-  worker.step = onStep; const { data } = await worker.recognize(c, {}, { text: true, blocks: true }), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
+  onStep(0); const data = await read(c, { mode, letters }, onStep), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
   return { text: data.text || '', lines, w: c.width, h: c.height };
 }
 // For table.js and readgrid.js: a picture that is already black on white. digits: numbers with commas and points only. letters: only these are looked for.
@@ -136,4 +133,3 @@ export async function pdfWords(bytes) {
 async function pdfTables(bytes) { const { photoRows } = await import('./core.js'), out = []; for (const p of await pdfPages(bytes)) { const rows = p.rows || await photoWords(p.canvas, () => {}, { plain: true }).then(x => photoRows(x.lines, x.text)); if (rows.length) out.push(rows); } if (!out.length) throw E('empty'); return out.length > 1 ? [out.flat()] : out; }
 // The three ways a report photo is read. A number that is not the same in all three is marked.
 export const LOOKS = [{ wide: 1200, plain: true }, { wide: 1500, plain: true }, { wide: 1600 }];
-export const freePhoto = () => { if (worker) { worker.terminate(); worker = null; } };

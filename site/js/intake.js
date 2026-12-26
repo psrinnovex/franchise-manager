@@ -2,12 +2,15 @@
 import * as C from './core.js';
 import { fileTables, photoWords, isPhoto, drawnPicture, readCanvas, LOOKS } from './sheet.js';
 import { zeptoTables, zeptoPhoto, zeptoPeople, twoReports, nameKey } from './readzepto.js';
+import { readerNews, together, mb } from './reader.js';
 import { tr } from './lang.js';
 import { esc, $ } from './ui.js';
 import { dress } from './kit.js';
 
 export const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || '{}'); const e = Object.entries(v).slice(-300); localStorage.setItem(k, JSON.stringify(Object.fromEntries(e))); } catch {} return {}; };
 const sig = h => h.map(x => String(x).trim().toLowerCase()).join('|').slice(0, 300), norm = s => String(s).toLowerCase().replace(/[^a-z0-9\u0900-\u097f\u0c00-\u0c7f ]/g, ' ').replace(/\s+/g, ' ').trim();
+// What is said while the reader's files come: how much of them is here.
+export const getting = (t, x) => t('rdget', { a: mb(x.got), b: mb(x.all) });
 // A question in the app's own dialog. Gives back the chosen values, or null when it is closed.
 export function ask(title, intro, rows, ok, no) {
   return new Promise(done => {
@@ -30,12 +33,12 @@ export async function intake(files, { list, both, lang = 0, step = () => {}, got
   for (const [i, f] of [...files].slice(0, 6).entries()) {
     const many = files.length > 1 ? ` (${i + 1}/${Math.min(6, files.length)})` : '';
     try {
-      const photo = isPhoto(f); step(t(photo ? 'uphoto' : 'ufile') + many); const who = keep('sheet-who'), opt = { who, both };
+      const photo = isPhoto(f); step(t(photo ? 'uphoto' : 'ufile') + many); readerNews(x => step(getting(t, x) + many)); const who = keep('sheet-who'), opt = { who, both };
       const read = (rows, o) => { const x = C.readTable(list, rows, { ...opt, ...o }); return { x, rows, n: Object.keys(x.people).length * 3 + Object.keys(x.fields).length }; };
-      let tabs = []; if (!photo) { tabs = await fileTables(f); const z = tabs.flatMap(zeptoTables); if (z.length) { Z.push(...z); continue; } if (whole) throw { kind: 'wnone' }; } else {
-        const z = await zeptoPhoto(await drawnPicture(f), (c, s, o) => readCanvas(c, s, o), p => step(`${t('uphoto')}${many} ${Math.round(p * 100)}%`)); if (z) { Z.push(z); continue; } if (whole) throw { kind: 'wnone' };
+      let tabs = [], pic = null; if (!photo) { tabs = await fileTables(f); const z = tabs.flatMap(zeptoTables); if (z.length) { Z.push(...z); continue; } if (whole) throw { kind: 'wnone' }; } else {
+        pic = await drawnPicture(f); const z = await zeptoPhoto(pic, (c, s, o) => readCanvas(c, s, o), p => step(`${t('uphoto')}${many} ${Math.round(p * 100)}%`)); if (z) { Z.push(z); continue; } if (whole) throw { kind: 'wnone' };
       }
-      const seen = []; if (photo) for (const [j, o] of LOOKS.entries()) { const w = await photoWords(f, p => step(`${t('uphoto')}${many} ${Math.round(((j + p) / 3) * 100)}%`), o); tabs.push(C.photoRows(w.lines, w.text)); seen.push(w.text); } if (photo) C.sameHead(tabs); if (!tabs.length) throw { kind: 'empty' };
+      const seen = []; if (photo) { const P = LOOKS.map(() => 0), W = await together(LOOKS, (o, j) => photoWords(pic, p => { P[j] = Math.max(P[j], p); step(`${t('uphoto')}${many} ${Math.round(((P[0] + P[1] + P[2]) / 3) * 100)}%`); }, o)); for (const w of W) { tabs.push(C.photoRows(w.lines, w.text)); seen.push(w.text); } C.sameHead(tabs); } if (!tabs.length) throw { kind: 'empty' };
       // Zepto's report, but its table could not be made out: a word like IPP or transactionQty, or many numbers with %. Such a photo is not half used.
       if (photo && (/\b[il1]pp\b|transaction ?q|grand ?total/i.test(seen.join(' ')) || tabs.some(r => { const N = r.flat().filter(c => /^\d[\d.,]*\s*%?$/.test(String(c).trim())); return N.length > 5 && N.filter(c => /%/.test(c)).length > N.length * 0.3; }))) throw { kind: 'ztab' };
       let best = tabs.map(rows => { const a = read(rows), saved = a.x.head.length && keep('sheet-cols')[sig(a.x.head)]; return saved ? read(rows, { cols: saved }) : a; }).sort((a, b) => b.n - a.n || b.rows.length - a.rows.length)[0];

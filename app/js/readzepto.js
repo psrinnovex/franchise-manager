@@ -78,7 +78,8 @@ async function onePhoto(img, read, step) {
   const { px } = S; { const z = g.rows, i = z.length - 1, last = z[i] - z[i - 1]; if (last > g.pitch * 0.6 && last < g.pitch * 0.95) z[i] = Math.min(px.h - 1, z[i - 1] + g.pitch); }   // the edge of the picture hides the last line
   const sf = softness(S, g), soft = Math.max(sf.sx, sf.sy), dull = soft >= 0.9, ways = dull ? softWays(sf) : WAYS, nc = g.cols.length - 1, nr = g.rows.length - 1, mx = Math.min(6, sf.sx * 1.2), my = Math.min(4, sf.sy * 0.6);
   const box = (r, c) => { const y0 = g.rows[r], y1 = g.rows[r + 1], q = Math.max(1.6, (y1 - y0) * 0.07); return [g.cols[c] + q * 1.2 + mx, y0 + q + my, g.cols[c + 1] - q * 1.2 - mx, y1 - q - my]; };
-  let done = 0, all = 9; const lines = async (B, way, o = {}) => { if (!B.length) return []; const s = sheetOf(px, B, way), L = await read(s.canvas, p => step(Math.min(0.99, (done + p) / all)), o); done++; return s.at.map(([a, b]) => L.filter(l => l.length && (l[0].y0 + l[0].y1) / 2 >= a - 4 && (l[0].y0 + l[0].y1) / 2 <= b + 4).flat().sort((p, q) => p.x0 - q.x0).map(x => x.t).join(' ').replace(/\s+/g, ' ').trim()); };
+  // Looks that do not wait for one another are given out together: a phone that is strong enough reads two at a time.
+  let done = 0, all = 9, far = 0; const lines = async (B, way, o = {}) => { if (!B.length) return []; const s = sheetOf(px, B, way), L = await read(s.canvas, p => step((far = Math.max(far, Math.min(0.99, (done + p) / all)))), o); done++; return s.at.map(([a, b]) => L.filter(l => l.length && (l[0].y0 + l[0].y1) / 2 >= a - 4 && (l[0].y0 + l[0].y1) / 2 <= b + 4).flat().sort((p, q) => p.x0 - q.x0).map(x => x.t).join(' ').replace(/\s+/g, ' ').trim()); };
 
   /* The headings are in one of the first rows. */
   const top = Math.min(nr - 1, g.head + 3), H = []; for (let r = 0; r < top; r++) for (let c = 0; c < nc; c++) H.push([r, c]); let hr = -1, at = {};
@@ -95,9 +96,9 @@ async function onePhoto(img, read, step) {
   const keys = KEYS[kind].filter(k => at[k] !== undefined), rowsAt = body(hr >= 0 ? hr + 1 : g.head); all = 3 + 2 + keys.length * 3;
 
   /* Names twice, numbers three times. Then only what is not clear, in more ways. */
-  const NB = rowsAt.map(r => box(r, at.name)), names = []; for (const way of ways.slice(0, 2)) names.push((await lines(NB, way)).map(clean));
+  const NB = rowsAt.map(r => box(r, at.name)), names = (await Promise.all(ways.slice(0, 2).map(way => lines(NB, way)))).map(L => L.map(clean));
   const cut = rowsAt.map((r, i) => full(px, [g.cols[at.name], g.rows[r], g.cols[at.name + 1], g.rows[r + 1]]) && (names[0][i] || '').length > 8), T = { kind, rows: [], total: null, soft, ...(kind === 'packer' && isWhole(at) ? { whole: true } : {}) };
-  const V = {}, shade = {}; for (const k of keys) { const pct = !COUNT.includes(k), B = rowsAt.map(r => box(r, at[k])), o = { letters: pct ? '0123456789.%' : '0123456789,' }, one = v => cell(v, pct); V[k] = rowsAt.map(() => []); for (const way of ways.slice(0, 3)) (await lines(B, way, o)).forEach((t, i) => V[k][i].push(one(t)));
+  const V = {}, shade = {}; for (const k of keys) { const pct = !COUNT.includes(k), B = rowsAt.map(r => box(r, at[k])), o = { letters: pct ? '0123456789.%' : '0123456789,' }, one = v => cell(v, pct); V[k] = rowsAt.map(() => []); for (const L of await Promise.all(ways.slice(0, 3).map(way => lines(B, way, o)))) L.forEach((t, i) => V[k][i].push(one(t)));
     for (const [n, way] of [...ways.slice(3), ways[0], ways[1]].entries()) { const left = rowsAt.map((_, i) => i).filter(i => !sure(V[k][i])); if (!left.length) break; (await lines(left.map(i => B[i]), way, n > 1 ? {} : o)).forEach((t, j) => V[k][left[j]].push(one(t))); }
     // The colour behind a number says how high it is. One that does not fit its colour is read in more ways, and a reading that does fit is used.
     let S1 = shades(px, B, V[k]); if (S1) { for (const way of MORE) { const left = rowsAt.map((_, i) => i).filter(i => S1.at(i) !== null && !settled(V[k][i], S1.at(i), S1.off)); if (!left.length) break; (await lines(left.map(i => B[i]), way, o)).forEach((t, j) => V[k][left[j]].push(one(t))); }
