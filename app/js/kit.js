@@ -39,7 +39,7 @@ function pickList(el) {
 
 function pickDate(el) {
   const now = iso(new Date()), min = el.min || '', max = el.max || '', ok = d => (!min || d >= min) && (!max || d <= max), days = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
-  let at = el.value || (ok(now) ? now : max || min), y = +at.slice(0, 4), m = +at.slice(5, 7) - 1, years = false, way = '';
+  let at = el.value || el.dataset.at || (ok(now) ? now : max || min), y = +at.slice(0, 4), m = +at.slice(5, 7) - 1, years = !el.value && !!el.dataset.at, way = '';
   const chips = [[now, W.today], max && max <= now ? [days(-1), W.yest] : [days(1), W.tom]].filter(c => ok(c[0])), wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(W.loc, { weekday: 'narrow' }));
   show(nameOf(el), `<div class="kmon"><button type="button" data-go="-1" aria-label="${esc(W.prev)}">${svg('left')}</button><button type="button" data-yr></button><button type="button" data-go="1" aria-label="${esc(W.next)}">${svg('right')}</button></div><div class="kday"></div><div class="kchips">${chips.map(c => `<button type="button" data-d="${c[0]}">${esc(c[1])}</button>`).join('')}${el.dataset.clear !== undefined && el.value ? `<button type="button" data-d="">${esc(W.clear)}</button>` : ''}</div>`, 'kdate');
   const box = sheet.querySelector('.kday'), head = sheet.querySelector('[data-yr]'), can = (yy, mm) => ok(`${yy}-${pad(mm + 1)}-01`) || ok(iso(new Date(yy, mm + 1, 0))) || (min && max && min >= `${yy}-${pad(mm + 1)}-01` && min <= iso(new Date(yy, mm + 1, 0)));
