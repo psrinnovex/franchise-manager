@@ -2,7 +2,7 @@
 import * as C from './core.js';
 import { box, handle } from './data.js';
 import { alertCard } from './alerts-view.js';
-import { V, A, ui, esc, inr, lostText, n0, n1, short, day, dayName, plural, ic, scope, stores, empty, message, go, render, save, toast, now, today, seg, $, team, hint, flip, swipe, paged } from './ui.js';
+import { V, A, ui, esc, inr, lostText, n0, n1, short, day, dayName, plural, ic, scope, stores, empty, message, go, render, save, now, today, $, hint, flip, swipe, paged } from './ui.js';
 
 const list = () => { const t = Date.now(), ids = new Set(scope().map(s => s.id)); return C.signals(box.D, now()).filter(s => (ui.store === 'all' || ids.has(s.storeId)) && !(box.D.handled[s.key] && (!box.D.handled[s.key].until || box.D.handled[s.key].until > t))); };
 export const openCount = () => list().filter(s => s.sev === 3).length;

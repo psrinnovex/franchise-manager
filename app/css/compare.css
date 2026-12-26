@@ -80,3 +80,4 @@ label.upb{cursor:pointer}label.upb svg{width:22px;height:22px}#outcard #oread{ma
 
 /* the numbers of the reports under a name in the ranking */
 .rn{grid-column:1/-1;display:grid;gap:8px;margin-top:8px;font-weight:400}.rn.n4{grid-template-columns:repeat(4,minmax(0,1fr))}.rn.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.rn>span{background:var(--panel);border-radius:10px;padding:7px 9px;min-width:0}.rn small{display:block;font-size:13.5px;line-height:1.25;color:var(--mut)}.rn b{font-size:17px;font-weight:600}.mbig .rn{margin-top:4px}.mbig .rn small{font-size:13.5px}
+.lkd{display:flex;align-items:flex-start;gap:8px}.lkd svg{width:18px;height:18px;flex:none;margin-top:2px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

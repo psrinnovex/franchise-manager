@@ -63,7 +63,7 @@ A.msave = async el => {
     }
   }, `${ppl(L.length)} saved. Shifts come from the roster`);
   if (!ok) { el.disabled = false; if (n) { M.list = M.list.filter(p => !p.id); render(true); } return; }
-  const copies = L.flatMap(p => (p.L || []).filter(d => d.kind && d.kind !== 'aadhaar' && !d.closed).map(d => [p.id, d])); const to = back || 'staff'; back = ''; M = null; ui.rep.draft = null; ui.staffTab = 'list'; A.nav({ dataset: { v: to }, closest: () => null });
+  const copies = L.flatMap(p => (p.L || []).filter(d => d.kind && d.kind !== 'aadhaar' && !d.closed).map(d => [p.id, d])); const to = back || 'staff'; back = ''; M = null; ui.staffTab = 'list'; A.nav({ dataset: { v: to }, closest: () => null });
   if (box.cloud) { if (made.length) await box.cloud.many(made); for (const [id, d] of copies) await box.cloud.proof.add([d.file], { area: 'paper', person: id, kind: d.kind }).catch(e => console.warn(e)); }
 };
 A.mform = async () => {

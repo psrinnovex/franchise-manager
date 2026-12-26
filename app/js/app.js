@@ -1,6 +1,6 @@
 // Starts the app: header, menu, routing and one listener for every button and field.
 import { box, onChange, start, needMonth } from './data.js';
-import { V, A, ui, $, esc, ic, opt, stores, render, go, confirm, toast, mayNot, act } from './ui.js';
+import { V, A, ui, $, ic, opt, stores, render, go, toast, mayNot, act } from './ui.js';
 import { openCount } from './today.js';
 import './alerts-view.js';
 import * as hist from './nav.js';
