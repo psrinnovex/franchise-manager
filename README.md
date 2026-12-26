@@ -194,7 +194,7 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 
 ## Prizes and minimum targets
 
-- Weekly, Monday to Sunday. One list of packers and one of putaway for the whole store (`lists: 'store'`), 5 and 3 winners unless the store has its own amounts. Best shift incharge of all shifts wins one prize. In Prizes, Usual prizes the owner can go back to a list for every shift (`lists: 'shift'`): night 2 and 2, other shifts 3 and 3, or 5 when the shift has only packers.
+- Weekly, Monday to Sunday. Every shift has its own packers, its own putaway and its own incharge, each with their own prizes (`lists: 'shift'`): night 2 and 2, other shifts 3 and 3, or 5 when the shift has only packers. Such a shift has no putaway prize until it gets a putaway person or amounts of its own (`hasPut`). The best incharge of each shift wins `prize.si`, or the store's own `Evening|si`. In Prizes, Usual prizes the owner can choose one list for the whole store instead (`lists: 'store'`), then the best incharge of all shifts wins once (`si`). Weeks before 21 December 2026 had one incharge of all shifts.
 - `test/points.test.mjs` and `test/points.browser.mjs` check the points, the lists and the screens.
 - A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
 
