@@ -101,7 +101,9 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - A person has `util` (the Shift column: how much of the shift was used, in %), `ipp`, `defPct` and `units` in the report. Older reports with items and orders still work.
 - Zepto's lists can hold people of other shifts. `elsewhere` in `core.js` finds them by the roster of the day, or because they have numbers in another report of that day. They are shown, and count only when someone taps them. `sameAs` notices when the same photo is sent for two shifts.
 - `minUtil` (20) is the least Shift % for a packer's shift to count for the prize: More, Prizes, Usual prizes.
-- Points: packers have 40 for defects (5 less for each 1%) and 30 for IPP against the best in the shift. Putaway is ranked by quantity alone. The best incharge comes from the defects, the IPP against the store's target, and how many packers reached the least Shift %. Only what is in the report counts.
+- Points, from the week of 21 December 2026 (`POINTS_FROM`): a packer gets 40 for reaching the IPP target in a shift, 30 for the orders target and 30 for staying within the Defect % limit (`PT`), all or nothing. The week is the average of the shifts, and `minScore` (70) can win. The same points: whoever is further above the IPP and orders targets (`over`, weighted 40 and 30) comes first, then fewer defects, then more shifts. So there is always a 1st to 5th place.
+- Putaway has its own report with only a quantity, so it has its own rule: quantity against the target, and the whole target is needed to win. Whoever put something away is in that list, in every shift.
+- Earlier weeks, and packers without any target, keep the points against the best in the shift: defects 40, IPP 30, orders 30.
 - These reports have no orders. Orders, late orders and stock can still be typed under Other numbers. Without orders the profit waits for Zepto's bill.
 - `test/mkzepto.py` draws such reports with made-up people. `test/zepto.test.mjs`, `test/readzepto.py` and `test/zepto.py` check all of this.
 
@@ -149,7 +151,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Zepto gives orders (OPD), items in one order (U2O), sales, losses, late orders and the Dashboard numbers for the whole store after the day ends, never for one shift. They are in Report, **Whole store**, in both apps. Any shift incharge, the store manager or an owner adds them. Every number is optional (`DAYNUMS` in `core.js`), and an owner can add boxes of his own (`cfg.dayMore`).
 - It is kept as `shifts['*']` of the day, so sending, checking, proof, the log and the lock work like for a shift. `eachShift` never gives it. Read the numbers of a day only with `dayOf` or `storeDays`: the store report comes first, then what an older shift report has.
 - Profit, payouts, the bill, alerts, the daily message, Today, the store page and the monthly files use `storeDays`. A day can have a report once it is over, or from 8 in the evening (`dayReady`).
-- A shift incharge has no report from Zepto. The 100 points (`SI` in `core.js`): low defects 25, IPP 15 and Shift used 10 of their own packers, 30 for the quantity of each putaway person in their shift, 20 for the store report of that day. Without a putaway target in Stores, the shifts of that day are compared. A part without numbers is left out.
+- A shift incharge has no report from Zepto. The 100 points come only from the packer and putaway reports of their own shift (`SIP` in `core.js`): IPP of the packers 28, their orders 21, packers within the defect limit 21, quantity of each putaway person 30, each against its minimum target. A part without numbers is left out. A shift without its packer report does not count yet. Weeks before 21 December 2026 keep the earlier parts (`SI`), with 20 for the store report.
 - Nobody wins a putaway prize without a minimum quantity, from the week of 21 December 2026 (`noMin`). Owners set it in Minimum targets. "No minimum" for one shift is still possible.
 - `test/storeday.test.mjs` and `test/storeday.py` check all of this.
 
@@ -158,7 +160,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders) and the putaway of the whole store (user, Sum of transactionQty). Both are uploaded together under Whole store, in either app, and everyone in them is filled in at once.
 
 - They are kept in `shifts['*']` as `people: {staffId: {ipp, orders, units}}` and `rest: [{name, ...}]` for names that are not in the staff list, so the totals stay those of Zepto. Someone added to the staff later under the same name gets the numbers by themselves (`wholeOf`).
-- Prizes and points stay on the shift reports. Only when a shift's putaway report was missed, the quantity of the list counts in that person's shift (`scoreDays`). A packer needs the shift's own report, because only that has the Shift %.
+- Prizes and points stay on the shift reports. When a shift's putaway report was missed, the quantity of the list counts in that person's shift (`scoreDays`), for packers who put something away too. `strangers` gives the people of the lists who are not in the staff list, and the ranking offers to add them. A packer needs the shift's own report, because only that has the Shift %.
 - The lists say nothing about attendance or pay.
 - `readzepto.js` checks every number against the colour behind it, because Excel colours a number by its size. A number that does not fit its colour is read again, or marked for a person to look at.
 - The packer reports of the shifts can be added in the same upload: they fill Shift % and Defect %, which the whole list does not have. A whole list is still refused in one shift's report. The same photo for two days is noticed (`sameWhole`).
@@ -192,8 +194,9 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 
 ## Prizes and minimum targets
 
-- Weekly, Monday to Sunday. Night shift: 2 packers and 2 putaway people win. Other shifts: 3 and 3, or 5 when the shift has only packers. Best shift incharge of all shifts wins one prize.
-- A minimum target can be set for each team, and for one shift of one store. Below it there is no prize. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
+- Weekly, Monday to Sunday. One list of packers and one of putaway for the whole store (`lists: 'store'`), 5 and 3 winners unless the store has its own amounts. Best shift incharge of all shifts wins one prize. In Prizes, Usual prizes the owner can go back to a list for every shift (`lists: 'shift'`): night 2 and 2, other shifts 3 and 3, or 5 when the shift has only packers.
+- `test/points.test.mjs` and `test/points.browser.mjs` check the points, the lists and the screens.
+- A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
 
 ## Shared touch parts
 

@@ -125,8 +125,10 @@ function startSwipe(s) {
   s.dataset.on = 1; const t = s.querySelector('.swt'), i = Math.min(place.get(s.dataset.swp) || 0, t.children.length - 1); if (i) moveTo(t, i, false); mark(s, i);
   if (s.classList.contains('fit')) [...t.children].forEach(c => fit.observe(c));
   // A tapped card counts at once, so a live update in the middle of the slide does not take the person back.
-  let aim = null, late; const free = () => { aim = null; };
-  t.addEventListener('scroll', () => { const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
+  let aim = null, late, wide = t.clientWidth; const free = () => { aim = null; };
+  // A phone that is turned changes the width of the cards: the same card stays open.
+  const still = () => { if (!t.clientWidth || t.clientWidth === wide) return true; wide = t.clientWidth; moveTo(t, place.get(s.dataset.swp) || 0, false); return false; }; new ResizeObserver(still).observe(t);
+  t.addEventListener('scroll', () => { if (!still()) return; const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
   t.addEventListener('pointerdown', free, { passive: true });
   s.addEventListener('click', e => { const b = e.target.closest('[data-sw],[data-to]'); if (!b || b.closest('.swp') !== s) return; e.stopPropagation(); const j = Math.max(0, Math.min(t.children.length - 1, b.dataset.to !== undefined ? +b.dataset.to : (place.get(s.dataset.swp) || 0) + +b.dataset.sw)); aim = j; clearTimeout(late); late = setTimeout(() => { free(); if (t.isConnected && at(t) !== j) mark(s, at(t)); }, 1200); mark(s, j); moveTo(t, j); });
 }

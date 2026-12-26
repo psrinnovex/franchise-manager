@@ -1,6 +1,6 @@
 // Compares the shifts of one store by day, week or month. Used in the staff app (shift incharge) and in the owner and manager app.
 import * as C from './core.js';
-const nf = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }), SHOW = { util: v => nf(v) + '%', defPct: v => nf(v, 1) + '%', units: v => nf(v), score: v => nf(v), orders: v => nf(v), perDay: v => nf(v), ipp: v => nf(v), ontime: v => nf(v, 1) + '%', per1000: v => nf(v, 1), cancelled: v => nf(v), came: v => nf(v) + '%', loss: v => '₹' + nf(v) };
+const nf = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }), SHOW = { util: v => nf(v) + '%', defPct: v => `${(Math.round(v * 100) / 100).toLocaleString('en-IN')}%`, units: v => nf(v), score: v => nf(v), orders: v => nf(v), perDay: v => nf(v), ipp: v => nf(v), ontime: v => nf(v, 1) + '%', per1000: v => nf(v, 1), cancelled: v => nf(v), came: v => nf(v) + '%', loss: v => '₹' + nf(v) };
 const TREND = ['score', 'ipp', 'util', 'defPct', 'units', 'orders', 'ontime', 'per1000'], PTS = ['ontime', 'came', 'score', 'util', 'defPct'];
 /* days: from C.shiftDays. names: the store's shifts in order. t(key, values): the words. dt(date, options): a date in the person's language.
    act(name, value): the attributes that make a button work in this app. */
