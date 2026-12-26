@@ -22,6 +22,9 @@ export const short = n => { const a = Math.abs(n), s = n < 0 ? '−₹' : '₹';
 export const day = (s, o = { day: 'numeric', month: 'short' }) => C.toDate(s).toLocaleDateString('en-IN', o);
 export const dayName = s => (s === today() ? 'Today' : s === C.addDays(today(), -1) ? 'Yesterday' : day(s, { weekday: 'short', day: 'numeric', month: 'short' }));
 export const monthName = m => C.toDate(m + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+// The profit of a store in a month, for every screen. Zepto's bill can be there while the salaries of that month are not in the app: what it pays is then not called profit (`noSal`).
+// An estimate from an older bill counts more days than there are store reports, so "on each order" is one day's profit by one day's orders.
+export const profitOf = (s, m) => { const p = C.profit(box.D, s.id, m, today()); return p.bill && !C.has(p.bill.hand) && !(p.salary > 0) ? { ...p, ready: false, noSal: true } : p.was && p.frac && p.perDay ? { ...p, perOrder: p.profit / (p.frac * C.daysIn(m)) / p.perDay } : p; };
 export const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? '' : 's'}`;
 
 const P = {
@@ -67,7 +70,8 @@ const spanned = () => C.payEnd(box.D.cfg) > 0;
 // `salName` is for headings and files: 'December 2026 (21 Nov to 20 Dec 2026)'.
 export const salName = m => (spanned() ? `${monthName(m)} (${spanText(m)})` : monthName(m));
 export const payMonthSelect = (k = 'pm', val) => { const { cfg } = box.D, t = C.payMonth(cfg, today()), cur = val || (k === 'am' ? ui.attm : ui.sal), S = stores(), set = S.length > 0 && S.every(s => s.payFrom), first = S.map(s => C.payMonth(cfg, s.payFrom || s.since || today())).sort()[0] || t, L = []; for (let m = t, i = 0; i < 13 && (m >= first || (i < 3 && !set)); i++, m = C.addMonths(m, -1)) L.push(m); if (!L.includes(cur)) L.push(cur); return `<label class="f w"><span class="mut sm">${spanned() ? 'Salary month' : 'Month'}</span><select class="in" id="paymonth" data-ch="paymonth" data-k="${k}">${L.map(m => opt(m, spanned() ? `${monthName(m)} (${(({ from, to }) => `${day(from)} to ${day(to)}`)(C.paySpan(cfg, m))})` : monthName(m), cur)).join('')}</select></label>`; };
-export const monthSelect = () => { const t = C.monthOf(today()), L = []; const first = stores().map(s => C.monthOf(s.since || today())).sort()[0] || t; for (let m = t, i = 0; i < 13 && m >= first; i++, m = C.addMonths(m, -1)) L.push(m); if (!L.includes(ui.month)) ui.month = t; return `<label class="f"><span class="mut sm">Month</span><select class="in" id="month" data-ch="month">${L.map(m => opt(m, monthName(m), ui.month)).join('')}</select></label>`; };
+// The months with reports, and the months before them that have a bill from Zepto.
+export const monthSelect = () => { const t = C.monthOf(today()), L = [], S = stores(), first = [...S.map(s => C.monthOf(s.since || today())), ...Object.values(box.D.bills || {}).filter(b => b.month && S.some(s => s.id === b.storeId)).map(b => b.month)].sort()[0] || t; for (let m = t, i = 0; i < 13 && m >= first; i++, m = C.addMonths(m, -1)) L.push(m); if (!L.includes(ui.month)) ui.month = t; return `<label class="f"><span class="mut sm">Month</span><select class="in" id="month" data-ch="month">${L.map(m => opt(m, monthName(m), ui.month)).join('')}</select></label>`; };
 
 /* ---------- feedback ---------- */
 let tt;

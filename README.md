@@ -42,6 +42,7 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 - `table.js` reads the coloured bill in a screenshot cell by cell. `bill.js` finds each line by its name and checks two sums, so a wrong reading is noticed. `billing.js` is the screen.
 - Profit of a month comes from the bill once it is there. GST is added on top and shown apart, because it goes to the government.
+- A bill can be there for a month whose salaries are not in the app. No screen then says profit: `profitOf` in `ui.js` marks it (`noSal`), and the owner types what was paid in total. The month lists offer every month that has a bill.
 - `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled or deleted.
 - Delete, on the invoice and in Business details, takes the invoice alone or with Zepto's bill and everything written on that bill: the money received, the GST and the salary total typed by hand. Both go in one step, or nothing does (`removeAll` in `data.js`). Delete the bill takes its invoice along. Salaries, payments to staff and costs stay, and the activity log keeps the number, month and amount.
 - For a sent or cancelled invoice the app first asks if Zepto has it. If so, its number is never given again (`closeNo` in `bill.js`). The database lets a sent one go only when the deletion names its number (`011-delete-invoices.sql`). Until that file is run once, sent invoices stay and the app says why.
