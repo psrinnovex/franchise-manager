@@ -35,7 +35,9 @@ export function daysOf(seen, now) {
 /* Which line of the screen this text is. own: the owner's own numbers [{id, name, kind}], which are named as in Zepto. Gives [[key, how sure 0 to 1], ...], the best first. */
 export function lineOf(t, own = []) {
   const x = word(t); if (x.length < 2) return []; const all = [...LINES.map(l => [l[0], word(l[1]), l[0] === 'orders' ? 'orders' : '']), ...own.map(o => [o.id, word(o.name), ''])];
-  return all.map(([k, w, short]) => { const s = Math.max(near(x, w), short ? near(x, short) : 0); return [k, w.length < 5 && x !== w && x.replace(/0/g, 'o') !== w.replace(/0/g, 'o') ? Math.min(s, 0.5) : s]; }).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  // The end of a name, such as "Defects" or "FCC", fits several lines. Then it says nothing for sure.
+  const cut = x.length > 2 && all.filter(([, w]) => w.length > x.length && near(x, w.slice(-x.length)) >= 0.7).length > 1 && !all.some(([, w, short]) => near(x, w) >= 0.9 || (short && x === short));
+  return all.map(([k, w, short]) => { const s = Math.min(cut ? 0.5 : 1, Math.max(near(x, w), short ? near(x, short) : 0)); return [k, w.length < 5 && x !== w && x.replace(/0/g, 'o') !== w.replace(/0/g, 'o') ? Math.min(s, 0.5) : s]; }).sort((a, b) => b[1] - a[1]).slice(0, 3);
 }
 /* The name of every row. texts: for each row what was read of its name, more than once. The lines come in the order of the screen, so a name that is not clear can be known by its place, but only when a good part of it was read too.
    Gives [{key} or {name} for a line the app does not have, or null]. */
@@ -44,6 +46,8 @@ export function nameRows(texts, own = []) {
   const out = R.map(T => (T[0] && T[0][1] >= 0.8 && (!T[1] || T[0][1] - T[1][1] >= 0.06) ? { key: T[0][0], s: T[0][1] } : null));
   // The same line twice, or out of its order: the one that was read better stays.
   const at = o => pos.get(o.key); for (let go = true; go;) { go = false; for (let i = 0; i < out.length && !go; i++) for (let j = i + 1; j < out.length && !go; j++) { const a = out[i], b = out[j]; if (a && b && (a.key === b.key || (at(a) !== undefined && at(b) !== undefined && at(a) > at(b)))) { const bad = k => out.filter((o, n) => o && n !== k && at(o) !== undefined && at(out[k]) !== undefined && (n < k ? at(o) >= at(out[k]) : at(o) <= at(out[k]))).length, x = bad(i), y = bad(j); out[x > y || (x === y && a.s < b.s) ? i : j] = null; go = true; } } }
+  // The screen shows all of its lines, also empty ones. So from one row to a later one there cannot be more lines than rows, unless both names are read without a doubt.
+  for (let go = true; go;) { go = false; const L = out.map((o, i) => [o, i]).filter(([o]) => o && at(o) !== undefined), sure = o => o.s >= 0.95 && !(o.key === 'mfcc' || o.key === 'orders'); for (let n = 1; n < L.length && !go; n++) { const [a, i] = L[n - 1], [b, j] = L[n]; if (at(b) - at(a) <= j - i || (sure(a) && sure(b))) continue; const other = k => L.filter(([o, q]) => q !== i && q !== j && (q < k ? at(out[k]) - at(o) > k - q : at(o) - at(out[k]) > q - k)).length, x = other(i), y = other(j); out[x > y || (x === y && (sure(b) || (!sure(a) && a.s < b.s))) ? i : j] = null; go = true; } }
   R.forEach((T, i) => { if (out[i]) return; const lo = Math.max(-1, ...out.slice(0, i).filter(Boolean).map(o => at(o) ?? -1)), hi = Math.min(99, ...out.slice(i + 1).filter(Boolean).map(o => at(o) ?? 99)), F = T.filter(([k, s]) => s >= 0.55 && pos.get(k) > lo && pos.get(k) < hi); if (F[0] && (!F[1] || F[0][1] - F[1][1] >= 0.1)) out[i] = { key: F[0][0], s: F[0][1] }; });
   // As many rows between two known lines as the screen has lines there: they are those lines, when what was read is not against it.
   for (let i = 0; i < out.length; i++) { if (!out[i] || at(out[i]) === undefined) continue; let j = i + 1; while (j < out.length && !out[j]) j++; const n = j - i - 1; if (!n || n > 3 || !out[j] || at(out[j]) !== at(out[i]) + n + 1) continue; const K = LINES.slice(at(out[i]) + 1, at(out[j])).map(l => l[0]); if (K.every((k, x) => { const T = R[i + 1 + x], s = T.find(q => q[0] === k)?.[1] || 0; return (s >= 0.3 || n === 1) && !(T[0] && T[0][0] !== k && T[0][1] >= (s >= 0.3 ? 0.75 : 0.5)); })) K.forEach((k, x) => { out[i + 1 + x] = { key: k, s: 0.6 }; }); }
@@ -229,13 +233,16 @@ function refine(px, T, z) {
   const B = turnRound(H), to = (u, v) => see(B, ...see(H0, u, v)), left = to(T.left, T.head)[0]; let end = last; while (end < last + 4 && inside(0, end + 1.35) && inside(left + 1, end + 1.35)) end++; return { H, r0, r1: end, last, cols, left, head: mid(Array.from({ length: cols }, (_, c) => to(c, T.head)[1])), bucket: T.bucket === null ? left * 0.3 : to(T.bucket, r0)[0] };
 }
 export async function metricsCells(pic, px, T, F, { read }, own = [], now = new Date(), step = () => {}) {
-  const z = px.w / sizeOf(pic)[0], { H, r0, r1, cols, left, bucket } = F;
+  const z = px.w / sizeOf(pic)[0], { H, r0, r1, cols, bucket } = F, back = turnRound(H), W0 = (T.words || []).map(w => [w, ...see(back, w.x * z, w.y * z)]); let left = F.left;
+  // Where the names start, now that the table is known exactly: below the word Metric, or where the lines that are not set in start. How far that is from the numbers depends on the width of the laptop's screen.
+  { const M = W0.filter(([w, u, v]) => /^metric$/i.test(w.t) && Math.abs(v - F.head) < 0.32 && u < bucket - 0.5 && u > -12).map(q => q[1]), N = W0.filter(([w, u, v]) => /^(manual|total|outbound|pat|rb|u2[o0])$/i.test(w.t) && v > r0 - 0.4 && v < r1 + 0.4 && Math.abs(v - Math.round(v)) < 0.25 && u < bucket - 0.8 && u > -12).map(q => q[1]).sort((a, b) => a - b);
+    if (M.length) left = mid(M); else { const a = Math.max(-9, left - 3.5), h = layFlat(px, H, [a, F.head - 0.5, bucket + 0.2, F.head + 0.5], 170, 64), I = inkOf(h); let u = null; for (const way of [{ s: 0.6, tall: 64 }, { s: 0, tall: 48 }, { s: 1.2, tall: 72 }]) { const S = inkSheet(smooth(I, way.s), [[2, 8, h.w - 2, 56]], way), L = (await read(S.canvas, () => {}, {})).flat().find(w => /^.?metric$/i.test(w.t)); if (L) { u = a + (2 + (L.x0 - Math.round(way.tall * 0.5)) * 48 / way.tall) / 170; break; } } if (u !== null) left = u; else if (N.length > 1 && N[N.length - 1] - N[0] < 1.2) left = N[0]; } }
   const um = (cols - 1) / 2, vm = (r0 + r1) / 2, [ax, ay] = see(H, um, vm), [bx, by] = see(H, um + 1, vm), [cx, cy] = see(H, um, vm + 1), ky = 64, kx = (Math.hypot(bx - ax, by - ay) / Math.hypot(cx - ax, cy - ay)) * ky, u0 = left - 0.4, v0 = Math.min(F.head, r0) - 0.7, flat = layFlat(px, H, [u0, v0, cols + 0.05, r1 + 0.7], kx, ky), box = (u, v, a, b, up = 0.4) => [(u + a - u0) * kx, (v - up - v0) * ky, (u + b - u0) * kx, (v + up - v0) * ky];
   const ink = inkOf(flat), soft = {}, softly = q => (soft[q] ??= smooth(ink, q)), lines = async (B, way, o, trim = L => L) => { if (!B.length) return []; const s = inkSheet(softly(way.s), B, way), L = await read(s.canvas, () => {}, o); return s.at.map(([a, b]) => trim(L.filter(l => l.length && (l[0].y0 + l[0].y1) / 2 >= a - 4 && (l[0].y0 + l[0].y1) / 2 <= b + 4).flat().sort((p, q) => p.x0 - q.x0)).map(x => x.t).join(' ').trim()); };
   const I = softly(0.6), rows = Array.from({ length: r1 - r0 + 1 }, (_, i) => r0 + i), place = (c, r, x) => ({ c, r, x: (x - u0) * kx, y: (r - v0) * ky }), A = rows.map(r => Array.from({ length: cols }, (_, c) => place(c, r, c))), NM = rows.map(r => place(0, r, left)); settle(I, A.flat(), kx, ky); const move = settle.last; settle(I, NM, kx, ky, LINE); const move2 = settle.last;
   // The dates and the names first. Only rows whose name is known are read. A name ends where a wide gap follows it: what comes after is the pattern of the screen, not text.
-  step(0.05); const hd = Array.from({ length: cols }, (_, c) => box(c, F.head, -0.08, 0.6, 0.3)), long = (bucket - left - 0.1) * kx, dates = Array.from({ length: cols }, () => []), names = rows.map(() => []), upto = L => { const i = L.findIndex((w, k) => k && w.x0 - L[k - 1].x1 > (w.y1 - w.y0 + L[k - 1].y1 - L[k - 1].y0) * 0.75); return i < 0 ? L : L.slice(0, i); };
-  const back = turnRound(H); for (const k of new Set((T.words || []).map(w => w.look))) { const R = rows.map(() => []); for (const w of T.words) if (w.look === k) { const [u, v] = see(back, w.x * z, w.y * z), i = Math.round(v) - r0; if (R[i] && Math.abs(v - Math.round(v)) < 0.3 && u > left - 0.35 && u < bucket - 0.12) R[i].push({ t: w.t, x0: w.x, x1: w.x1, y0: 0, y1: w.h }); } R.forEach((L, i) => { if (L.length) names[i].push(upto(L.sort((a, b) => a.x0 - b.x0)).map(w => w.t).join(' ')); }); }
+  step(0.05); const hd = Array.from({ length: cols }, (_, c) => box(c, F.head, -0.08, 0.6, 0.3)), long = (bucket - left - 0.1) * kx, dates = Array.from({ length: cols }, () => []), names = rows.map(() => []), upto = L => { const T = L.filter(w => /[\p{L}\p{N}]/u.test(w.t)).map(w => w.y1 - w.y0), tall = T.length ? mid(T) : 0, i = L.findIndex((w, k) => k && w.x0 - L[k - 1].x1 > Math.max(tall * 2, w.y1 - w.y0 + L[k - 1].y1 - L[k - 1].y0) * 0.75); return i < 0 ? L : L.slice(0, i); };
+  for (const k of new Set((T.words || []).map(w => w.look))) { const R = rows.map(() => []); for (const w of T.words) if (w.look === k) { const [u, v] = see(back, w.x * z, w.y * z), i = Math.round(v) - r0; if (R[i] && Math.abs(v - Math.round(v)) < 0.3 && u > left - 0.35 && u < bucket - 0.12) R[i].push({ t: w.t, x0: w.x, x1: w.x1, y0: 0, y1: w.h }); } R.forEach((L, i) => { if (L.length) names[i].push(upto(L.sort((a, b) => a.x0 - b.x0)).map(w => w.t).join(' ')); }); }
   const NW = [{ s: 0.6, tall: 64, up: 0.34 }, { s: 0, tall: 48, up: 0.3 }, { s: 1, tall: 80, up: 0.38 }], nameAt = async (L, way) => (await lines(L.map(q => [q.x - 6, q.y - way.up * ky, q.x + long, q.y + way.up * ky]), way, {}, upto)).forEach((t, i) => names[L[i].r - r0].push(t));
   for (const way of NW) { (await lines(hd, way, {})).forEach((t, i) => dates[i].push(t)); await nameAt(NM, way); }
   // The dates of the first look count too. When the days are still not clear, the heading is read in more ways.
@@ -252,33 +259,43 @@ export async function metricsCells(pic, px, T, F, { read }, own = [], now = new 
   step(0.8);
   const rest = C.filter(q => !agreed(q) && !void1(q)); for (const way of [...WAYS.slice(3), ...MORE]) await look(rest, way); for (const q of rest) { const was = q.seen.map(s => s[0]); if ([...q.got, ...q.more].some(v => v && !was.includes(v))) shape(q); } const nrest = rest.length;
   step(1);
-  for (const r of new Set(C.map(q => q.r))) { const L = C.filter(q => q.r === r); if (L.every(q => q.ink < 0.2)) L.forEach(q => { q.bare = true; }); }
+  for (const r of new Set(C.map(q => q.r))) { const L = C.filter(q => q.r === r); if (L.every(q => q.ink < 0.2 || (q.ink < 0.45 && noNumber(q)))) L.forEach(q => { q.bare = true; }); }
   return { cols, rows, flat, dates, names, named, C, learn: learn && { D: learn.D, P: learn.P, n: learn.n, xs: learn.xs, fine: learn.fine, soft: learn.soft }, tl, nrest, move, move2, F, pitch: Math.hypot(cx - ax, cy - ay), geo: { kx, ky, u0, v0 } };
 }
 
 /* ---------- from what was read to numbers ---------- */
 const bare = v => v.replace('.', ''), same = (raw, v) => raw === bare(v) || (v[0] === '0' && v.length > 1 && raw === bare(v).replace(/^0+/, ''));
+// The grain of a photo: no digit fits, and what was read there is not the same twice or thrice.
+const noNumber = q => (q.seen[0]?.[1] || 0) < 0.6 && (tally(q.got.filter(Boolean))[0]?.[1] || 0) <= Math.max(1, q.got.length * 0.25);
 /* What speaks for each value of one box: how well the shapes of its digits fit and how often it was read. Gives {cand: [[value, weight], ...] the best first, share: how many of the looks saw its digits, fit, empty: the screen shows a dash there}. */
 export function weigh(q) {
   const n = q.raw.filter(Boolean).length || 1, top = q.seen[0]?.[1] || 0, V = new Map(tally(q.got)), share = v => q.raw.filter(r => same(r, v)).length / n, E = new Map(); for (const [v, f] of q.seen) E.set(v, (f - top) * 60 + share(v) * 0.7 + (V.get(v) || 0) / n * 0.3); if (!q.seen.length) for (const [v, k] of V) E.set(v, k / n);
   const cand = [...E].sort((a, b) => b[1] - a[1]).slice(0, 8);
   // A dash: ink in the middle, none above and below. Nothing at all in a line that has numbers can also be glare.
-  if (q.ink !== undefined ? q.ink < 0.2 : top < 0.56) return { empty: true, sure: q.dash > 0.04 || !!q.bare, cand: [] };
+  if (q.ink !== undefined ? q.ink < 0.2 || (noNumber(q) && q.ink < 0.45) : top < 0.56) return { empty: true, sure: !!q.bare || (q.dash > 0.04 && !(q.ink > 0.3)), cand: [] }; if (noNumber(q)) return { cand: [], fit: top, share: 0, soft: q.soft || 0 };
   return { cand, fit: q.ink !== undefined && q.ink < 0.35 ? Math.min(top, 0.5) : top, share: cand[0] ? share(cand[0][0]) : 0, soft: q.soft || 0 };
 }
-// How many lines of the screen have a word among these.
-const knownIn = all => { const K = new Set(); for (const w of all) { const x = word(w.t); if (x.length > 5) for (const l of LINES) if (word(l[1]).includes(x)) K.add(l[0]); } return K.size; };
+// How many of the words that only this screen has are among these. Words like Orders stand on other screens of Zepto too.
+const ONLY = ['average', 'percentile', 'packing', 'handshake', 'manual', 'packed', 'defects', 'missing', 'expiry', 'damage', 'melted', 'complete', 'stale', 'rotten', 'replacement', 'suggested', 'scanned', 'outbound', 'bucket'], knownIn = all => new Set(all.map(w => word(w.t)).filter(x => ONLY.includes(x))).size;
 /* One photo. pic: the drawn picture. io: {words: photoWords, read: readCanvas} of sheet.js. own: the owner's own numbers [{id, name, kind}]. now: today.
    Gives {days: {day: {key: what weigh gives}}, from, to, other: [lines the app has no place for]}, or {err}: mdates (the dates were not read), mweeks (weeks or months are shown, not days), mnames (no line was known). Null when it is no photo of this screen. */
-export async function metricsPhoto(pic, io, { own = [], now = new Date(), step = () => {} } = {}) {
+export async function metricsPhoto(pic, io, { own = [], now = new Date(), step = () => {}, dbg } = {}) {
   let T = null, F = null, all = [], px = null, n = 0; for await (const t of looks(pic, io.words, x => step((n + (x || 0)) * 0.12))) { n++; all = t.words; step(n * 0.12); if (!t.H) { if (knownIn(all) < 3 && all.filter(w => dateOf(w.t)).length < 2) return null; continue; } px ??= pixels(pic, 3200); const f = refine(px, t, px.w / sizeOf(pic)[0]); if (f) { T = t; F = f; break; } }
-  if (!F) return knownIn(all) > 5 ? { err: 'mdates' } : null;
-  const c = await metricsCells(pic, px, T, F, io, own, now, x => step(n * 0.12 + x * (1 - n * 0.12))), known = c.named.filter(q => q && q.key).length, D = daysOf(c.dates.map(L => L.map(dateOf)), now); if (!known) return c.rows.length > 4 && D ? { err: 'mnames' } : null; if (!D) return { err: 'mdates' }; if (D.step !== 1) return { err: 'mweeks' };
+  if (!F) { if (knownIn(all) < 5) return null; for (const k of new Set(all.map(w => w.look))) { const L = all.filter(w => w.look === k && dateOf(w.t)).sort((a, b) => a.x - b.x); if (L.length > 3 && (daysOf(L.map(w => [dateOf(w.t)]), now) || {}).step > 5) return { err: 'mweeks' }; } return { err: 'mdates' }; }
+  const c = await metricsCells(pic, px, T, F, io, own, now, x => step(n * 0.12 + x * (1 - n * 0.12))); if (dbg) dbg({ c }); const known = c.named.filter(q => q && q.key).length, D = daysOf(c.dates.map(L => L.map(dateOf)), now); if (!known) return c.rows.length > 4 && D ? { err: 'mnames' } : null; if (!D) return { err: 'mdates' }; if (D.step !== 1) return { err: 'mweeks' };
   // Columns that are not there (beside the table) or not over yet: no date and no ink at all, or a day after today.
   const today = dayNo({ d: now.getDate(), m: now.getMonth() }, now), real = Array.from({ length: c.cols }, (_, i) => D.first - i <= today && (c.dates[i].some(dateOf) || c.C.some(q => q.c === i && (q.ink > 0.35 || q.dash > 0.08)))), ends = real.reduce((a, v, i) => (v ? i : a), -1);
   const days = {}; for (const q of c.C) if (q.c <= ends && D.first - q.c <= today) (days[isoOf(D.first - q.c)] ??= {})[q.key] = weigh(q);
   // A line with a clear name that the app does not know, for the owner to add if they want it.
   const other = c.named.map((q, i) => (q && !q.key ? c.names[i].map(t => t.replace(/^[^\p{L}]+/u, '').trim()) : [])).map(L => L.find((t, i) => word(t).length > 4 && L.some((u, j) => j > i && near(word(t), word(u)) > 0.85))).filter(Boolean);
+  // A small picture of every box, with clear black and white, to look at when its number was not clear.
+  const { kx, ky } = c.geo, fl = c.flat, cw = Math.round(kx * 0.56), ch = Math.round(ky * 0.68), cut = document.createElement('canvas'); cut.width = cw * 2; cut.height = ch * 2; const g = cut.getContext('2d');
+  for (const q of c.C) {
+    const w = days[isoOf(D.first - q.c)]?.[q.key]; if (!w) continue; const x0 = Math.round(q.x - kx * 0.1), y0 = Math.round(q.y - ch / 2), V = new Uint8Array(cw * ch).fill(255), one = document.createElement('canvas'); one.width = cw; one.height = ch; const h = one.getContext('2d'), I = h.createImageData(cw, ch);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const X = x0 + x, Y = y0 + y, i = (Y * fl.w + X) * 4; if (X >= 0 && Y >= 0 && X < fl.w && Y < fl.h) V[y * cw + x] = fl.d[i] * 0.3 + fl.d[i + 1] * 0.59 + fl.d[i + 2] * 0.11; }
+    const S = [...V].sort((m, n) => m - n), lo = S[Math.floor(S.length * 0.01)], hi = Math.max(lo + 40, S[Math.floor(S.length * 0.6)]); V.forEach((v, i) => { const t = Math.max(0, Math.min(255, ((v - lo) / (hi - lo)) * 235 + 20)); I.data[i * 4] = I.data[i * 4 + 1] = I.data[i * 4 + 2] = t; I.data[i * 4 + 3] = 255; });
+    h.putImageData(I, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(one, 0, 0, cut.width, cut.height); w.pic = cut.toDataURL('image/jpeg', 0.7);
+  }
   return { days, from: isoOf(D.first - ends), to: isoOf(Math.min(today, D.first)), other };
 }
 
@@ -298,7 +315,7 @@ export function joinMetrics(photos, orders = {}, kinds = {}) {
     }
     const gap = x => (x.cand.length > 1 ? x.cand[0][1] - x.cand[1][1] : 9), firm = x => !x.clash && (x.twice ? x.share >= 0.3 && gap(x) > 0.2 : x.fit >= 0.8 && x.share >= 0.45 && gap(x) >= (x.soft > 1 ? NEED * 1.3 : NEED)); for (const x of Object.values(N)) if (!x.empty) x.sure = !!x.cand.length && firm(x);
     // The orders of the day, and every percent against them. When most of the clear percents do not fit the orders, the rule says nothing.
-    const P = Object.entries(N).filter(([k, x]) => !x.empty && kind(k) === 'pct'), clear = P.filter(([, x]) => x.sure), miss = n => clear.filter(([k, x]) => !wholeOrders(x.cand[0][0], n, TOTAL.has(k))).length; let n = 0; const O = N.orders;
+    const P = Object.entries(N).filter(([k, x]) => !x.empty && x.cand.length && kind(k) === 'pct'), clear = P.filter(([, x]) => x.sure), miss = n => clear.filter(([k, x]) => !wholeOrders(x.cand[0][0], n, TOTAL.has(k))).length; let n = 0; const O = N.orders;
     if (O && !O.empty && O.cand.length) { const L = O.cand.filter(c => O.cand[0][1] - c[1] < 1.6 && Number(c[0]) > 50).map(c => [Number(c[0]), miss(Number(c[0]))]), best = [...L].sort((a, b) => a[1] - b[1])[0]; if (clear.length > 3 && best && !O.sure && best[1] <= clear.length * 0.15 && L.every(l => l === best || l[1] >= best[1] + 2)) { O.cand.sort((a, b) => (Number(b[0]) === best[0]) - (Number(a[0]) === best[0]) || b[1] - a[1]); O.sure = true; O.proved = true; } n = Number(O.cand[0][0]); } else n = Number(orders[iso]) || 0;
     if (n > 50 && miss(n) <= Math.max(1, clear.length * 0.2)) for (const [k, x] of P) { for (const c of x.cand) if (!wholeOrders(c[0], n, TOTAL.has(k))) c[1] -= 2; x.cand.sort((a, b) => b[1] - a[1]); const ok = wholeOrders(x.cand[0][0], n, TOTAL.has(k)); x.fits = ok; x.sure = ok && !x.clash && x.fit >= 0.8 && gap(x) >= NEED && (x.share >= 0.3 || gap(x) > 1.5 || x.twice); }
     // The totals and their parts.

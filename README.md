@@ -159,6 +159,17 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - Nobody wins a putaway prize without a minimum quantity, from the week of 21 December 2026 (`noMin`). Owners set it in Minimum targets. "No minimum" for one shift is still possible.
 - `test/storeday.test.mjs` and `test/storeday.py` check all of this.
 
+### Photos of Zepto's Outbound screen
+
+One photo of Metrics, Outbound (Last 7 Days) has the numbers of 7 days. **Add Outbound photos** under Whole store reads the dates and puts every number into its own day, in the owner's, the manager's and the incharge's screen. Up to 10 photos can be picked together, also straight photos of a laptop and screenshots, and together with the two lists.
+
+- `readmetrics.js` does the reading, on the phone. The words of the picture give the dates and a first idea of the table (`findTable`), the print itself gives the exact one (`refine`), and the table is laid flat. Every box is read three times or more. A second reader learns the shapes of the digits from the clear boxes of the same photo (`learnDigits`) and reads every box again.
+- `joinMetrics` puts all photos together and checks: columns are days in a row, a percent is a whole number of orders, Total Defects is DH and CAT, Complete Manual FCC is Auto and Manual FCC, and two photos of one number say the same. What stays unclear is marked and shown with its small picture. It is never saved before a person looked at it. A dash never empties a saved number.
+- The start of the names is measured on every photo, because it depends on the width of the screen. A name whose beginning is cut fits several lines and is not used alone. A line the app does not know is named to the person, and can be added as an own number with the name it has in Zepto.
+- `outbound.js` keeps what was read for all days until it is saved. The owner and the manager save all days with one button; numbers that change are shown, old and new, and asked about first. The manager's days each get the photos that show them as proof. An incharge sends day by day, only the days that the service allows.
+- Weeks and months, photos without dates and photos of other screens are refused with a message that says what to do.
+- `test/mkmetrics.py` draws such photos with made-up numbers. `test/metrics.test.mjs`, `test/readmetrics.py` and `test/outbound.py` check all of this. Real photos do not belong in this repository.
+
 ### The two lists of the whole store
 
 Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders) and the putaway of the whole store (user, Sum of transactionQty). Both are uploaded together under Whole store, in either app, and everyone in them is filled in at once.
