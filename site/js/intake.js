@@ -21,9 +21,12 @@ export function ask(title, intro, rows, ok, no) {
    Zepto's packer report (Shift %, IPP, defects) and putaway report (quantity) are known by their headings: both can be added together, or one after the other.
    Gives {people, fields, said, odd, kinds, warn} or {error}. kinds: what was read of each report. warn: what a person has to know before saving.
    whole: the two lists of the whole store are expected (Packer, IPP, Orders and the putaway list of the day). Then {rest} has the people of the lists who are not in the staff list.
+   The packer reports of the shifts can be added with them, all at once: {side} has the Shift %, Defect % and IPP of each person in those.
    Nothing is sent anywhere: files and photos are read on this phone. */
+// The boxes that an upload filled, as 'id.key'.
+export const readKeys = x => [...Object.entries(x.people), ...(x.side || []).filter(m => m.id).map(({ id, ipp, ...m }) => [id, m])].flatMap(([id, m]) => Object.keys(m).filter(k => k !== 'a').map(k => `${id}.${k}`));
 export async function intake(files, { list, both, lang = 0, step = () => {}, got = {}, whole = false }) {
-  const t = (k, v) => tr(lang, k, v), out = { people: {}, fields: {}, kinds: {}, warn: [], rest: [] }, Z = []; let left = new Set(), odd = new Set(), any = false, error = '';
+  const t = (k, v) => tr(lang, k, v), out = { people: {}, fields: {}, kinds: {}, warn: [], rest: [], side: [] }, Z = []; let left = new Set(), odd = new Set(), any = false, error = '';
   for (const [i, f] of [...files].slice(0, 6).entries()) {
     const many = files.length > 1 ? ` (${i + 1}/${Math.min(6, files.length)})` : '';
     try {
@@ -54,22 +57,26 @@ export async function intake(files, { list, both, lang = 0, step = () => {}, got
     } catch (e) { console.warn(e); error = t({ old: 'uold', lock: 'ulock', big: 'ubig', empty: 'unone', image: 'uimg', net: 'jnet', ztab: 'ztab', wnone: 'wnone' }[e && e.kind] || 'uopen'); }
   }
   if (Z.length) {
-    // A list of the whole store in one shift's report, or the other way round, would give people wrong numbers. It is not used, and the person is told where it belongs.
-    if (Z.some(T => T.kind === 'packer' && !!T.whole !== whole)) return { error: t(whole ? 'wshift' : 'wwhole'), wrong: true };
+    // A list of the whole store in one shift's report would give people wrong numbers. It is not used, and the person is told where it belongs.
+    if (!whole && Z.some(T => T.kind === 'packer' && T.whole)) return { error: t('wwhole'), wrong: true };
+    const shifts = T => whole && T.kind === 'packer' && !T.whole && !T.rows.some(p => p.v.orders !== undefined), both1 = new Map();
     // Two putaway lists (or two packer lists) that say different things are from two shifts. Nothing is mixed up: the person is told.
-    for (const [i, a] of Z.entries()) for (const b of Z.slice(i + 1)) if (twoReports(a, b)) return { error: t(whole ? 'w2' : a.kind === 'putaway' ? 'z2put' : 'z2pack') };
+    for (const [i, a] of Z.entries()) for (const b of Z.slice(i + 1)) if (!shifts(a) && !shifts(b) && twoReports(a, b)) return { error: t(whole ? 'w2' : a.kind === 'putaway' ? 'z2put' : 'z2pack') };
     const who = keep('sheet-who'); let R = Z.map(T => [T, zeptoPeople(T, list, who)]); const ask1 = [...new Set(R.flatMap(x => x[1].unknown))];
     if (ask1.length && ask1.length <= 40) {
       const G = Object.assign({}, ...R.map(x => x[1].guess)), o = [['', t('uskip')], ['-', t('unever')], ...[...list].sort((a, b) => a.name.localeCompare(b.name)).map(s => [s.id, s.name])], a = await ask(t('uwho'), t('uwhoz'), ask1.map(n => ({ k: n, l: n, o, v: G[n] || '' })), t('uuse'), t('uskipall'));
       if (a && Object.values(a).some(Boolean)) { for (const n in a) if (a[n]) who[nameKey(n)] = a[n]; keep('sheet-who', who); R = Z.map(T => [T, zeptoPeople(T, list, who)]); }
     }
     for (const [T, x] of R) {
+      // Someone who is in the packer reports of two shifts gets the average of both.
+      if (shifts(T)) { any = true; const put = (key, who1, v) => { const o = both1.get(key) || [who1, []]; o[1].push(v); both1.set(key, o); }; for (const id in x.people) put(id, { id }, x.people[id]); for (const { name, ...v } of x.rest) put(`-${nameKey(name)}`, { name }, v); x.odd.filter(k => !/\.ipp$/.test(k)).forEach(k => odd.add(k)); x.unknown.forEach(n => left.add(n)); (out.kinds.packs ??= { n: 0 }).n += T.rows.length; continue; }
       any = true; if (whole) for (const { name, ...v } of x.rest) { const o = out.rest.find(q => nameKey(q.name) === nameKey(name)); o ? Object.assign(o, v) : out.rest.push({ name, ...v }); }
       for (const id in x.people) out.people[id] = { ...(out.people[id] || {}), a: 'P', ...x.people[id] }; x.odd.forEach(k => odd.add(k)); x.unknown.forEach(n => left.add(n));
       const k = (out.kinds[T.kind] ??= { n: 0, sum: 0, total: null, skip: 0 }); k.n += T.rows.length; k.skip += x.skip.length; if (T.kind === 'putaway') { k.sum += T.sum || 0; if (T.total != null) k.total = T.total; }
     }
+    for (const [who1, L] of both1.values()) out.side.push({ ...who1, ...Object.fromEntries(['ipp', 'util', 'defPct'].map(k => [k, L.map(v => v[k]).filter(v => v !== undefined)]).filter(x => x[1].length).map(([k, V]) => [k, Math.round((V.reduce((a, b) => a + b, 0) / V.length) * (k === 'ipp' ? 1 : 100)) / (k === 'ipp' ? 1 : 100)])) });
     const p = out.kinds.packer, q = out.kinds.putaway, nf = v => Number(v).toLocaleString('en-IN'); if (q && q.total != null && q.sum !== q.total) out.warn.push(t('zsum', { a: nf(q.sum), b: nf(q.total) })); else if (q && q.total == null) out.warn.push(t('znosum')); if (whole && Z.some(T => T.kind === 'packer' && T.short)) out.warn.push(t('wshort'));
-    out.said = [p && t('zpack', { n: p.n }), q && t(q.total != null && q.sum === q.total ? 'zputok' : 'zput', { n: q.n, x: nf(q.sum) }), !p && !got.packer && t('zneedpack'), !q && !got.putaway && got.wantPut !== false && t('zneedput')].filter(Boolean).join(' ');
+    out.said = [p && t('zpack', { n: p.n }), out.kinds.packs && t('zpacks', { n: out.kinds.packs.n }), q && t(q.total != null && q.sum === q.total ? 'zputok' : 'zput', { n: q.n, x: nf(q.sum) }), !p && !got.packer && t('zneedpack'), !q && !got.putaway && got.wantPut !== false && t('zneedput')].filter(Boolean).join(' ');
   }
   if (!any) return { error: error || t(files.length === 1 && isPhoto(files[0]) ? 'uphotono' : 'unone') };
   out.said = `${Z.length ? out.said : t('uread', { n: Object.keys(out.people).length, t: Object.keys(out.fields).length })}${left.size && !whole ? ` ${t('uleft', { x: [...left].slice(0, 5).join(', ') })}` : ''}${odd.size ? ` ${t(odd.size === 1 ? 'uodd1' : 'uodd', { n: odd.size })}` : ''}${error ? ` ${error}` : ''}`; out.odd = [...odd]; return out;
