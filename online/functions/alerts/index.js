@@ -8,9 +8,9 @@ const J = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: 
 const env = k => Deno.env.get(k) || '', secret = (() => { try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); if (k.default) return k.default; } catch { /* older projects */ } return env('SUPABASE_SERVICE_ROLE_KEY'); })();
 const SITE = 'https://pshr-franchise-manager.netlify.app';
 
-// A mark of every word it can send, in all four languages. Opening the address in a browser shows it, so a published copy can be compared with this one.
+// A mark of every word it can send, in all four languages, and of how it hides a PAN and an account number. Opening the address in a browser shows it, so a published copy can be compared with this one.
 const KINDS = 'letter rules warn ids prize test paid slip ros shift start repdue repok rosdue hans hdone reqyes reqno note req rep repchg replate letok bank stadded stleft stnotice rosin attin rosmiss lic task salday morning hask hmsg hissue'.split(' ');
-const mark = crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([0, 1, 2, 3].map(l => ['', 'o'].map(side => KINDS.map(k => { const w = say(l, k, { side, n: 'N', st: 'ST', t: 'leave', b: 'B', by: 'BY', o: 1234, r: 2, p: 1, h: 3, days: 5, s: 'Morning' }); return k === 'start' ? [w[0].split(/:| at /)[0], w[1]] : w; })))))).then(b => [...new Uint8Array(b)].slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''));
+const mark = crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([0, 1, 2, 3].map(l => ['', 'o'].map(side => KINDS.map(k => { const w = say(l, k, { side, n: 'N', st: 'ST', t: 'leave', b: 'B', x: 'X ABCDE1234F 123456789', by: 'BY', o: 1234, r: 2, p: 1, h: 3, days: 5, s: 'Morning' }); return k === 'start' ? [w[0].split(/:| at /)[0], w[1]] : w; })))))).then(b => [...new Uint8Array(b)].slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''));
 
 // The database calls this the moment something happened, with a word only it knows. What a phone gets: the words in that person's language,
 // and the screen that a tap opens. It is locked for that phone.

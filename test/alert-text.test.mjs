@@ -1,0 +1,14 @@
+// What an alert may show on a locked phone. Numbers that someone typed are hidden, ordinary words, dates and times are not.
+import { say, mask } from '../app/js/alert-text.js';
+let bad = 0, n = 0; const ok = (name, v, x) => { n++; if (!v) { bad++; console.log('FAIL', name, x); } }, is = (a, b) => { const g = mask(a); ok(a, g === b, g); };
+is('My account number is 50100234567890 please change', 'My account number is ••• please change'); is('A/c 5010 0234 5678 90', 'A/c •••'); is('PAN ABCDE1234F is wrong', 'PAN ••• is wrong'); is('pan abcde1234f', 'pan •••'); is('IFSC HDFC0001234', 'IFSC •••');
+is('My salary 18,500 did not come', 'My salary ••• did not come'); is('salary 9500 only', 'salary ••• only'); is('I got Rs. 500 less', 'I got ••• less'); is('₹18,500/- paid', '••• paid'); is('need 5k advance', 'need ••• advance'); is('15 thousand salary', '••• salary');
+is('मेरी सैलरी 18500 नहीं आई', 'मेरी सैलरी ••• नहीं आई'); is('मेरा खाता ५०१००२३४५६७८९०', 'मेरा खाता •••'); is('ನನ್ನ ಸಂಬಳ 18500 ಬಂದಿಲ್ಲ', 'ನನ್ನ ಸಂಬಳ ••• ಬಂದಿಲ್ಲ'); is('నా జీతం 18500 రాలేదు', 'నా జీతం ••• రాలేదు'); is('ravi@okhdfc is my UPI', '••• is my UPI'); is('Aadhaar 1234 5678 9012', 'Aadhaar •••');
+for (const x of ['Come at 7:30 tomorrow', 'Meeting on 25-12-2026 at 10:30', 'From 21 December to 20 January', 'Gate 4 is closed, use gate 12', 'I packed 450 orders in 8 hours', 'Leave for 3 days', 'Store closed on 26 Jan 2027', '']) is(x, x);
+is('Account 501\u200b002345\u206067', 'Account •••'); is('ಈ ಫೋನ್\u200cಗೆ ಬನ್ನಿ', 'ಈ ಫೋನ್\u200cಗೆ ಬನ್ನಿ');   // unseen characters do not help to hide a number, and the letters of Kannada keep theirs
+const all = L => L.join(' | '), acct = 'account 50100234567890, PAN ABCDE1234F, salary 18500';
+for (let l = 0; l < 4; l++) for (const [k, d] of [['note', { t: acct, b: acct }], ['hask', { n: 'Ravi', x: acct }], ['hmsg', { n: 'Ravi', x: acct }], ['hissue', { n: 'Ravi', x: acct }], ['hans', { n: 'Asha', x: acct }], ['task', { t: acct, st: 'Store' }]]) { const t = all(say(l, k, d)); ok(`${k} in language ${l}`, !/\d{4}|ABCDE/.test(t) && t.includes('•••'), t); }
+ok('a prize can be read', say(0, 'note', { t: 'You won ₹1,000', b: 'Well done, Ravi. For 14 Dec to 20 Dec you are number 1 in packers. It is added to your salary.' }).join('|') === 'You won ₹1,000|Well done, Ravi. For 14 Dec to 20 Dec you are number 1 in packers. It is added to your salary.');
+ok('a question without numbers stays', say(0, 'hask', { n: 'Ravi', x: 'Can I come at 8?' })[1] === 'Can I come at 8?'); ok('a private question is not quoted', say(0, 'hask', { n: 'Ravi' })[1] === 'A private message. Open the app to read it.'); ok('a photo', say(0, 'hmsg', { n: 'Ravi', pic: true })[1] === 'Sent a photo.');
+ok('the orders of a report stay', say(0, 'rep', { s: '*', date: '2026-12-26', o: 2140, n: 'Asha', st: 'S' })[1].includes('2,140 orders'));
+console.log(bad ? `${bad} of ${n} FAILED` : `${n} checks, ALL PASS`); process.exit(bad ? 1 : 0);
