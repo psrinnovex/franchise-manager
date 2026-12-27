@@ -18,7 +18,7 @@ def pick(p,sel,file,redraw):
 R="async()=>{const u=await import('./js/ui.js');u.render(true)}"; M="async()=>{const u=await import('./js/me.js');u.drawMe(true)}"
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    shot.URL=U+'owner'; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(800)
+    shot.URL=U+'owner'; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); shot.inside(o); o.wait_for_timeout(800)
     o.evaluate("location.hash='details'"); o.wait_for_timeout(400); pick(o,'label:has([data-ch=papersmany])','/tmp/papers/k1.jpg',R); ok('owner: a paper picked during a redraw is read',until(o,"document.querySelector('#dlg .pml')"),o.inner_text('body')[:200]); o.evaluate("document.querySelector('#dlg').close()")
     o.evaluate("location.hash='roster'"); o.wait_for_timeout(500); o.evaluate("async()=>{const u=await import('./js/ui.js');u.ui.store='x1';u.render(true)}"); pick(o,'label:has([data-rf="*"])','/tmp/papers/k.xlsx',R); ok('owner: a roster too',until(o,"document.querySelector('.rsup').innerText.includes('Read 1')"),o.inner_text('.rsup'))
     shot.URL=U+'staff'; s=page(b); s.wait_for_selector('#o-id'); s.fill('#o-id',psql(f"select login_id from members where staff_id='{ids['si']['id']}'")); s.fill('#o-pass','incharge-pass-1'); s.click('.mbtn'); s.wait_for_selector('.mhero h1',timeout=15000); s.wait_for_timeout(500)

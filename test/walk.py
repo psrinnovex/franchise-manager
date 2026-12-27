@@ -58,7 +58,7 @@ with sync_playwright() as pw:
         i,pwd=st['LM']; shot.URL=U+'owner'; m=page(b,W,844,dark=dark); m.wait_for_selector('#o-mail'); m.fill('#o-mail',i); m.fill('#o-pass',pwd); m.click('.mbtn'); m.wait_for_timeout(1500)
         if m.locator('text=Choose your own password').count(): m.fill('#o-pass','manager-pass-1'); m.click('.mbtn')
         elif m.locator('#o-pass').count(): m.fill('#o-pass','manager-pass-1'); m.click('.mbtn')
-        m.wait_for_selector('#nav:not([hidden])',timeout=20000); m.wait_for_timeout(900); P.append(m); owner(m,'m')
+        shot.inside(m); m.wait_for_timeout(900); P.append(m); owner(m,'m')
     if 's' in which: s=login(b,'staff',sid('si'),'incharge-pass-1'); P.append(s); staff(s,'s')
     if 'p' in which: k=login(b,'staff',sid('p'),'packer-pass-11'); P.append(k); staff(k,'p')
     for p in P: e=[x for x in p.errs if not re.search('ERR_|status of 4|status of 502|WebSocket|frame-ancestors',x)]; print('errors',e[:4])

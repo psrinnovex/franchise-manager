@@ -108,7 +108,7 @@ const soldNow = () => { const e = $('[data-sold]'); if (e) e.textContent = soldT
 
 /* ---------- typing ---------- */
 document.addEventListener('input', e => {
-  const k = e.target.dataset && e.target.dataset.dn; if (!k || !inStore()) return; const r = R(), v = plain({ v: e.target.value }).v; r.day[k] = e.target.value; if (inOut(r.date)) outFix(r.outb, r.date, k, v === '' ? null : C.has(v) ? Number(v) : v);
+  const k = e.target.dataset && e.target.dataset.dn; if (!k || !inStore()) return; const r = R(), v = plain({ v: e.target.value }).v; r.day[k] = e.target.value; if (inOut(r.date)) outFix(r.outb, r.date, k, v === '' ? null : C.has(v) ? C.kept(k, Number(v)) : v);
   typed(); clean(e.target); outAgain(); soldNow(); const d = $('[data-dsum]'); if (d) d.textContent = lossText(plain(r.day), T);
 });
 // The boxes of the two lists.

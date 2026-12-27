@@ -18,7 +18,7 @@ for a in [('Name','Units','Wrong bin')]+[(x['name'],str(820-i*30),str(i)) for i,
 im.save('/tmp/putaway.png')
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    shot.URL=U+'owner'; o=page(b,1200 if len(sys.argv)>1 else 390); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000)
+    shot.URL=U+'owner'; o=page(b,1200 if len(sys.argv)>1 else 390); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); shot.inside(o)
     shot.URL=U+'staff'; s=page(b); s.wait_for_selector('#o-id'); sid=psql(f"select login_id from members where staff_id='{ids['si']['id']}'"); s.fill('#o-id',sid); s.fill('#o-pass','incharge-pass-1'); s.click('.mbtn'); s.wait_for_selector('.mact',timeout=15000)
     k=page(b); k.wait_for_selector('#o-id'); k.fill('#o-id',psql(f"select login_id from members where staff_id='{ids['p']['id']}'")); k.fill('#o-pass','packer-pass-11'); k.click('.mbtn'); k.wait_for_selector('.mhero h1',timeout=15000); k.click('.mnav [data-v=score]'); k0=k.inner_text('#me')
     s.click('.mact [data-v=report]'); s.wait_for_selector('[data-m=repday]',timeout=8000); s.click('[data-m=repday] >> nth=1'); s.wait_for_selector('.mrow[data-p]',timeout=8000); snap(s,'r1')
@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     with k.expect_download(timeout=20000) as dl: k.click('[data-m=slip]')
     dl.value.save_as('/tmp/new/own-slip.pdf'); ok('own payslip downloads in the staff app',dl.value.suggested_filename.startswith('Payslip'),dl.value.suggested_filename)
     # manager
-    shot.URL=U+'owner'; m=page(b); m.wait_for_selector('#o-mail'); m.fill('#o-mail',LM[0]); m.fill('#o-pass',LM[1]); m.click('.mbtn'); m.wait_for_selector('text=Choose your own password',timeout=10000); m.fill('#o-pass','manager-pass-1'); m.click('.mbtn'); m.wait_for_selector('#nav:not([hidden])',timeout=20000); m.wait_for_timeout(1200); snap(m,'m1_today'); ok('manager has no Money tab','Money' not in m.inner_text('#nav') and 'Compare' in m.inner_text('#nav'))
+    shot.URL=U+'owner'; m=page(b); m.wait_for_selector('#o-mail'); m.fill('#o-mail',LM[0]); m.fill('#o-pass',LM[1]); m.click('.mbtn'); m.wait_for_selector('text=Choose your own password',timeout=10000); m.fill('#o-pass','manager-pass-1'); m.click('.mbtn'); shot.inside(m); m.wait_for_timeout(1200); snap(m,'m1_today'); ok('manager has no Money tab','Money' not in m.inner_text('#nav') and 'Compare' in m.inner_text('#nav'))
     seen=''
     for h in ('today','compare','report','staff','more','details','files','data','checks','bulkup','pays','money','prizes','rules','letters'): go(m,h); seen+=m.inner_text('#view'); snap(m,'m_'+h) if h in('compare','report','more','files','details','data','staff') else None
     ok('manager sees no salary, profit or other store',not re.search(r'Station Road|Market Street|profit so far|a month\b.*₹|₹1[4-9],\d00',seen),re.findall(r'.{30}(?:Station Road|₹1[4-9],\d00).{20}',seen)[:3])

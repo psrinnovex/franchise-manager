@@ -56,8 +56,8 @@ async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own =
       if (a && Object.values(a).some(Boolean)) { for (const n in a) if (a[n]) who[nameKey(n)] = a[n]; keep('sheet-who', who); R = Z.map(T => [T, zeptoPeople(T, list, who)]); }
     }
     for (const [T, x] of R) {
-      any = true; for (const { name, util, ...v } of x.rest) { const o = out.rest.find(q => nameKey(q.name) === nameKey(name)); o ? Object.assign(o, v) : out.rest.push({ name, ...v }); }
-      for (const id in x.people) { const { util, ...v } = x.people[id]; out.people[id] = { ...(out.people[id] || {}), a: 'P', ...v }; } x.odd.filter(k => !/\.util$/.test(k)).forEach(k => odd.add(k));
+      any = true; for (const { name, util, defPct, ...v } of x.rest) { const o = out.rest.find(q => nameKey(q.name) === nameKey(name)); o ? Object.assign(o, v) : out.rest.push({ name, ...v }); }
+      for (const id in x.people) { const { util, defPct, ...v } = x.people[id]; out.people[id] = { ...(out.people[id] || {}), a: 'P', ...v }; } x.odd.filter(k => !/\.(util|defPct)$/.test(k)).forEach(k => odd.add(k));
       const k = (out.kinds[T.kind] ??= { n: 0, sum: 0, total: null, skip: 0 }); k.n += T.rows.length; k.skip += x.skip.length; if (T.kind === 'putaway') { k.sum += T.sum || 0; if (T.total != null) k.total = T.total; }
     }
     const p = out.kinds.packer, q = out.kinds.putaway, nf = v => Number(v).toLocaleString('en-IN'); if (q && q.total != null && q.sum !== q.total) out.warn.push(t('zsum', { a: nf(q.sum), b: nf(q.total) })); else if (q && q.total == null) out.warn.push(t('znosum')); if (Z.some(T => T.kind === 'packer' && T.short)) out.warn.push(t('wshort'));

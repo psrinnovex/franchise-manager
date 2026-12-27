@@ -28,7 +28,7 @@ def book(name,rows):
     wb=openpyxl.Workbook(); [wb.active.append(r) for r in rows]; wb.save(f'{OUT}/{name}')
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    def owner(mail,pw_,dark=False): shot.URL=U+'owner'; o=page(b,dark=dark); o.wait_for_selector('#o-mail'); o.fill('#o-mail',mail); o.fill('#o-pass',pw_); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(900); return o
+    def owner(mail,pw_,dark=False): shot.URL=U+'owner'; o=page(b,dark=dark); o.wait_for_selector('#o-mail'); o.fill('#o-mail',mail); o.fill('#o-pass',pw_); o.click('.mbtn'); shot.inside(o); o.wait_for_timeout(900); return o
     print('--- owner'); o=owner('owner@test.in','a-long-password-1'); o.evaluate("async()=>{const u=await import('./js/ui.js');u.ui.store='x1'}"); o.evaluate("location.hash='staff'"); o.wait_for_timeout(500); snap(o,'a1_staff',False)
     ok('Staff has the way to the roster on top','Upload roster' in o.inner_text('.rsgo')); o.click('.rsgo'); o.wait_for_timeout(500); ok('it opens a box for each shift',[x.split(' ')[1] for x in state(o)]==SHIFTS and all('Not uploaded yet' in x for x in state(o)),state(o)); snap(o,'a2_empty',False)
     put(o,'*','Night.jpg','Morning.jpg','Evening.jpg'); ok('three photos at once are read',until(o,DONE)); ok('each photo goes to its own shift, in any order',[f'{len(sets[s])} found' in x for s,x in zip(SHIFTS,state(o))]==[True]*3,state(o)); snap(o,'a3_read')
