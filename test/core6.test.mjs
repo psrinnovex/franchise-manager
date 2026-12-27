@@ -22,9 +22,9 @@ ok('no missing days before it', C.daysMissing(D({ days: [day('2026-12-01', { a: 
 // ---- days that rest on the roster alone
 { const r = { 's1_2026-11-23': { storeId: 's1', week: '2026-11-23', p: { a: { '2026-11-24': 'Morning' } }, m: { a: { '2026-11-24': { a: 'P', t: 1 }, '2026-11-25': { a: 'O', t: 1 }, '2026-11-26': { a: 'P', t: 1 } } } } }, sp = { from: '2026-11-21', to: '2026-12-20' }, d = D({ rosters: r, days: [day('2026-11-26', { a: { a: 'A', z: 'A' } })] }, F);
   ok('are named, until the report has them', C.rosterOnly(d, 's1', sp), ['2026-11-24']); ok('nothing to say in a store without the report', C.rosterOnly(D({ rosters: r }), 's1', sp), []); const at = C.attendance(d, 'a', sp.from, sp.to); ok('the report wins over the roster', [at.P, at.O, at.A], [1, 1, 1]);
-  // ---- shift reports ask Attendance
+  // ---- what is known about a day before anyone marks it
   ok('Zepto’s report, the roster, a weekly off, nothing', ['2026-11-26', '2026-11-24', '2026-11-25', '2026-11-27'].map(x => C.knownMark(d, d.staff[0], x)), ['A', 'P', 'O', '']); ok('nothing known starts as present', C.firstMark(d, d.staff[0], '2026-11-27'), 'P'); }
-{ const d = D(), sh = { late: 1, orders: 90, people: { a: { a: 'P', items: 900, orders: 90 }, e: { a: 'P' } } }; ok('zero typed counts as a number', C.did({ a: 'P', items: 0 }), true); ok('people without a number are named', C.noNumbers(d, sh), ['e']); }
+{ ok('zero typed counts as a number', C.did({ a: 'P', items: 0 })); ok('a mark alone is no number', C.did({ a: 'P' }), false); }
 // ---- one day of salary is the base ÷ the real days from the 21st to the 20th
 { const c = C.mergeCfg({ ptOn: false, divisor: 'month' }), one = m => { const s = C.paySpan(c, m), d = D({ cfg: c, days: [day(C.addDays(s.from, 4), { a: { a: 'A', z: 'A' } })] }, F), r = C.payroll(d, 's1', m, null).rows.find(x => x.id === 'a'); return [C.datesIn(s).length, r.cut, r.net]; };
   ok('30, 31, 28 and 29 days', ['2026-12', '2027-01', '2027-03', '2028-03'].map(one), [[30, 500, 14500], [31, 484, 14516], [28, 536, 14464], [29, 517, 14483]]); }

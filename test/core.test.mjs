@@ -9,9 +9,9 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   D.staff = [['a', 'packer'], ['b', 'packer'], ['c', 'si'], ['d', 'putaway']].map(([id, team]) => ({ id, name: id, team, storeId: 'x', shift: 'Morning' }));
   const sh = { done: 1, late: 9, stockCounted: 200, stockWrong: 4, people: { a: { a: 'P', items: 960, orders: 50, defects: 0 }, b: { a: 'P', items: 720, orders: 40, defects: 2 }, c: { a: 'P' }, d: { a: 'P', units: 2000, binErrors: 4, latePct: 5 } } };
   const s = C.scoreShift(D, D.stores[0], 'Morning', sh), t = C.totals(D, D.stores[0], 'Morning', sh);
-  near(s.a.total, 100, .01); near(s.b.total, ((22.5 + 24) / 60) * 100, .01);   // wrong items give and take nothing
+  near(s.a.total, 100, .01); near(s.b.total, (40 - 5 * 2 / 720 * 1000) + 22.5 + 24, .01);
   assert.equal(t.items, 1680); assert.equal(t.orders, 90); near(t.ipp, 105, .01); near(t.ontime, 90, .01); near(t.per1000, 1.19, .01); near(t.mismatch, 2, .01);
-  near(s.c.total, ((15 + 20 * (0.5 + 0.8) / 2) / 35) * 100, .01);   // the incharge: IPP 15, store 20 (on time 90 against 95, stock 2% off)
+  near(s.c.total, ((25 * (1 - 1.190476 / 8) + 15 + 20 * (0.5 + 0.8) / 2) / 60) * 100, .01);   // the incharge: defects 25, IPP 15, store 20 (on time 90 against 95, stock 2% off)
   near(s.d.total, 30 + 25 + 30, .01); }
 
 // 2. Salary by hand: 18600 a month, 31-day month, 2 absent, 1 half day, 4 h overtime, PF and ESI on
@@ -48,7 +48,7 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   assert.equal(new Set(s.map(x => x.key)).size, s.length);
   for (const k in D.cfg.rules) D.cfg.rules[k].on = false; assert.equal(C.signals(D, now).length, 0); }
 
-// 5. Profit, ranking and the daily message of the sample stores
+// 5. Profit, prizes and the message of the day of the sample stores
 { const now = new Date(2026, 11, 24, 20, 45), D = sample(now);
   for (const s of D.stores) { const p = C.profit(D, s.id, '2026-12', '2026-12-24'); console.log(s.name, 'income', Math.round(p.income), 'costs', Math.round(p.costs), 'profit', Math.round(p.profit), 'proj', Math.round(p.projected), 'orders/day', Math.round(p.perDay), 'BE', p.breakEven, C.leaks(D, s.id, '2026-12-24').rows.map(r => `${r.name} ${Math.round(r.amount)}`).join('; ')); }
   const g = C.rank(D, { ...C.monthRange('2026-12', '2026-12-24') }); console.log(g.length, 'groups', g[0].rows.map(r => `${r.rank} ${r.name} ${r.avg.toFixed(1)} ${r.amount} ${r.why}`).join(' / '));

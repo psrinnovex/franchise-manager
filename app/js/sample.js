@@ -1,9 +1,8 @@
 // Made-up stores, staff and numbers, shown until real stores are added. Never saved.
-// `old` keeps them as reports of single shifts, as they were sent before. Only the tests of older weeks ask for that.
 import { lettersFields } from './letter.js';
-import { addDays, iso, toDate, mergeCfg, DEFAULT_SHIFTS, DEFAULT_CHECKS, monthOf, addMonths, weekStart, daysFrom, payMonth, STORE } from './core.js';
+import { STORE, dayReady, addDays, iso, toDate, mergeCfg, DEFAULT_SHIFTS, DEFAULT_CHECKS, monthOf, addMonths, weekStart, daysFrom, payMonth } from './core.js';
 
-export function sample(now, old) {
+export function sample(now) {
   let seed = 7;
   const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const near = (a, b) => a * (1 - b + 2 * b * r());
@@ -32,11 +31,10 @@ export function sample(now, old) {
   }
   const share = { Morning: 0.36, Evening: 0.5, Night: 0.14 };
   for (let date = start; date <= today; date = addDays(date, 1)) for (const s of S) {
-    const day = { id: `${s.id}_${date}`, storeId: s.id, date, shifts: {}, checks: {} }, wd = toDate(date).getDay(), busy = wd === 0 || wd === 6 ? 1.12 : 1;
+    const day = { id: `${s.id}_${date}`, storeId: s.id, date, shifts: {}, att: {}, checks: {} }, W = {}, N = { orders: 0, items: 0, late: 0, cancelled: 0 }, wd = toDate(date).getDay(), busy = wd === 0 || wd === 6 ? 1.12 : 1;
     for (const sh of DEFAULT_SHIFTS) {
       const end = toDate(date); end.setHours(sh.name === 'Morning' ? 15 : sh.name === 'Evening' ? 23 : 31);
       if (end > now) continue;
-      if (old && s.id === 's3' && date === addDays(today, -1) && sh.name === 'Evening') continue;   // one report left out, to show the reminder
       const team = D.staff.filter(p => p.storeId === s.id && p.shift === sh.name), ppl = {}, orders = Math.round(near(s.orders * share[sh.name] * busy, 0.05));
       team.forEach((p, i) => {
         const off = (toDate(date).getDate() + i) % 7 === 0;
@@ -49,17 +47,19 @@ export function sample(now, old) {
       pk.forEach((p, i) => {
         const half = ppl[p.id].a === 'H' ? 0.5 : 1, o = i === pk.length - 1 ? orders - made : Math.round((orders * skill[p.id] * half) / tot);
         made += o;
-        const items = Math.round(ipp * skill[p.id] * 8 * half);
-        Object.assign(ppl[p.id], { items, orders: o, defects: Math.round((items / 1000) * near(s.def, 0.9)) });
+        const own = Math.round(ipp * skill[p.id]); W[p.id] = { ipp: own, orders: o }; N.items += Math.round(own * 8 * half);
         if (r() < 0.02) ppl[p.id].ot = 2;
       });
-      team.filter(p => p.team === 'putaway' && 'PH'.includes(ppl[p.id].a)).forEach(p => Object.assign(ppl[p.id], { units: Math.round(near(1700 * skill[p.id], 0.08)), binErrors: Math.round(near(3, 0.9)), latePct: Math.round(near(4, 0.8)) }));
+      team.filter(p => p.team === 'putaway' && 'PH'.includes(ppl[p.id].a)).forEach(p => (W[p.id] = { units: Math.round(near(1700 * skill[p.id], 0.08)) }));
       const lateness = s.late * (slow < 0.9 ? 1.5 : 0.8);
-      day.shifts[sh.name] = { done: end.getTime(), people: ppl, orders, items: null, defects: null, late: Math.round((orders * near(lateness, 0.35)) / 100), cancelled: Math.round((orders * near(0.7, 0.5)) / 100), stockCounted: 400, stockWrong: Math.round(near(s.id === 's2' ? 9 : 4, 0.6)), stockLoss: Math.round(near(s.loss, 0.7) / 10) * 10, penalty: r() < (s.id === 's2' ? 0.14 : 0.04) ? 500 : 0 };
+      N.orders += orders; N.late += Math.round((orders * near(lateness, 0.35)) / 100); N.cancelled += Math.round((orders * near(0.7, 0.5)) / 100);
+      for (const id in ppl) { const a = ppl[id].a; day.att[id] = { a, p: { P: 1, H: 0.5 }[a] || 0, z: { P: 'P', H: 'HD', A: 'A', O: 'WO' }[a], h: a === 'P' ? 9 : a === 'H' ? 4.5 : null, w: null, ...(ppl[id].ot ? { ot: 2 } : {}) }; }
     }
+    // The store report of the day: Zepto's two lists and the numbers of the whole store. One is left out, to show the reminder.
+    if (dayReady(date, now) && N.orders && !(s.id === 's3' && date === addDays(today, -1))) day.shifts[STORE] = { done: toDate(addDays(date, 1)).setHours(7, 30), people: W, rest: [], n: { orders: N.orders, upo: Math.round((N.items / N.orders) * 100) / 100, rto: Math.round(N.orders * near(0.01, 0.6)), tdef: Math.round(near(s.def, 0.3) * 20) / 100, late: N.late, cancelled: N.cancelled, defLoss: Math.round(near(s.loss, 0.7) / 10) * 10, shrink: Math.round(near(s.loss * 0.6, 0.7) / 10) * 10, expired: Math.round(near(s.loss * 0.9, 0.7) / 10) * 10, damaged: Math.round(near(s.loss * 0.5, 0.7) / 10) * 10 } };
     const upto = date === today ? (now.getHours() >= 9 ? 9 : 0) : s.id === 's3' && date === addDays(today, -1) ? 8 : 12;
     DEFAULT_CHECKS.slice(0, upto).forEach(c => { day.checks[c.id] = { v: c.id === 'chiller' ? (s.id === 's2' && date === today ? 8 : 3 + Math.round(r() * 2) / 2) : c.id === 'freezer' ? -19 - Math.round(r() * 2) : true, t: toDate(date).setHours(9) }; });
-    if (Object.keys(day.shifts).length || upto) D.days.push(day);
+    if (Object.keys(day.shifts).length || Object.keys(day.att).length || upto) D.days.push(day);
   }
   const by = (s, sh, t, i) => D.staff.filter(p => p.storeId === s && p.shift === sh && p.team === t)[i];
   const w = (p, type, ago, note) => D.warnings.push({ id: `w${D.warnings.length + 1}`, staffId: p.id, type, date: addDays(today, -ago), note });
@@ -69,7 +69,7 @@ export function sample(now, old) {
   for (const s of S) { lic(s.id, 'Food licence fee (FSSAI)', s.id === 's2' ? 18 : 210); lic(s.id, 'Trade licence', s.id === 's1' ? 97 : 97); lic(s.id, 'Fire NOC', s.id === 's3' ? 52 : 300); lic(s.id, 'Pest control contract', s.id === 's1' ? 120 : 75); lic(s.id, 'Fire extinguisher refill', 160); lic(s.id, 'Weighing scale check', 240); }
   const lastWeek = addDays(weekStart(today), -7);
   for (const s of S) {
-    const od = D.days.filter(d => d.storeId === s.id && d.date >= lastWeek && d.date <= addDays(lastWeek, 6)).flatMap(d => Object.values(d.shifts)).reduce((t, x) => t + (x.orders || 0), 0), due = Math.max(od * D.money[s.id].perOrder, D.money[s.id].minimum * 7 / 31);
+    const od = D.days.filter(d => d.storeId === s.id && d.date >= lastWeek && d.date <= addDays(lastWeek, 6)).reduce((t, d) => t + (d.shifts[STORE] ? d.shifts[STORE].n.orders : 0), 0), due = Math.max(od * D.money[s.id].perOrder, D.money[s.id].minimum * 7 / 31);
     D.payouts.push({ id: `y${s.id}`, storeId: s.id, from: lastWeek, to: addDays(lastWeek, 6), received: Math.round(due * (s.id === 's1' ? 0.955 : 0.995)), deducted: Math.round(due * (s.id === 's1' ? 0 : 0.005)), date: addDays(lastWeek, 8) });
   }
   D.advances.push({ id: 'a1', staffId: by('s1', 'Morning', 'packer', 2).id, month: payMonth(null, today), amount: 3000, date: addDays(today, -8) });
@@ -84,19 +84,7 @@ export function sample(now, old) {
   D.notices.push({ id: 'n1', title: 'Stock count tonight', body: 'We are counting stock tonight at Lake Road. Morning team, please finish putaway before 2 pm.', to: { storeId: 's1' }, urgent: true, ts: T - 2 * H }, { id: 'n2', title: 'Well done, team', body: 'Fewest wrong items this month across all stores. Keep it up.', to: {}, art: 'trophy', ts: T - 26 * H }, { id: 'n3', title: 'New chiller rule', body: 'Close the chiller door each time. Write the temperature at the start of every shift.', to: {}, ts: T - 80 * H });
   D.staff.forEach((p, i) => { if (p.id !== ravi && i % 5) D.replies.push({ id: `rn${i}`, staffId: p.id, kind: 'read', ref: 'n2', data: {}, ts: T - 20 * H }); if (i % 4) D.replies.push({ id: `ro${i}`, staffId: p.id, kind: 'read', ref: 'n3', data: {}, ts: T - 60 * H }); });
   D.replies.push({ id: 'q1', staffId: who('s1', 'Evening', 'packer', 2), kind: 'request', data: { type: 'leave', from: addDays(today, 4), to: addDays(today, 5), text: 'Sister’s wedding in Mysuru' }, ts: T - 3 * H }, { id: 'q2', staffId: who('s3', 'Morning', 'putaway', 0), kind: 'request', data: { type: 'advance', amount: 2000, text: 'Medical bill' }, ts: T - 7 * H }, { id: 'q3', staffId: ravi, kind: 'request', data: { type: 'leave', from: addDays(today, -9), to: addDays(today, -9), text: 'Bank work', paid: true }, status: 'yes', answer: 'Approved. Come early the next day.', answeredAt: T - 10 * 24 * H, ts: T - 11 * 24 * H });
-  const lv = D.days.find(d => d.storeId === 's1' && d.date === addDays(today, -9)); if (lv && lv.shifts.Morning) lv.shifts.Morning.people[ravi] = { a: 'L' };
+  const lv = D.days.find(d => d.storeId === 's1' && d.date === addDays(today, -9)); if (lv && lv.att[ravi]) { lv.att[ravi] = { a: 'L', p: 0, z: 'L', h: null, w: null }; if (lv.shifts[STORE]) delete lv.shifts[STORE].people[ravi]; }
   D.tasks.push({ id: 't1', storeId: 's2', title: 'Move the top 30 items next to the packing table', due: today, done: false }, { id: 't2', storeId: 's1', title: 'Call the technician for the back door', due: addDays(today, 3), done: false });
-  if (!old) for (const d of D.days) wholeDay(d, S.find(s => s.id === d.storeId));
   return D;
-
-  // The report as it is sent now: one a day, for the whole store. Who came is in Attendance. The report of today comes tomorrow.
-  function wholeDay(d, s) {
-    const L = Object.values(d.shifts), all = L.flatMap(x => Object.entries(x.people)), t = k => L.reduce((a, x) => a + (x[k] || 0), 0); d.shifts = {}; if (!L.length) return;
-    d.att = Object.fromEntries(all.map(([id, m]) => [id, { a: m.a, ...(m.ot ? { ot: m.ot } : {}) }]));
-    const sent = toDate(addDays(d.date, 1)); sent.setHours(10); if (sent > now) return;
-    const people = Object.fromEntries(all.filter(([, m]) => m.items || m.units).map(([id, m]) => [id, m.items ? { ipp: Math.round(m.items / 8 / (m.a === 'H' ? 0.5 : 1)), orders: m.orders } : { units: m.units }])), packs = Object.values(people).filter(m => m.ipp), orders = t('orders'), two = v => Math.round(v * 100) / 100, loss = t('stockLoss');
-    // One store has its metrics of yesterday left out, to show the reminder.
-    const n = s.id === 's3' && d.date === addDays(today, -1) ? {} : { orders, upo: two(near(6.4, 0.05)), rto: Math.round(orders * near(0.004, 0.6)), sipp: Math.round(packs.reduce((a, m) => a + m.ipp, 0) / packs.length), tdef: two(near(s.def, 0.25)), ontime: Math.round((100 - (t('late') / orders) * 100) * 10) / 10, cancelled: t('cancelled'), defLoss: Math.round(loss * 0.4), shrink: 0 - Math.round(loss * 0.6) };
-    d.shifts[STORE] = { done: sent.getTime(), ok: sent.getTime(), by: { k: 'o' }, n, orders, people, rest: [] };
-  }
 }

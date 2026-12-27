@@ -15,9 +15,10 @@ const inShell = () => { try { return sessionStorage.getItem('fm-shell') === '1';
 export const firstShell = app => inShell() && !get(`fm-shell-${app}`);
 
 // `skip` are the kinds that this person has no screen for. They are not in the list, not counted, and they do not ring.
-export function phoneAlerts({ sb, call, app, uid, lang, changed, skip = [] }) {
-  const FLAG = `fm-alerts-${app}`, scope = `/${app}`, has = 'serviceWorker' in nav && 'PushManager' in window && 'Notification' in window; let on = false, android = 0, chrome = '', refused = false;
-  const flag = () => { try { return JSON.parse(get(FLAG) || 'null'); } catch { return null; } }, old = () => firstShell(app) && !(android && android < 13);
+// `app` is whose list it is, and `at` the app on this phone that rings. They differ for a store manager: the store's alerts ring in the Staff app.
+export function phoneAlerts({ sb, call, app, at = app, uid, lang, changed, skip = [] }) {
+  const FLAG = `fm-alerts-${at}`, scope = `/${at}`, has = 'serviceWorker' in nav && 'PushManager' in window && 'Notification' in window; let on = false, android = 0, chrome = '', refused = false;
+  const flag = () => { try { return JSON.parse(get(FLAG) || 'null'); } catch { return null; } }, old = () => firstShell(at) && !(android && android < 13);
   const me = { info: { fresh: 0, off: [], quiet: app === 'owner', phones: 0, rows: [] }, ios, busy: false };
   me.state = () => (ios && !full() ? 'home' : !has ? 'none' : on && Notification.permission === 'granted' ? 'on' : old() ? 'update' : Notification.permission === 'denied' || refused ? 'blocked' : 'off');
   const worker = async () => { const r = (await nav.serviceWorker.getRegistration(scope)) || null; const ok = r && new URL(r.scope).pathname === scope ? r : await nav.serviceWorker.register('/sw.js', { scope }); if (ok.active) return ok; const w = ok.installing || ok.waiting; await new Promise(res => { if (!w || w.state === 'activated') return res(); w.addEventListener('statechange', () => w.state === 'activated' && res()); setTimeout(res, 8000); }); return ok; };
@@ -25,13 +26,13 @@ export function phoneAlerts({ sb, call, app, uid, lang, changed, skip = [] }) {
   async function join() {
     const r = await call({ do: 'push-key' }, 'alerts'); if (!r.ok) return false; const w = await worker(); let s = await w.pushManager.getSubscription(); if (s && !same(s, r.key)) { await s.unsubscribe(); s = null; }
     s ||= await w.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(r.key) }); const j = s.toJSON();
-    const { error } = await sb.rpc('push_on', { ap: app, q: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: String(lang()) } }); if (error) { console.warn(error); return false; }
+    const { error } = await sb.rpc('push_on', { ap: at, q: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: String(lang()) } }); if (error) { console.warn(error); return false; }
     put(FLAG, JSON.stringify({ u: uid, l: lang(), t: Date.now(), e: j.endpoint })); on = true; return true;
   }
   // Only from a tap: phones show their question only then.
   me.on = async () => { if (me.busy) return ''; me.busy = true; try { const p = await Notification.requestPermission(); if (p !== 'granted') { refused = p === 'denied'; return me.state(); } refused = false; const ok = await join(); if (ok) await me.load(); return ok ? 'on' : 'net'; } catch (e) { console.warn(e); return Notification.permission === 'granted' ? 'net' : me.state(); } finally { me.busy = false; changed(); } };
-  me.off = async () => { const f = flag(); put(FLAG, null); on = false; try { const w = await nav.serviceWorker.getRegistration(scope), s = w && (await w.pushManager.getSubscription()), e = (s && s.endpoint) || (f && f.e); if (e) await sb.rpc('push_off', { ap: app, e }).then(() => {}, () => {}); if (s) await s.unsubscribe().catch(() => {}); } catch (e) { console.warn(e); } changed(); };
-  me.load = async () => { const { data, error } = await sb.rpc('alert_list', { ap: app }); if (error || !data) return false; const was = JSON.stringify(me.info); const rows = (data.rows || []).filter(x => !skip.includes(x.cat)); me.info = { ...data, rows, fresh: skip.length ? rows.filter(x => !x.read).length : data.fresh }; if (nav.setAppBadge && app === 'owner') (me.info.fresh ? nav.setAppBadge(me.info.fresh) : nav.clearAppBadge()).catch(() => {}); if (JSON.stringify(me.info) !== was) changed(); return true; };
+  me.off = async () => { const f = flag(); put(FLAG, null); on = false; try { const w = await nav.serviceWorker.getRegistration(scope), s = w && (await w.pushManager.getSubscription()), e = (s && s.endpoint) || (f && f.e); if (e) await sb.rpc('push_off', { ap: at, e }).then(() => {}, () => {}); if (s) await s.unsubscribe().catch(() => {}); } catch (e) { console.warn(e); } changed(); };
+  me.load = async () => { const { data, error } = await sb.rpc('alert_list', { ap: app }); if (error || !data) return false; const was = JSON.stringify(me.info); const rows = (data.rows || []).filter(x => !skip.includes(x.cat)); me.info = { ...data, rows, fresh: skip.length ? rows.filter(x => !x.read).length : data.fresh }; if (nav.setAppBadge && at === 'owner') (me.info.fresh ? nav.setAppBadge(me.info.fresh) : nav.clearAppBadge()).catch(() => {}); if (JSON.stringify(me.info) !== was) changed(); return true; };
   me.set = async (off, quiet) => { const was = me.info; me.info = { ...was, off, quiet }; changed(); const { error } = await sb.rpc('alert_set', { ap: app, o: off, q: quiet }); if (error) { me.info = was; changed(); } return !error; };
   me.read = async (one, upto) => { const F = me.info.rows; me.info = { ...me.info, rows: F.map(x => (x.id === one || (!one && x.id <= upto) ? { ...x, read: true } : x)) }; me.info.fresh = me.info.rows.filter(x => !x.read).length; changed(); await sb.rpc('alert_read', { ap: app, upto: upto || 0, ...(one ? { one } : {}) }).then(() => {}, () => {}); };
   // After a test the page says how far it got: `wait`, `came` (this phone has it and handed it to Android), `bad` (the phone refused to show it) or `late`.

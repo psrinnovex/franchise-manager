@@ -18,7 +18,7 @@ self.addEventListener('push', e => {
     for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ fm: 'alert', came: 1, bad });   // an open page then says that it reached the phone
   })());
 });
-// A tap opens the right screen. If the app is on the screen already it goes there, otherwise it is opened.
+// A tap opens the right screen. What it opens may say m: 1, then the Staff app shows the store to its manager. If the app is on the screen already it goes there, otherwise it is opened.
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const { go, app } = e.notification.data || {}, page = `/${app === 'owner' ? 'owner' : 'staff'}`, url = page + (go ? `#go=${encodeURIComponent(JSON.stringify(go))}` : '');
   e.waitUntil((async () => {

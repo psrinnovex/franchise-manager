@@ -5,15 +5,15 @@ import { strip } from './proof.js';
 import { clock } from './letter.js';
 
 // The names as they are on Zepto's screen, so that a person can compare them.
-export const OWNNAME = { orders: 'c_orders', ipp: 'c_ipp' };
-const LOOK = { wait: '', same: 'good', part: 'watch', diff: 'fix', none: 'fix' }, SORT = ['diff', 'none', 'part', 'wait', 'same'], nf = v => (Math.round(v * 100) / 100).toLocaleString('en-IN');
+export const OWNNAME = { orders: 'c_orders', ipp: 'c_ipp', defects: 'own_defects', defPct: 'own_defPct' };
+const LOOK = { wait: '', same: 'good', part: 'watch', diff: 'fix', none: 'fix' }, SORT = ['diff', 'none', 'part', 'wait', 'same'], nf = v => (Math.round(v * 100) / 100).toLocaleString('en-IN'), show = (k, v) => `${nf(v)}${k === 'defPct' ? '%' : ''}`;
 export const ownChip = (st, t) => `<span class="lgs ${LOOK[st]}">${st === 'same' ? ic('ok') : ''}${t('own_' + st)}</span>`;
 // Why a screen can hold less than the report, or what the result means for the person.
 export const ownWhy = (r, t) => t(r.st === 'part' ? `ownx_${r.why}` : `ownx_${r.st}`);
-// The two numbers, and next to them what the report has.
+// The four numbers, and next to them what the report has.
 export function ownTable(r, t) {
   const rep = Object.fromEntries(r.rows.map(x => [x[0], x])), two = r.rows.length > 0;
-  return `<table class="owt"><thead><tr><th></th><th>${t('ownmine')}</th>${two ? `<th>${t('ownrep')}</th>` : ''}</tr></thead><tbody>${C.OWN.map(k => { const x = rep[k], off = x && x[3] === 'diff'; return `<tr${off ? ` class="${r.st === 'part' ? 'watch' : 'fix'}"` : ''}><th scope="row">${t(OWNNAME[k])}</th><td>${nf(r.v[k])}</td>${two ? `<td>${x ? nf(x[2]) : '–'}</td>` : ''}</tr>`; }).join('')}</tbody></table>`;
+  return `<table class="owt"><thead><tr><th></th><th>${t('ownmine')}</th>${two ? `<th>${t('ownrep')}</th>` : ''}</tr></thead><tbody>${C.OWN.map(k => { const x = rep[k], off = x && x[3] === 'diff'; return `<tr${off ? ` class="${r.st === 'part' ? 'watch' : 'fix'}"` : ''}><th scope="row">${t(OWNNAME[k]).replace(/ %/, '')}</th><td>${show(k, r.v[k])}</td>${two ? `<td>${x ? show(k, x[2]) : '–'}</td>` : ''}</tr>`; }).join('')}</tbody></table>`;
 }
 export const ownPhotos = (n, where, act) => (n ? strip(Array.from({ length: n }, () => ({ t: 'image/jpeg', p: 'x.jpg' })), { area: 'self', ...where }, act) : '');
 /* Everyone's screenshots of one shift or of the whole store, for the shift incharge and the owner. list: from ownList. pick(id): that person's numbers in a report that is not sent yet.

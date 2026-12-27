@@ -29,7 +29,7 @@ export const outFiles = (o, d) => outProof(o, d).map(i => { const f = o.photos[i
 // The files that were just picked, as proof of the day on the screen. Those that do not have this day, or were not used, are left out. x: what intake gave.
 export const proofNow = (files, x, d) => files.flatMap((f, i) => { const m = (x.days || []).find(q => q.file === i); return (x.bad || []).includes(i) || (m && !Object.keys(m.days[d] || {}).length) ? [] : [m && m.of ? m.of(d) : f]; });
 // What a person typed for a number of a day: null when it cannot be right.
-export const goodNum = (k, v) => C.has(v) && (C.num(v) >= 0 || C.UNDER0.includes(k) || C.MINUS.includes(k));
+export const goodNum = (k, v) => C.has(v) && (C.num(v) >= 0 || C.UNDER0.includes(k));
 export const numName = (k, cfg, t) => { const x = C.dayNums(cfg).find(q => q[0] === k); return x ? (x[1] === 'own' ? x[3] : t(`d_${k}`)) : k; };
 /* The numbers that are not clear, each with its small picture. L: [[day, key], ...], act: the attribute of a button, ic: the icons, dt: how a day is written. */
 export function outCheck(o, L, { t, act, ic, dt, cfg }) {
