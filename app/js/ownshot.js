@@ -38,6 +38,6 @@ export async function readShot(file, step, news = null) {
   try {
     const pic = await S.drawnPicture(file), r = await thorPhoto(pic, (c, s, o) => S.readCanvas(c, s, o), step); if (!r) return null;
     // The part with the numbers, large enough to compare with the boxes.
-    const [x, y, w, h] = r.part, k = Math.min(1, 900 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(pic, x, y, w, h, 0, 0, c.width, c.height); return { ...r, part: c.toDataURL('image/jpeg', 0.85) };
+    const [x, y, w, h] = r.part, k = Math.min(1, 900 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(r.pic, x, y, w, h, 0, 0, c.width, c.height); return { v: r.v, odd: r.odd, rt: r.rt, part: c.toDataURL('image/jpeg', 0.85) };
   } finally { readerNews(null); }
 }

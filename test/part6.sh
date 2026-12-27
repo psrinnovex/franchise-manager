@@ -9,7 +9,7 @@ fr; for t in new.py new2.py many.py; do go $t; done
 fr; for t in new.py new2.py attend.py; do go $t; done
 fr; for t in new.py new2.py attack7.mjs roster.py; do go $t; done
 fr; for t in new.py new2.py new8.py; do go $t; done
-fr; for t in new.py new2.py attack8.mjs rosterdays.py readphotos.py readweek.py rosterweek.py readlist.py readbill.py; do go $t; done
+fr; for t in new.py new2.py attack8.mjs rosterdays.py readphotos.py readweek.py rosterweek.py readlist.py readbill.py readthor.py; do go $t; done
 fr; for t in new.py new2.py new7.py; do go $t; done
 fr; for t in new.py new2.py new9.py; do go $t; done
 fr; for t in new.py new2.py zepto.py readzepto.py; do go $t; done
