@@ -142,7 +142,7 @@ const only = () => {
   // A choice that is itself hidden does not count.
   document.querySelectorAll('#dlg [data-off-k]').forEach(e => { const x = $(`#f-${e.dataset.offK}`); e.hidden = !!x && !x.closest('[data-on-k][hidden]') && e.dataset.offV.split('|').includes(x.value); });
 };
-document.addEventListener('change', e => { if (!e.target.closest('#dlg .g2')) return; $('#ferr').hidden = true; $('#dlg .foot .main').textContent = okText; only(); const f = fields.find(x => x.say && e.target.id === `f-${x.k}`); if (f) $(`#fs-${f.k}`).textContent = f.say(e.target.value); });
+document.addEventListener('change', e => { if (!e.target.closest('#dlg .g2')) return; const ok = $('#dlg [data-do=formok]'); if (ok) { $('#ferr').hidden = true; ok.textContent = okText; } only(); const f = fields.find(x => x.say && e.target.id === `f-${x.k}`); if (f) $(`#fs-${f.k}`).textContent = f.say(e.target.value); });
 // The button saves directly, so a dialog works the same in every viewer. A form can also answer {ask, ok, more}: a question that is answered with a second tap, on a button that then says `ok`.
 let saving = false;
 A.formok = async () => {
