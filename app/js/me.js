@@ -468,7 +468,7 @@ const ACT = {
 };
 const keepAsk = () => { const a = root.querySelector('#h-text'), b = root.querySelector('#h-priv'); if (a) H.words = a.value; if (b) H.priv = b.checked; };
 export function openMe(el, tools) {
-  root = el; ({ esc, toast, ic } = tools); onExit = tools.exit; Object.assign(S, { view: tools.view || 'home', seen: null, key: null, form: null, ink: [], month: 0, chk: null, cmp: null, eyes: false }); Object.assign(R, { sheet: null, dirty: false, err: '' });
+  root = el; ({ esc, toast, ic } = tools); onExit = tools.exit; Object.assign(S, { view: tools.view || 'home', seen: null, key: null, form: null, ink: [], month: 0, chk: null, cmp: null, eyes: false });
   if (!el.dataset.on) {
     el.dataset.on = 1;
     el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b && ACT[b.dataset.m]) ACT[b.dataset.m](b); });
