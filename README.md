@@ -20,7 +20,7 @@ An owner or the store's manager adds a person (Staff, People, Add one or Add man
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
-- Salary: everyone gets the whole amount that was typed for them. An absence takes something off: that day’s base pay (half for a half day) and the attendance bonus of the month. A day that nobody marked is not paid. PF, ESI, professional tax, monthly cuts and one-time cuts are not taken unless an owner turns on **Take off anything else** in Scoring and pay rules (`cfg.cuts`). An advance is taken back, because it is money already given. Months that were closed before keep their numbers.
+- Salary: everyone gets the whole amount that was typed for them. An absence takes something off: that day’s base pay (half for a half day) and the attendance bonus of the month. A shift incharge on our payroll keeps that bonus. A day that nobody marked is not paid. PF, ESI, professional tax, monthly cuts and one-time cuts are not taken unless an owner turns on **Take off anything else** in Scoring and pay rules (`cfg.cuts`). An advance is taken back, because it is money already given. Months that were closed before keep their numbers.
 
 Each person's page has the mobile number, copy buttons for the Staff ID and the first password, and a WhatsApp button. It opens the owner's own WhatsApp on that person's chat with the message written; the owner taps send. WhatsApp links cannot carry a file, so the message has the link to `/store-staff.apk`. Put the signed Staff app in `online/web/store-staff.apk`; `online/build.sh` copies it to the site. Without that file the message has the web link only.
 
@@ -106,6 +106,12 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - `payrollRow` in `core.js` works it out: `unmarked` is the number of days, `un` the base pay and `unAtt` the part of the bonus that are not paid. `slipLines` shows them on one line. A month that was closed before has no `un` and keeps its numbers.
 - The Salary page names who has such days and how much it is (`blanks` in `ui.js`, `noMarks` in `core.js`), and Close the month says it again. In the running month, days that Zepto's report does not have yet are added when it is uploaded.
 - `test/nomark.test.mjs` checks this. In the other checks `test/present.mjs` marks the days that a check is not about.
+
+## The bonus of a shift incharge
+- A shift incharge on our payroll keeps the attendance bonus, since 28 December 2026, as the owner asked. An absence, a leave that is not paid or a day without a mark takes only the pay of that day. Everyone else loses the bonus in a month with an absence, as before. That includes a store manager who is not in the team of shift incharges.
+- Someone without a single day of work or paid leave in the month gets no bonus. Part of a month (joined, left, or moved to or from Zepto's payroll) has its part of the bonus.
+- `keepsBonus` in `core.js` says who it is, and `payrollRow` uses it. The person's own app gets `terms.keep` and shows `dayrulesi`. A new offer letter has the bonus without the condition (`attname` in `letter.js`); a letter that was made before keeps its words.
+- `test/sibonus.test.mjs` checks this.
 
 ## Paid leave
 - Everyone has `leaveMonth` (1) paid leave in each salary month, from the month the store's salary counts from, or the month they joined. One that is not used is kept for the months after, without an end. More, Rules, Salary has the number.

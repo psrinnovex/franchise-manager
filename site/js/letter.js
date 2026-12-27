@@ -16,13 +16,14 @@ export function lettersFields(D, s, own = {}, today) {
   const f = {
     title: s.title || (s.parentOf === 'D' || s.parentOf === 'W' || s.gender === 'F' ? 'Ms.' : 'Mr.'), name: s.name, parent: s.parent ? `${C.REL[s.parentOf] || 'S/o'} ${s.parent}` : '', address: s.address || '', phone: s.phone || '',
     designation: s.job || (C.isManager(D, s) ? C.jobOf(D, s) : JOB_OF[s.team]), reporting: set.reporting, date: dmy(today), ref: '', interview: '', joining: dmy(s.joined), reportTime: s.shift ? time(sh.start) : set.reportTime, lastDate: s.joined ? dmy(C.addDays(s.joined, 7)) : '',
-    probation: set.probation, extend: set.extend, basic: amt ? rs(amt - att) : '', attbonus: att ? rs(att) : '', gross: amt ? rs(amt) : '', incentive: set.incentive, payDay: C.ordinal(D.cfg.payDay), shift: s.shift ? `${sh.name}, ${time(sh.start)} to ${time(sh.end)}` : 'as given in the roster', hours: set.hours, break: set.break, days: set.days, off: C.has(s.off) && s.off !== '' ? WD[C.num(s.off)] : 'by roster',
+    probation: set.probation, extend: set.extend, basic: amt ? rs(amt - att) : '', attbonus: att ? rs(att) : '', ...(att && C.keepsBonus(s) ? { attname: 'Attendance Bonus' } : {}), gross: amt ? rs(amt) : '', incentive: set.incentive, payDay: C.ordinal(D.cfg.payDay), shift: s.shift ? `${sh.name}, ${time(sh.start)} to ${time(sh.end)}` : 'as given in the roster', hours: set.hours, break: set.break, days: set.days, off: C.has(s.off) && s.off !== '' ? WD[C.num(s.off)] : 'by roster',
     casual: set.casual, earned: set.earned, absent: set.absent, notice1: set.notice1, notice2: set.notice2, owner: C.employer(D, s.storeId).owner || set.owner, court: set.court, branch: sl.branch || st.name || '', branchAddress: sl.address || '', city: sl.city || 'Bengaluru', pin: sl.pin || '', sealed: '',
   };
   for (const k in own) if (own[k] !== undefined && own[k] !== '') f[k] = own[k];
   f.first = (own.first || f.name || '').split(' ')[0]; if (!f.interview) f.interview = f.date;
   return f;
 }
+// A shift incharge keeps the bonus, so that letter has no condition on it (`attname`). A letter that was made before keeps its words.
 const ATT = 'Attendance Bonus (not earned in a month with an absence)';
 export const missing = f => NEED.filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
 const put = (t, f, blank) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => (k === 'sealed' ? '' : String(f[k] ?? '').trim() || blank(k)));
@@ -32,7 +33,7 @@ export function letterHTML(f, esc, done) {
   const cell = t => esc(put(t, f, () => '\u0001')).replace(/\u0001/g, '<mark>to fill</mark>'), run = r => r.map(([t, b]) => (b ? `<b>${cell(t)}</b>` : cell(t))).join('');
   let h = '', li = false;
   for (const [k, v0] of TEXT) {
-    const v = k === 't' ? v0.flatMap(r => (r[1] === '{{incentive}}' && f.attbonus ? [[ATT, '{{attbonus}}'], r] : [r])) : v0;
+    const v = k === 't' ? v0.flatMap(r => (r[1] === '{{incentive}}' && f.attbonus ? [[f.attname || ATT, '{{attbonus}}'], r] : [r])) : v0;
     if (k === 'li' && !li) { h += '<ul>'; li = true; } if (k !== 'li' && li) { h += '</ul>'; li = false; }
     if (k === 't') h += `<table>${v.map((r, i) => `<tr>${r.map((c, j) => `<${i ? 'td' : 'th'}${j ? ' class="n"' : ''}>${cell(c)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
     else if (k === 'li') h += `<li>${run(v)}</li>`;
@@ -48,7 +49,7 @@ export async function letterDocx(f, done) {
   const x = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
   const safe = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, x(v)]));
   let w = strFromU8(z['word/document.xml']);
-  if (f.attbonus) { const i = w.indexOf('{{incentive}}'), a = w.lastIndexOf('<w:tr ', i), e = w.indexOf('</w:tr>', i) + 7, row = w.slice(a, e); w = w.slice(0, a) + row.replace('Performance Incentive (if applicable)', ATT).replace('{{incentive}}', '{{attbonus}}').replace(/ w14:(paraId|textId)="[^"]*"/g, '') + w.slice(a); }
+  if (f.attbonus) { const i = w.indexOf('{{incentive}}'), a = w.lastIndexOf('<w:tr ', i), e = w.indexOf('</w:tr>', i) + 7, row = w.slice(a, e); w = w.slice(0, a) + row.replace('Performance Incentive (if applicable)', f.attname ? '{{attname}}' : ATT).replace('{{incentive}}', '{{attbonus}}').replace(/ w14:(paraId|textId)="[^"]*"/g, '') + w.slice(a); }
   let d = put(w, safe, () => '____________');
   if (done) d = d.replace(/Signature: _{5,}/, `Signature: ${done.paper ? 'Signed on paper' : 'Accepted in the staff app'}`).replace(/Date: _{5,}/, `Date: ${x(done.when)}`).replace(/Place: _{5,}/, `Place: ${x(f.city)}`);
   z['word/document.xml'] = strToU8(d);
