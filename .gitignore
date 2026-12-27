@@ -5,3 +5,4 @@ online/dist/
 online/postgrest
 .wrangler/
 test/published/
+__pycache__/
