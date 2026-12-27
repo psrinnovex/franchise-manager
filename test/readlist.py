@@ -1,13 +1,13 @@
 # Photos of staff lists made in Excel, with made-up people, clear and damaged, read in a real browser: names, work, mobile numbers, pay, dates and bank numbers.
-# A number that is wrong and not left out must be 0.   python3 readlist.py [old] [names]
+# A number that is wrong and not left out must be 0.   python3 readlist.py [old] [names]     SEED=5 makes other people
 import sys, json, os, random, datetime, threading, http.server
 from concurrent.futures import ProcessPoolExecutor
 import mkweek as W, mksheet as M
 from PIL import Image
 import numpy as np, cv2
-HERE=os.path.dirname(os.path.abspath(__file__)); APP=os.environ.get('APPDIR') or HERE+'/../app'; OUT='/tmp/mkl'; os.makedirs(OUT,exist_ok=True); HOW=['clean','small','blur','photo','dark','tilted']
+HERE=os.path.dirname(os.path.abspath(__file__)); APP=os.environ.get('APPDIR') or HERE+'/../app'; SEED=int(os.environ.get('SEED') or 11); OUT='/tmp/mkl'+('' if SEED==11 else str(SEED)); os.makedirs(OUT,exist_ok=True); HOW=['clean','small','blur','photo','dark','tilted']
 def make():
-    R=random.Random(11); FN='Tarun Meghana Kiranmai Farhan Harish Bhavna Shravani Yamini Raghav Indu Umesh Omkar Pallavi Lohith Jeevan Dinesh Chaitra Vandana Zubair Gowri'.split(); LN='Nayak Tudu Khatun Lakra Boro Mahato Mondal Oraon Das Behera Munda Sharma Gouda Shaikh Kullu Hegde Barua'.split(); K={}
+    R=random.Random(SEED); FN='Tarun Meghana Kiranmai Farhan Harish Bhavna Shravani Yamini Raghav Indu Umesh Omkar Pallavi Lohith Jeevan Dinesh Chaitra Vandana Zubair Gowri'.split(); LN='Nayak Tudu Khatun Lakra Boro Mahato Mondal Oraon Das Behera Munda Sharma Gouda Shaikh Kullu Hegde Barua'.split(); K={}
     def P(n): 
         o=[]
         for i in range(n): o.append({'name':f'{FN[(i*7+n)%20]} {R.choice(LN)}','team':R.choice(['packer','putaway']),'phone':R.choice('6789')+''.join(R.choice('0123456789') for _ in range(9)),'pay':R.randrange(140,260)*100,'joined':f'2026-{R.randrange(1,12):02d}-{R.randrange(1,29):02d}','code':f'EMP{R.randrange(10**6,2*10**6):07d}','acct':''.join(R.choice('0123456789') for _ in range(R.choice([11,14,12]))),'ifsc':R.choice(['SBIN','HDFC','KKBK','CNRB'])+'0'+''.join(R.choice('0123456789') for _ in range(6))})
