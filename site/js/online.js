@@ -80,12 +80,22 @@ async function joining() {
   door('letter', '…', ''); const r = await join({});
   if (r.role === 'owner' && app === 'staff') return location.replace(`/owner#join=${code}`);
   if (r.role === 'owner') {
-    door('crate', 'Set up your owner login', `<form class="mform msec"><p>Choose the email and password you will log in with. Do not use a password from another app.</p><label>Email<input id="o-mail" type="email" autocomplete="username" required></label><label>New password, 10 letters or more<input id="o-pass" type="password" autocomplete="new-password" minlength="10" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Create my login</button></form>`);
-    root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const x = await join({ email: $('#o-mail').value, password: $('#o-pass').value }); if (x.ok) return enter(); busy(b, false); say({ email: 'Check the email address.', short: 'Use a longer or less common password.', taken: 'This email already has a login. Use another one.', old: 'This link has been used or is too old.', net: 'No internet. Check it and try again.' }[x.error] || 'It did not work. Try again in a minute.'); };
-    return;
+    const what = (r.names || []).length ? r.names.map(esc).join(' and ') : 'every store', s = (await sb.auth.getSession()).data.session, me = s && (await sb.from('members').select('role,main').eq('user_id', s.user.id).maybeSingle()).data;
+    // Already logged in as an owner on this phone: one tap adds the store to the same login. The main account made the link for somebody else.
+    if (me && me.role === 'owner') {
+      const mail = `<b style="overflow-wrap:anywhere">${esc(s.user.email || '')}</b>`;
+      door('crate', me.main ? 'This link is for another owner' : `Add ${what}`, `<section class="msec"><p>${me.main ? `You are logged in as the main account, ${mail}. Send the link to the new owner and let them open it on their own phone. It works once.` : `It is added to the login you have, ${mail}. Your email and password stay the same, and you switch between your stores at the top of the app.`}</p><p class="merr" id="m-err" role="alert"></p><button class="mbtn" id="o-yes">${me.main ? 'Back to my app' : 'Add it to my login'}</button><button class="mbtn ghost" id="o-new">Use another login</button></section>`);
+      $('#o-new').onclick = () => setUp(what); $('#o-yes').onclick = async () => { if (me.main) return enter(); const b = $('#o-yes'); busy(b, true); const x = await join({ add: 1 }); if (x.ok) return enter(); busy(b, false); say({ have: 'You have this already. Log in as usual.', old: 'This link has been used or is too old.', locked: 'This link is locked. Ask for a new one.', net: 'No internet. Check it and try again.' }[x.error] || 'It did not work. Try again in a minute.'); if (x.error === 'have') { b.textContent = 'Open the app'; b.onclick = enter; } };
+      return;
+    }
+    return setUp(what);
   }
   if ((await sb.auth.getSession()).data.session) return enter();
   const net = r.error === 'net' || r.error === 'busy'; door('crate', 'Owner login', `<section><p class="mtip" style="margin-inline:0">${net ? 'No internet. Check it and try again.' : 'This link has been used or is too old.'}</p><button class="mbtn" id="o-again">${net ? 'Try again' : 'Log in'}</button></section>`); $('#o-again').onclick = net ? joining : welcome;
+}
+function setUp(what) {
+    door('crate', 'Set up your owner login', `<form class="mform msec"><p>For <b>${what}</b>. Choose the email and password you will log in with. Do not use a password from another app.</p><p class="note" style="margin:0">Do you have an owner login here already? Type the same email and password. The store is added to it, and you keep one login.</p><label>Email<input id="o-mail" type="email" autocomplete="username" required></label><label>New password, 10 letters or more<input id="o-pass" type="password" autocomplete="new-password" minlength="10" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Create my login</button></form>`);
+    root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const x = await join({ email: $('#o-mail').value, password: $('#o-pass').value }); if (x.ok) return enter(); busy(b, false); say({ email: 'Check the email address.', short: 'Use a longer or less common password.', taken: 'This email has a login already. Type the password of that login, and the store is added to it.', locked: 'Too many wrong passwords. Ask for a new link.', old: 'This link has been used or is too old.', net: 'No internet. Check it and try again.' }[x.error] || 'It did not work. Try again in a minute.'); };
 }
 // The phone's own "install" offer. It becomes a button inside the app, and goes away once the app is installed.
 let offer = null, repaint = () => {}; const install = { can: () => !!offer, go: async () => { const o = offer; if (!o) return; offer = null; o.prompt(); await o.userChoice.catch(() => {}); repaint(); } };

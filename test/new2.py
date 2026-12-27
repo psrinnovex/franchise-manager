@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     go(o,'today'); o.wait_for_selector('text=to check',timeout=10000); go(o,'check'); o.wait_for_selector('.pf img',timeout=15000); snap(o,'c1_check'); o.click('.pf >> nth=1'); o.wait_for_selector('.pfbig img'); o.wait_for_timeout(600); snap(o,'c2_proof',False); o.click('#dlg [data-c]'); o.click('[data-do=repok]'); o.wait_for_selector('text=Every report is checked',timeout=8000); ok('owner sees the proof and marks it right',True)
     s.click('[data-m=repday] >> nth=1'); s.wait_for_selector('text=The owner has checked',timeout=8000); ok('after that the incharge cannot change it',True); snap(s,'r7_locked')
     # downloads
-    go(o,'files'); o.select_option('#fl-store','x1') if o.locator('#fl-store').count() else None; o.wait_for_timeout(200)
+    go(o,'files'); o.click('#stbar [data-v=x1]') if o.locator('#stbar [data-v=x1]').count() else None; o.wait_for_timeout(200)
     for kk,h in [('month','xlsx'),('month','pdf'),('shifts','xlsx'),('attend','xlsx'),('attend','pdf'),('scores','xlsx'),('salary','xlsx'),('salary','pdf'),('slips','pdf'),('staff','xlsx'),('details','xlsx'),('bank','xlsx')]:
         sel=f"[data-do=file][data-k={kk}]"+('[data-h=pdf]' if h=='pdf' else ':not([data-h])')
         o.wait_for_timeout(1100) # Chrome drops the 11th of a very fast burst

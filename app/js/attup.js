@@ -2,7 +2,7 @@
 import * as C from './core.js';
 import { box, put, newId, saveDay, needMonth } from './data.js';
 import { readAtt, planAtt } from './readatt.js';
-import { V, A, ui, esc, ic, day, stores, oneStore, empty, form, open, close, go, render, save, toast, today, opt, hint, plural, paged, team, leaveText } from './ui.js';
+import { V, A, ui, esc, ic, day, stores, oneStore, empty, form, open, close, go, render, save, toast, today, opt, hint, plural, paged, team, leaveText, STORE } from './ui.js';
 
 let M = null;   // {store, name, R: what was read, only: the store in the file, who: chosen by hand, add: {row key: add this person}, date: {staff id: use the date in the report}, busy}
 const ppl = n => plural(n, 'person').replace('persons', 'people'), long = d => day(d, { day: 'numeric', month: 'short', year: 'numeric' }), hrs = h => `${String(h).replace(/\.0+$/, '')} h`;
@@ -28,7 +28,6 @@ const plan = () => (M && M.R ? planAtt(box.D, store(), M.R, { today: today(), on
 V.attup = () => {
   const s = store(); if (!s) return `<div class="wrap">${empty('No store yet', 'Add a store first.')}</div>`; const p = plan();
   return `<div class="wrap"><section class="top"><button class="link" data-do="nav" data-v="staff">${ic('back')}Staff</button><h1>Zepto’s attendance report${hint('Upload the attendance report you download from Zepto, for any number of days. It fills present, absent, half day, leave and weekly off for everyone by itself, and the salary follows the payable column.\nYou can upload the same days again. Days you changed by hand stay as you set them.')}</h1>
-  ${stores().length > 1 ? `<label class="f" style="max-width:420px;margin-top:14px">Store<select class="in" id="at-store" data-ch="atstore">${stores().map(x => opt(x.id, x.name, s.id)).join('')}</select></label>` : ''}
   <div class="card" style="margin-top:16px"><label class="upb atf" tabindex="0"><span class="ic1 g">${ic('up')}</span><b>${M && M.R ? 'Choose another file' : 'Choose the Excel or CSV file'}</b><input type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt,.tsv" data-ch="atfile" hidden></label>${M && M.said ? `<p class="sm ${M.bad ? 'fix b' : 'good b'}" role="status" style="margin-top:12px">${esc(M.said)}</p>` : ''}</div>
   <div class="card hrule"><div class="hr3 five"><div><b>1</b>${chip('P')}</div><div><b>0.5</b>${chip('H')}</div><div><b>0</b>${chip('A')}</div><div><b>0, WO</b><span class="amk O">Weekly off, paid</span></div><div><b>0, L</b><span class="amk L">Paid leave, if left</span></div></div><p class="mut sm">The muster payable in Zepto’s report decides for everyone. The hours do not. ${leaveText()}</p>${box.admin && !box.view ? '<button class="link" data-do="cfgpay">Change the paid leave</button>' : ''}</div></section>
   ${p ? found(p, s) : ''}<div class="pad"></div></div>
@@ -46,7 +45,7 @@ function found(p, s) {
   <section class="sec"><h2>Each person</h2><div class="list people" data-list="atppl">${Q.rows.map(x => `<div class="row"><span><b>${esc(x.s.name)}</b><br><span class="mut sm">${team(x.s.team)}${C.TEAM_ONE[x.s.team]}${key(x.name) !== key(x.s.name) ? `, in the report ${esc(x.name)}` : ''}</span></span><span class="cnts">${['P', 'H', 'A', 'L', 'O'].filter(k => x.n[k]).map(k => `<i class="amk ${k}" title="${UP[k]}">${k} ${x.n[k]}</i>`).join('')}</span></div>`).join('')}</div>${Q.nav}</section>`;
 }
 const key = v => String(v).toLowerCase().replace(/[^a-z]+/g, ' ').trim(), useDate = x => (M.date[x.s.id] ?? x.early);
-A.atstore = el => { ui.store = el.value; if (M) { M.store = el.value; M.who = {}; M.add = {}; M.date = {}; } render(true); }; A.atonly = el => { M.only = el.value; render(true); };
+STORE.at.attup = () => (store() || {}).id; STORE.set.attup = v => { STORE.take(v); if (M) { M.store = v; M.who = {}; M.add = {}; M.date = {}; } render(true); }; A.atonly = el => { M.only = el.value; render(true); };
 A.atdate = el => { M.date[el.dataset.id] = el.checked; }; A.atadd = el => { M.add[el.dataset.k] = el.checked; };
 A.atwho = el => { const k = el.dataset.k, x = plan().extra.find(q => q.k === k), L = box.D.staff.filter(s => s.storeId === store().id).sort((a, b) => a.name.localeCompare(b.name)); form({ title: x.name, intro: 'If this person is already in your staff list under another name, choose them here.', ok: 'That is the person', f: [{ k: 'id', l: 'In the app', t: 'select', wide: true, o: L.map(s => [s.id, `${s.name}, ${C.TEAM_ONE[s.team]}`]) }], done: async v => { M.who[k] = v.id; delete M.add[k]; close(); render(true); } }); };
 const SAY = { old: 'This is an old Excel file. Open it, save it as .xlsx or CSV, and upload that.', big: 'That file is too big.', head: 'This does not look like Zepto’s attendance report. It needs a date, a name or employee code, and the status or hours of each day.' };

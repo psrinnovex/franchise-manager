@@ -16,7 +16,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner or the store's manager adds a person (Staff, People, Add one or Add many), and the `join` service makes a Staff ID and a first password. The app shows them to whoever added the person, to copy and hand over. A manager can add people only to their own store, and never a salary. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql`, `014-own-details.sql`, `015-zepto-payroll-manager-desk.sql`, `016-zepto-payroll-alerts.sql` and `017-delete-person.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql`, `014-own-details.sql`, `015-zepto-payroll-manager-desk.sql`, `016-zepto-payroll-alerts.sql`, `017-delete-person.sql` and `018-one-login-many-stores.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -77,11 +77,24 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 
 ## Who sees what
 
-- Owners with full control: everything. Owners set to view only have an app of their own, with Home, Store, Staff, Attendance and Money: the numbers of the store, everyone who works there, who came, salary and profit. They can send messages and download files, but cannot add, change or delete. See “The app of the other owners”. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
+- Owners with full control: everything. Owners set to view only have an app of their own, with Home, Store, Staff, Attendance and Money: the numbers of the store, everyone who works there, who came, salary and profit. They can send messages and download files, but cannot add, change or delete. See “The app of the other owners”. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those (see Several stores).
 - Store managers (Staff ID, in the Staff app): their own store, without costs or profit. They see salary only for housekeeping and security.
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
 - A person's own Zepto screenshot: that person, the shift incharges and the manager of that store, and the owners.
 - Proof photos and files are in the private Supabase folder `proof`. Only the service opens it, with links that end after 15 minutes.
+
+## Several stores
+
+- `storebar.js` draws one switch at the top of every screen (`#stbar`), in the main app and in the app of the other owners: All stores, or one of them. `ui.store` is the choice (`'all'` or an id), `scope()` the stores to show, `oneStore()` the one for a screen that needs a single store. Do not add a box for the store to a screen.
+- The choice stays on the phone for that login (`fm-store-<user>`), and only for stores that the login may see. The red number beside a store is how many urgent things it has (`urgentIn` in `today.js`), so nothing in another store is missed.
+- A screen about one store shows all of them side by side first (`allStores()` and `each`): Attendance, Salary, Zepto bill, Roster, Daily checklist, Housekeeping, Salary paid. A tap opens the store, Back shows all again. What is typed, uploaded or compared belongs to one store, so those screens have no All stores (`SINGLE`).
+- A screen that keeps a store of its own, such as a half-typed report, says it with `STORE.at` and changes it with `STORE.set`. A report with numbers that are not saved never moves to another store without a question.
+- One owner has one login for all of their stores (`members.stores`). The main account gives and takes them: Stores and targets, **Choose owners** on a store, or Data, tap the owner, tick the stores. After a new store the app asks who else has it. The last store of an owner cannot be taken away: remove the owner instead.
+- A joining link that an owner opens adds its stores to the login they have: one tap when they are logged in, or the same email and password. `link_more` in `018-one-login-many-stores.sql` only ever adds. After five wrong passwords the link stops (`link_miss`). A staff login never becomes an owner's.
+- Only an owner who looks can be tied to some stores. Full control is always for every store.
+- An owner of some stores who writes to **All my stores** sends one message to each, because the database keeps a message to all stores for owners of all of them.
+- Run `018-one-login-many-stores.sql` on the database first, then publish the `join` service, then the site.
+- Tests: `test/stores.browser.mjs` and `test/attack14.mjs`.
 
 ## Activity log
 

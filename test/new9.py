@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     # one absent day
     d=psql(f"select id||' '||k from docs, jsonb_each(data->'shifts') e(k,v) where coll='days' and not gone and data->>'date' like '{MON}%' and v->'people' ? '{A}' order by 1 limit 1").rsplit(' ',1); psql(f"update docs set data=jsonb_set(data,'{{shifts,{d[1]},people,{A},a}}','\"A\"') where coll='days' and id='{d[0]}'")
     again(o); q=o.evaluate(ROW,A); day=round(29000/30); ok('one absent day takes off that day and the attendance bonus only',q['at']['A']==1 and q['cut']==day and q['attLost']==1000 and q['net']-q['ot']==30000-1000-day,q)
-    go(o,'money'); o.click('[data-do=moneytab][data-v=salary]'); o.wait_for_timeout(300); o.select_option('#s-store','x1'); o.wait_for_timeout(400); t=o.inner_text('#view'); ok('the salary page has no line for PF, ESI, tax or cuts',not re.search(r'PF, ESI and professional tax\s+−|Your own PF|Fixed and other cuts',t) and 'are not taken from these salaries' in t,t[:900])
+    go(o,'money'); o.click('[data-do=moneytab][data-v=salary]'); o.wait_for_timeout(300); o.click('#stbar [data-v=x1]'); o.wait_for_timeout(400); t=o.inner_text('#view'); ok('the salary page has no line for PF, ESI, tax or cuts',not re.search(r'PF, ESI and professional tax\s+−|Your own PF|Fixed and other cuts',t) and 'are not taken from these salaries' in t,t[:900])
     e=o.locator(f'details[data-k="sl{A}"]'); 
     if not e.count(): o.locator('#sfind').press_sequentially(ids['p']['name']); o.wait_for_timeout(600)
     o.evaluate(f"document.querySelector('details[data-k=\"sl{A}\"]').open=true"); o.wait_for_timeout(500); x=e.inner_text(); snap(o,'a_salary'); ok('their lines are the salary, the absence and the lost bonus','Absent 1 day' in x and 'not earned' in x and not re.search(r'PF|ESI|rofessional|Room rent',x),x)
@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     o.evaluate("async i=>{const m=await import('./js/ui.js');m.go('person',{person:i})}",A); o.wait_for_timeout(500); o.click('[data-do=payform]'); o.wait_for_selector('#f-amount'); ok('the salary form asks for no cut, PF or ESI',not any(o.locator('#f-'+k).count() for k in ('less','lessName','pf','esi'))); snap(o,'c_form',False); o.fill('#f-amount','31000'); o.click('#dlg .main'); o.wait_for_timeout(900); z=json.loads(psql(f"select data from docs where coll='pay' and id='{A}'")); ok('saving it keeps what was typed earlier, in case the owner turns cuts on',z['amount']==31000 and z['pf'] is True and z['less']==900,z)
     # downloads
     go(o,'files'); 
-    if o.locator('#fl-store').count(): o.select_option('#fl-store','x1'); o.wait_for_timeout(300)
+    if o.locator('#stbar [data-v=x1]').count(): o.click('#stbar [data-v=x1]'); o.wait_for_timeout(300)
     for k,h in (('salary','xlsx'),('salary','pdf'),('slips','pdf'),('staff','xlsx'),('month','pdf')):
         o.wait_for_timeout(1100)
         with o.expect_download(timeout=30000) as dl: o.click(f"[data-do=file][data-k={k}]"+('[data-h=pdf]' if h=='pdf' else ':not([data-h])'))

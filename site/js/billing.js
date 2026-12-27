@@ -8,6 +8,7 @@ import { pathCard } from './bank.js';
 import { dress } from './kit.js';
 import { readerNews, stopReading, mb } from './reader.js';
 import { LETTER_DEFAULTS } from './letter.js';
+import { allStores, each } from './storebar.js';
 
 const rs = n => `₹${B.money2(n)}`, rsm = n => (n < 0 ? `−₹${B.money2(-n)}` : `₹${B.money2(n)}`), bizName = b => (b && b.name) || 'Your business';
 const ownerName = () => (box.D.cfg.letter || {}).owner || LETTER_DEFAULTS.owner;
@@ -18,7 +19,9 @@ const store = () => oneStore();
 /* ---------- the tab ---------- */
 export function billTab() {
   const s = store(); if (!s) return empty('No store yet', 'Add a store first.');
-  const m = billMonth(), b = C.billOf(box.D, s.id, m), top = `<div class="g2" style="margin-top:14px">${stores().length > 1 ? `<label class="f"><span class="mut sm">Store</span><select class="in" id="bl-store" data-ch="pickstore">${stores().map(x => opt(x.id, x.name, s.id)).join('')}</select></label>` : ''}<label class="f"><span class="mut sm">Month</span><select class="in" id="bl-month" data-ch="billmonth">${months().map(x => opt(x, monthName(x, true), m)).join('')}</select></label></div>`;
+  const m = billMonth(), b = C.billOf(box.D, s.id, m), top = `<div class="g2" style="margin-top:14px"><label class="f w"><span class="mut sm">Month</span><select class="in" id="bl-month" data-ch="billmonth">${months().map(x => opt(x, monthName(x, true), m)).join('')}</select></label></div>`;
+  // All stores together: what Zepto pays each of them, and which bill is still to be added.
+  if (allStores()) { const X = Object.fromEntries(stores().map(x => [x.id, C.billOf(box.D, x.id, m)])), L = Object.values(X).filter(Boolean); return `<section class="sec"><h1>Zepto bills</h1>${top}${L.length ? `<p style="margin-top:16px"><span class="big">${inr(C.sum(L.map(x => x.net)))}</span></p><p class="mut">from Zepto for ${L.length === stores().length ? 'all stores' : `${L.length} of ${stores().length} stores`}, before GST</p>` : ''}<div style="height:16px"></div>${each(x => { const q = X[x.id], v = C.invoiceFor(box.D, x.id, m); return q ? { say: `${v ? `Invoice ${esc(v.no)}` : '<span class="watch b">No invoice yet</span>'}<br>${q.got ? '<span class="good b">Money came</span>' : 'Money not come yet'}`, v: inr(q.net) } : { say: '<span class="watch b">Bill not added yet</span>' }; })}<p class="mut sm" style="margin-top:14px">Tap a store to add its bill, see every line or make the invoice.</p></section>`; }
   if (!b) return `<section class="sec"><h1>Zepto bill${hint('Zepto sends one payout bill for each month. Add its screenshots here. The app reads every line, checks that it adds up, works out your profit, and makes the invoice.')}</h1>${top}
     <div class="card" style="margin-top:16px"><h3>${monthName(m, true)}</h3><p class="mut" style="margin:4px 0 14px">Add the bill. Two screenshots are fine, choose both together.</p>${upload(s)}</div></section>${setup(s)}${past(s)}`;
   return `<section class="sec"><h1>Zepto bill</h1>${top}</section>${invoiceCard(s, m, b)}${bankCard(s, m, b)}${linesCard(s, m, b)}${setup(s)}${past(s)}`;

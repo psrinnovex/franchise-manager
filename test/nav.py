@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     V=lambda: o.evaluate("location.hash.slice(1)||'today'"); H=lambda: o.inner_text('#view h1').split('\n')[0]; I=lambda: o.evaluate('history.state&&(history.state.g?-1:history.state.i)')
     def back(p=None,ms=350): (p or o).evaluate('history.back()'); (p or o).wait_for_timeout(ms)
     def tap(s,p=None,ms=350): (p or o).tap(s); (p or o).wait_for_timeout(ms)
-    ok('the bar with the app name is gone',o.locator('#top').count()==0 and 'Franchise Manager' not in o.inner_text('body')); ok('the store list is still there for more than one store',o.locator('.pickbar select').count()==1); o.screenshot(path='/tmp/new/n1_today.png')
+    ok('the bar with the app name is gone',o.locator('#top').count()==0 and 'Franchise Manager' not in o.inner_text('body')); ok('the store list is still there for more than one store',o.locator('#stbar:not([hidden]) button').count()>2); o.screenshot(path='/tmp/new/n1_today.png')
     tap('#nav [data-v=more]'); ok('a tab opens',V()=='more'); o.evaluate('scrollTo(0,420)'); o.wait_for_timeout(200); y=o.evaluate('scrollY'); tap('.tiles [data-v=files]'); ok('a screen on top of it',V()=='files' and o.evaluate('scrollY')==0); ok('its back button names the screen before','More' in o.inner_text('.link:has(.bk)'))
     back(); ok('back gesture: the same place on the same screen',V()=='more' and abs(o.evaluate('scrollY')-y)<30,(V(),o.evaluate('scrollY'),y)); back(); ok('then the first screen',V()=='today')
     # a person opened from different screens returns to each of them

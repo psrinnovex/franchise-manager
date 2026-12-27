@@ -6,8 +6,12 @@ import { newHelp } from './desk.js';
 import { nextDates } from './bank.js';
 import { V, A, ui, esc, inr, lostText, n0, n1, short, day, dayName, plural, ic, scope, stores, empty, message, go, render, save, toast, now, today, profitOf, seg, $, team, hint, flip, swipe, paged } from './ui.js';
 
-const list = () => { const t = Date.now(), ids = new Set(scope().map(s => s.id)); return C.signals(box.D, now()).filter(s => (ui.store === 'all' || ids.has(s.storeId)) && !(box.D.handled[s.key] && (!box.D.handled[s.key].until || box.D.handled[s.key].until > t))); };
-export const openCount = () => list().filter(s => s.sev === 3).length;
+// Everything to do, of all stores. What belongs to no store, such as a task for all of them, shows whichever store is chosen.
+const every = () => { const t = Date.now(); return C.signals(box.D, now()).filter(s => !(box.D.handled[s.key] && (!box.D.handled[s.key].until || box.D.handled[s.key].until > t))); };
+const list = () => { const ids = new Set(scope().map(s => s.id)); return every().filter(s => ui.store === 'all' || !s.storeId || ids.has(s.storeId)); };
+// How many urgent ones each store has. The switch at the top shows it, so nothing in another store is missed.
+let urgent = {}; export const urgentIn = () => urgent;
+export const openCount = () => { const L = every().filter(s => s.sev === 3), ids = new Set(scope().map(s => s.id)); urgent = {}; for (const s of L) if (s.storeId) urgent[s.storeId] = (urgent[s.storeId] || 0) + 1; return L.filter(s => ui.store === 'all' || !s.storeId || ids.has(s.storeId)).length; };
 let shown = [], idx = [];
 const ICON = { 3: ['alert', 'fix', 'Urgent'], 2: ['clock', 'watch', 'Soon'], 1: ['info', 'mut', 'Good to know'] };
 // One thing to do. As a card to swipe, or as a line that opens.
@@ -48,7 +52,7 @@ export const daySum = (sts, d, to = d) => {
 };
 // The numbers of a day. Turn a card to see the target and the day before.
 function figures(sts, d) {
-  const a = daySum(sts, d), b = daySum(sts, C.addDays(d, -1)), g = sts.length === 1 ? C.targets(sts[0]) : null, target = C.sum(sts.map(s => C.targets(s).orders)), lim = C.sum(sts.map(s => C.num(C.targets(s).stockLoss))); if (!a) return '';
+  const a = daySum(sts, d), b = daySum(sts, C.addDays(d, -1)), g = sts.length === 1 ? C.targets(sts[0]) : null, aims = (k, t) => { const on = sts.filter(s => (daySum([s], d) || {})[k] != null); return C.sum((on.length ? on : sts).map(s => C.num(C.targets(s)[t]))); }, target = aims('orders', 'orders'), lim = aims('loss', 'stockLoss'); if (!a) return '';
   const was = v => (v == null ? 'No report before it' : `Day before: ${v}`), card = (k, v, l, back, more, c = '') => flip(`fig-${k}`, `<b class="${c}">${v}</b><span>${l}</span>`, `<b>${back}</b><span>${more}</span>`), L = [];
   if (a.orders != null) L.push(card('o', n0(a.orders), 'orders', target ? `Target ${n0(target)}` : 'No target set', `${a.upo != null ? `${C.r2(a.upo)} items an order. ` : ''}${was(b && b.orders != null ? n0(b.orders) : null)}`, target && a.orders < target * 0.9 ? 'watch' : ''));
   if (a.on != null || a.orders != null) L.push(card('t', a.on == null ? '–' : `${n1(a.on)}%`, 'sent on time', g ? `Target ${g.ontime}%` : 'All stores', was(b && b.on != null ? `${n1(b.on)}%` : null), g && a.on != null && a.on < g.ontime ? 'fix' : ''));

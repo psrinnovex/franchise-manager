@@ -11,7 +11,7 @@ import { intake, readKeys } from './intake.js';
 import { addOutbound, outDays, outNums, outOdd, outDiff, outFix, outDrop, outFiles, proofNow, goodNum, outCheck, numName } from './outbound.js';
 import { strip, fill, ACCEPT } from './proof.js';
 import { enter, sideways, swipeTip, reveal, tabs, setPlace } from './kit.js';
-import { A, V, ui, esc, n0, n1, inr, dayName, ic, plural, stores, close, form, confirm, render, save, toast, now, today, $, opt, hint, notHere } from './ui.js';
+import { A, V, ui, esc, n0, n1, inr, dayName, ic, plural, stores, close, form, confirm, render, save, toast, now, today, $, opt, hint, notHere, STORE } from './ui.js';
 
 const T = (k, v) => tr(0, k, v), R = () => ui.rep, st = () => C.storeOf(box.D, R().storeId), rec = () => C.storeRep(box.D, R().storeId, R().date), lastDay = () => (C.dayReady(today(), now()) ? today() : C.addDays(today(), -1));
 const proofsOf = d => ((box.D.days.find(q => q.storeId === R().storeId && q.date === d) || {}).proof || {})[C.STORE] || [], proofs = () => proofsOf(R().date), where = () => ({ store: R().storeId, date: R().date, slot: C.STORE });
@@ -52,7 +52,7 @@ sideways(el => (ui.view === 'report' && !box.view && el.closest('#view') ? $('#v
 
 /* ---------- the screens ---------- */
 V.report = () => { if (!stores().length) return '<div class="wrap"><section class="sec"><h1>Store report</h1><p class="mut" style="margin-top:8px">Add a store first.</p></section></div>'; openDay(); return R().met ? metView() : listView(); };
-const top = (title, ok) => `<div class="wrap sidew"><section class="sec"><div class="head"><h1>${title}</h1>${ok ? `<span class="tag good" id="savedtag">${ic('ok')} Saved</span>` : ''}</div>${kindTabs(part())}`, shop = () => (stores().length > 1 ? `<label class="f w">Store<select class="in" id="r-store" data-ch="dstoreset">${stores().map(x => opt(x.id, x.name, R().storeId)).join('')}</select></label>` : ''), dateBox = () => `<input type="date" id="r-date" data-ch="ddateset" aria-label="Date" value="${R().date}" max="${lastDay()}" data-req>`;
+const top = (title, ok) => `<div class="wrap sidew"><section class="sec"><div class="head"><h1>${title}</h1>${ok ? `<span class="tag good" id="savedtag">${ic('ok')} Saved</span>` : ''}</div>${kindTabs(part())}`, dateBox = () => `<input type="date" id="r-date" data-ch="ddateset" aria-label="Date" value="${R().date}" max="${lastDay()}" data-req>`;
 // Who sent the report, and the owner's check. It is one check for both screens, so each says what else is in it.
 function sentNote() {
   const r = R(), s = rec(), by = s && s.done && s.by && s.by.k !== 'o' ? s.by : null; if (!by) return ''; const wait = !s.ok, odd = wait ? C.oddText(C.dayOdd(s.n || {})) : [], also = r.met ? listsIn(s) : numsIn(s);
@@ -63,7 +63,7 @@ const foot = () => `</section><div class="pad"></div></div><div class="save"><di
 const away = got => `</div><div class="shs">${notHere(got)}</div></section><div class="pad"></div></div>`;
 
 function listView() {
-  const r = R(), s = rec(), got = hasDays(r.date), row = `<div class="g2" style="margin-top:16px">${shop()}<label class="f">Date${dateBox()}</label>`; if (got !== true) return `${top(T('dstore'))}${row}${away(got)}`; const n = others().length + (r.dayDirty || oddHere().length ? 1 : 0);
+  const r = R(), s = rec(), got = hasDays(r.date), row = `<div class="g2" style="margin-top:16px"><label class="f w">Date${dateBox()}</label>`; if (got !== true) return `${top(T('dstore'))}${row}${away(got)}`; const n = others().length + (r.dayDirty || oddHere().length ? 1 : 0);
   return `${top(T('dstore'), listsIn(s) && !r.listDirty)}${row}</div>
   <p class="mut sm" style="margin-top:10px">Once a day, after the day ends. A shift incharge, the manager or you can add it.</p>${sentNote()}
   <div class="card" style="margin-top:16px"><h2 class="h2s">${T('wtitle')}${hint(T('wwhy'))}</h2><div id="wparts">${wholeParts(r.ppl, r.rest, T, ic)}</div>
@@ -74,7 +74,7 @@ function listView() {
   ${proofCard()}${s && s.done && box.admin && !box.view && (listsIn(s) || !numsIn(s)) ? `<button class="link fix" data-do="daydel" style="margin-top:14px">${numsIn(s) ? 'Remove the lists of this day' : 'Remove this store report'}</button>` : ''}${foot()}`;
 }
 function metView() {
-  const r = R(), s = rec(), got = hasDays(r.date), more = box.D.cfg.dayMore || [], row = `${shop() ? `<div class="g2" style="margin-top:16px">${shop()}</div>` : ''}`, head = `<div class="head dayh"><h2>${T('mpick')}</h2>${dateBox()}</div>`; if (got !== true) return `${top(T('dmet'))}${row}<div class="g2">${head}${away(got)}`;
+  const r = R(), s = rec(), got = hasDays(r.date), more = box.D.cfg.dayMore || [], row = '', head = `<div class="head dayh"><h2>${T('mpick')}</h2>${dateBox()}</div>`; if (got !== true) return `${top(T('dmet'))}${row}<div class="g2">${head}${away(got)}`;
   return `${top(T('dmet'), numsIn(s) && !r.dayDirty)}${row}
   <div class="card" id="outcard" style="margin-top:16px"><h2 class="h2s">${T('mtitle')}${hint(`${T('mwhy')}\n${T('lhow')}`)}</h2><p class="mut sm">${T('mhow')}</p><div class="up2"><label tabindex="0"><span class="ic1 b">${ic('photo')}</span><b>${T('mbtn')}</b><input type="file" id="ophoto" accept="image/*" multiple data-ch="wholeup" hidden></label><label tabindex="0"><span class="ic1 g">${ic('list')}</span><b>${T('lbtn')}</b><input type="file" id="lossfile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple data-ch="wholeup" hidden></label></div><p class="mut sm" id="oread" role="status">${esc(r.osaid || '')}</p></div>
   ${head}<div id="outdays">${daysPart()}</div>
@@ -150,7 +150,8 @@ A.wholeup = async el => {
 const namesOf = s => [s.zname, s.name, (s.letter || {}).branch];
 const BAD = { file: 'That kind of file cannot be added. Use a photo, PDF, Excel or CSV.', big: 'That file is too big.', many: 'There are already 12 files here.', image: 'That photo could not be opened.' };
 const leave = next => { const f = () => { R().day = null; next(); render(true); }; if (lost()) { confirm(`You have ${R().dayDirty && !R().outOnly ? 'numbers' : 'lists'} here that are not saved. Leave without saving?`, 'Leave', f); render(true); } else f(); };
-A.dstoreset = el => { const v = el.value; leave(() => { R().storeId = v; R().outb = null; R().osaid = ''; }); };
+// The switch at the top changes the store of the report. What is typed and not saved is asked about first.
+STORE.at.report = () => R().storeId; STORE.set.report = v => leave(() => { R().storeId = v; R().outb = null; R().osaid = ''; STORE.take(v); });
 A.ddateset = el => { const v = el.value; if (v && v <= lastDay()) leave(() => { R().date = v; }); else { toast('The store report comes after the day ends', true); render(true); } };
 // Opens the box of a number that was not clear.
 A.gapto = el => { const e = document.getElementById(el.dataset.to); if (!e) return; reveal(e); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); };

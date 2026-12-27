@@ -52,8 +52,8 @@ def login(b,path,i,pw):
 sid=lambda x: psql(f"select login_id from members where staff_id='{ids[x]['id']}'")
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); P=[]
-    if 'v' in which: v=login(b,'owner','viewer@test.in','a-long-password-1'); v.select_option('#pickstore','x1'); P.append(v); owner(v,'v')
-    if 'o' in which: o=login(b,'owner','owner@test.in','a-long-password-1'); o.select_option('#pickstore','x1'); P.append(o); owner(o,'o')
+    if 'v' in which: v=login(b,'owner','viewer@test.in','a-long-password-1'); v.click('#stbar [data-v=x1]'); P.append(v); owner(v,'v')
+    if 'o' in which: o=login(b,'owner','owner@test.in','a-long-password-1'); o.click('#stbar [data-v=x1]'); P.append(o); owner(o,'o')
     if 'm' in which:
         i,pwd=st['LM']; shot.URL=U+'owner'; m=page(b,W,844,dark=dark); m.wait_for_selector('#o-mail'); m.fill('#o-mail',i); m.fill('#o-pass',pwd); m.click('.mbtn'); m.wait_for_timeout(1500)
         if m.locator('text=Choose your own password').count(): m.fill('#o-pass','manager-pass-1'); m.click('.mbtn')

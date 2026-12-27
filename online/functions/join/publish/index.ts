@@ -242,12 +242,21 @@ async function handle(req, admin, visitor, C) {
   if (!/^[A-Za-z0-9_-]{32,64}$/.test(b.code || '')) return J({ error: 'old' }, 400);
   const h = await hash(b.code), l = await rpc('check_link', { h, digits: null });
   if (l.error) return J(l, l.error === 'busy' ? 500 : 403); if (l.role !== 'owner') return J({ error: 'old' }, 403);
-  if (!b.email) return J({ role: 'owner' });
+  // Someone who is logged in as an owner on this phone: the stores of the link are added to that login.
+  if (b.add) { const me = await user(); if (!me) return J({ error: 'login' }, 401); const x = await rpc('link_more', { h, u: me.id }); return J(x, !x.error ? 200 : x.error === 'busy' ? 500 : 403); }
+  if (!b.email) { const x = await rpc('link_about', { h }); return J({ role: 'owner', ...(x && !x.error ? x : {}) }); }
   const email = String(b.email).trim().toLowerCase(), password = String(b.password || '');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return J({ error: 'email' }, 400);
   if (password.length < 10) return J({ error: 'short' }, 400);
   const { data: made, error: e2 } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (e2) { console.error('createUser', e2.code); return J({ error: e2.code === 'email_exists' ? 'taken' : e2.code === 'weak_password' ? 'short' : 'busy' }, 400); }
+  // This email has a login already. With the password of that login, the stores are added to it. One owner, one login.
+  if (e2 && e2.code === 'email_exists') {
+    const { data: s, error: e3 } = await visitor.auth.signInWithPassword({ email, password });
+    if (e3) { if (e3.status === 429 || !e3.status || e3.status >= 500) return J({ error: 'busy' }, 500); return J(await rpc('link_miss', { h }), 403); }
+    const x = await rpc('link_more', { h, u: s.user.id }); if (x.error && x.error !== 'have') return J(x, x.error === 'busy' ? 500 : 403);
+    return J({ ok: true, had: 1, access_token: s.session.access_token, refresh_token: s.session.refresh_token });
+  }
+  if (e2) { console.error('createUser', e2.code); return J({ error: e2.code === 'weak_password' ? 'short' : 'busy' }, 400); }
   const f = await rpc('finish_link', { h, u: made.user.id });
   if (f.error) { await admin.auth.admin.deleteUser(made.user.id); return J(f, 403); }
   return enter(email, password);
