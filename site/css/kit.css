@@ -352,3 +352,6 @@ textarea.read,select.read{border-color:#e6b400!important;box-shadow:0 0 0 2px rg
 /* small things that stood too close, too far or uneven */
 .nb{white-space:nowrap}.flips{grid-auto-rows:1fr}.row .eye{margin-block:-10px}.sec+.acts{margin-top:24px}
 #me .mtabx table{margin:0!important;width:100%!important}.mcard .mtabx{padding:0;box-shadow:none;border-radius:0}#me .mtabx :is(td,th):first-child{padding-left:0}#me .mtabx :is(td,th):last-child{padding-right:0}#me .msub+section>:first-child{margin-top:0!important}
+/* The store manager's work of today, and what a manager does. */
+.duty{margin:0 0 22px}.duty .list{margin-top:10px}.duty .list>button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;line-height:1.3}.duty .list b{font-size:18px}.duty .ok b{font-weight:600}.duty .list>button>svg{width:22px;height:22px;opacity:.5}
+.ticks{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}.ticks li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;line-height:1.35}.ticks svg{width:22px;height:22px;color:var(--good)}
