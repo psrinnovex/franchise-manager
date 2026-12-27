@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     code=subprocess.run(['bash','ownerlink.sh'],capture_output=True,text=True).stdout.strip()
     shot.URL=U+'owner#join='+code; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('text=Add your first store',timeout=15000)
-    o.set_input_files('input[data-ch=bringin]','/tmp/copy.json'); o.wait_for_selector('#nav:not([hidden])',timeout=40000); time.sleep(3)
+    o.wait_for_timeout(900); o.set_input_files('input[data-ch=bringin]','/tmp/copy.json'); o.wait_for_selector('#nav:not([hidden])',timeout=40000); time.sleep(3)
     Y=psql("select (now() at time zone 'Asia/Kolkata')::date - 1"); T=psql("select (now() at time zone 'Asia/Kolkata')::date")
     psql(f"update docs set data = data #- '{{shifts,Morning}}' where coll='days' and id='x1_{Y}'"); psql("update docs set data = data || '{\"closes\":\"01:00\"}' where coll='stores' and id='x1'"); o.reload(); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(1500)
     snap(o,'o1_today'); 

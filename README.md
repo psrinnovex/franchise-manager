@@ -6,7 +6,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `app/` is the app itself. `online/` holds the login screens, database rules and the joining service.
 - `online/build.sh <project url> <publishable key>` rebuilds `online/dist`; copy it over `site/`.
 - `online/db/schema.sql` is the database: tables and who may read what.
-- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes.
+- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. From version 3.0 they can show alerts.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy.
 - A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
@@ -16,19 +16,20 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql` and `010-roster-marks.sql`.
-- Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql` and `013-own-screenshots.sql`.
+- Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
-- In Supabase’s code editor, new text can land after the old text. Before **Deploy updates**, press Ctrl+End and Ctrl+G: the position must be the length of `publish/core.js`. Then open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
+- In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
 - Salary: everyone gets the whole amount that was typed for them. Only an absence takes something off: that day’s base pay (half for a half day) and the attendance bonus of the month. PF, ESI, professional tax, monthly cuts and one-time cuts are not taken unless an owner turns on **Take off anything else** in Scoring and pay rules (`cfg.cuts`). An advance is taken back, because it is money already given. Months that were closed before keep their numbers.
 
 Each person's page has the mobile number, copy buttons for the Staff ID and the first password, and a WhatsApp button. It opens the owner's own WhatsApp on that person's chat with the message written; the owner taps send. WhatsApp links cannot carry a file, so the message has the link to `/store-staff.apk`. Put the signed Staff app in `online/web/store-staff.apk`; `online/build.sh` copies it to the site. Without that file the message has the web link only.
 
 ## Who sees what
 
-- Owners with full control: everything. Owners set to view only: see everything and send messages, but cannot add, change or delete. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
+- Owners with full control: everything. Owners set to view only have an app of their own, with Home, Store, Staff, Attendance and Money: the numbers of the store, everyone who works there, who came, salary and profit. They can send messages and download files, but cannot add, change or delete. See “The app of the other owners”. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
 - Store managers (Staff ID, on the owner page): their own store, without costs or profit. They see salary only for housekeeping and security.
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
+- A person's own Zepto screenshot: that person, the shift incharges and the manager of that store, and the owners.
 - Proof photos and files are in the private Supabase folder `proof`. Only the service opens it, with links that end after 15 minutes.
 
 ## Activity log
@@ -41,7 +42,10 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 - `table.js` reads the coloured bill in a screenshot cell by cell. `bill.js` finds each line by its name and checks two sums, so a wrong reading is noticed. `billing.js` is the screen.
 - Profit of a month comes from the bill once it is there. GST is added on top and shown apart, because it goes to the government.
-- `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled.
+- A bill can be there for a month whose salaries are not in the app. No screen then says profit: `profitOf` in `ui.js` marks it (`noSal`), and the owner types what was paid in total. The month lists offer every month that has a bill.
+- `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled or deleted.
+- Delete, on the invoice and in Business details, takes the invoice alone or with Zepto's bill and everything written on that bill: the money received, the GST and the salary total typed by hand. Both go in one step, or nothing does (`removeAll` in `data.js`). Delete the bill takes its invoice along. Salaries, payments to staff and costs stay, and the activity log keeps the number, month and amount.
+- For a sent or cancelled invoice the app first asks if Zepto has it. If so, its number is never given again (`closeNo` in `bill.js`). The database lets a sent one go only when the deletion names its number (`011-delete-invoices.sql`). Until that file is run once, sent invoices stay and the app says why.
 - The business name, GSTIN, addresses and the signature are never in this code. The owner adds them in the app, from an old invoice PDF. The signature is printed only after the owner switches it on.
 - `test/core4.test.mjs`, `test/new6.py` and `test/attack6.mjs` check all of this with made-up data.
 
@@ -89,9 +93,27 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 - The address on an Aadhaar back comes from its square code (`qr.js`). `codebox.js` finds where the code is. `qrhard.js` opens worn or squeezed codes, also with a camera flash on them, and only gives text when the code's own spare data and check sum prove it right. If the code cannot be opened, `home.js` reads the printed lines under "Address:" and nothing beside them.
 - `test/mkbank.py` and `test/mkback.py` draw such papers with made-up people, photographed in ten ways. `test/readbank.py all`, `test/readhome.py`, `test/readbank.test.mjs` and `test/paperforms.py` check them.
 - Each number is read twice in different sizes. If the two differ, a third reading decides and the box is marked.
+- `reader.js` is the one reader of words for every screen that takes a photo. Its files are big (4.4 MB). They come once, in pieces that the phone keeps, also when the internet breaks off or the app is updated (`sw.js` leaves the place `reader-…` alone). They are fetched ahead when the Papers of a person are open. While a photo waits for them, the screen says how much has come.
+- On a phone with 6 cores or more, two looks are read at the same time (`together`). The search for a worn square code runs beside them (`qrwork.js`) and is not waited for when the printed words were surely enough. Stop ends everything at once, and a reader that falls silent for 50 seconds is started again.
+- A file in `vendor/ocr` that changes needs a new name and the next number in `KEEP`, because phones keep these files for a year. `test/reader.test.mjs` checks the sizes, `test/reader.browser.mjs` weak and broken internet, Stop and an app update.
 - An Aadhaar photo is only read, never sent or kept. Copies of other papers are in the private folder `proof/papers`.
 
+## The two shift reports from Zepto
+
+- After each shift the incharge uploads two photos or files: the packer report (Packer, Shift, IPP, Defect) and the putaway report (user, Sum of transactionQty, Grand Total). If one is missed, an owner or manager adds it for that shift in Shift report.
+- `readzepto.js` reads them. `grid.js` finds the boxes, every number is read at least three times, and the putaway numbers must add up to the Grand Total. What is not clear is marked, never used silently. Names that are cut off by their box are matched by their beginning. A name that is not in the staff list is asked once and remembered on that phone.
+- A person has `util` (the Shift column: how much of the shift was used, in %), `ipp`, `defPct` and `units` in the report. Older reports with items and orders still work.
+- Zepto's lists can hold people of other shifts. `elsewhere` in `core.js` finds them by the roster of the day, or because they have numbers in another report of that day. They are shown, and count only when someone taps them. `sameAs` notices when the same photo is sent for two shifts.
+- `minUtil` (20) is the least Shift % for a packer's shift to count for the prize: More, Prizes, Usual prizes.
+- Points, from the week of 21 December 2026 (`POINTS_FROM`): a packer gets 40 for reaching the IPP target in a shift, 30 for the orders target and 30 for staying within the Defect % limit (`PT`), all or nothing. The week is the average of the shifts, and `minScore` (70) can win. The same points: whoever is further above the IPP and orders targets (`over`, weighted 40 and 30) comes first, then fewer defects, then more shifts. So there is always a 1st to 5th place.
+- Putaway has its own report with only a quantity, so it has its own rule: quantity against the target, and the whole target is needed to win. Whoever put something away is in that list, in every shift.
+- Earlier weeks, and packers without any target, keep the points against the best in the shift: defects 40, IPP 30, orders 30.
+- These reports have no orders. Orders, late orders and stock can still be typed under Other numbers. Without orders the profit waits for Zepto's bill.
+- `test/mkzepto.py` draws such reports with made-up people. `test/zepto.test.mjs`, `test/readzepto.py` and `test/zepto.py` check all of this.
+
 ## Report photos
+
+- This is for other sheets and photos, with items and orders.
 
 - `photoRows` in `core.js` uses the place of each word, so a number that could not be read leaves an empty box and never moves the others. The photo is read three times, and `vote` marks each number that did not come out the same.
 
@@ -128,10 +150,110 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 
 - Table `help`. Staff ask in their app; the store manager and owners answer. "Only the owners can see this" hides it from the manager. `test/attack4.mjs` and `test/attack5.mjs` try to break these rules.
 
+## The store report, once a day
+
+- Zepto gives orders (OPD), items in one order (U2O), RTO returns, losses, late orders, the lines of its Outbound screen and the Dashboard numbers for the whole store after the day ends, never for one shift. They have a screen of their own, **Store metrics**, in both apps. Any shift incharge, the store manager or an owner adds them. Every number is optional (`DAYNUMS` in `core.js`), and an owner can add boxes of his own (`cfg.dayMore`).
+- **Items sold** is always OPD × U2O (`soldOf`). It is a locked box, it is worked out when it is read and it is never saved. Without an OPD typed, the orders of the packers' list are used. Without a U2O there is no number. Read it with `dayOf` or `withSold`.
+- **Sales** is asked only where it is needed: in a store that is paid a share of its sales (`wantSales`). Every other store sees RTO in its place.
+- **From Zepto's Outbound screen** (group `out`) has the lines of Metrics, Outbound, in Zepto's order and with Zepto's names. Photos of 19 to 25 December 2026 gave two sums that are true on every day, and `dayOdd` asks to look again when they are not: Total Defects = DH Defects + CAT Defects, and Complete Manual FCC = Auto FCC + Manual FCC. The other lines do not add up in Zepto either, so they are not checked.
+- `core.js` is also inside the `join` service, which drops numbers it does not know. After a new box in `DAYNUMS`, or a new rule for one, publish the service first and the site after it.
+- It is kept as `shifts['*']` of the day, so sending, checking, proof, the log and the lock work like for a shift. `eachShift` never gives it. Read the numbers of a day only with `dayOf` or `storeDays`: the store report comes first, then what an older shift report has.
+- Profit, payouts, the bill, alerts, the daily message, Today, the store page and the monthly files use `storeDays`. A day can have a report once it is over, or from 8 in the evening (`dayReady`).
+- A shift incharge has no report from Zepto. The 100 points come only from the packer and putaway reports of their own shift (`SIP` in `core.js`): IPP of the packers 28, their orders 21, packers within the defect limit 21, quantity of each putaway person 30, each against its minimum target. A part without numbers is left out. A shift without its packer report does not count yet. Weeks before 21 December 2026 keep the earlier parts (`SI`), with 20 for the store report.
+- Nobody wins a putaway prize without a minimum quantity, from the week of 21 December 2026 (`noMin`). Owners set it in Minimum targets. "No minimum" for one shift is still possible.
+- `test/storeday.test.mjs` and `test/storeday.py` check all of this.
+
+### One shift, Whole store, Store metrics
+
+Report has three parts in both apps. Tap one of the three at the top, or swipe left and right. Store metrics also has its own button on the first screen, on the store page and on the page of a day.
+
+- **Whole store** has the two lists (packers and putaway), **Store metrics** the numbers of the day and the Outbound photos. Both are the same record, `shifts['*']`: `people` and `rest` are the lists, `n` the numbers. There is one check for both.
+- What is typed on one screen stays while the other is open, and one Save or Send takes both along. In the owner's app `ui.rep` keeps `dayDirty` for the numbers and `listDirty` for the lists; `met` says which screen is open. In the staff app it is `S.whole` and `S.met`, and `SD.hand` is set when something is typed that the photos do not keep.
+- An incharge always sends the whole record, so `freshen` in `me.js` first fetches the day again and puts in only what was changed here. Two people can each send one half of a day without losing the other's.
+- Numbers that an owner adds to an incharge's lists are no check of those lists: the report stays the incharge's and still waits. Remove takes away only the part that is on the screen.
+- Once the owner or the manager has saved a day, or it is checked, an incharge can no longer send anything for it (`locked` in `daySheet`, and `report_save` in the database). So the lists of the day come first, or the owner adds them too.
+- `sideways` in `kit.js` does the swiping. It leaves alone whatever slides by itself, the edges of the screen (the phone's own back gesture) and a box that is being typed in. The row of days (`dayStrip`) can be pulled only in the way that is left, because a browser goes back a page when a row is pulled past its first item.
+- `test/parts.py` checks all of this with two people and with a finger.
+
+### Photos of Zepto's Outbound screen
+
+One photo of Metrics, Outbound (Last 7 Days) has the numbers of 7 days. **Outbound photos** in Store metrics reads the dates and puts every number into its own day, in the owner's, the manager's and the incharge's screen. Up to 10 photos can be picked together, also straight photos of a laptop and screenshots, and together with the two lists: each goes to its own screen, whichever button was used.
+
+- `readmetrics.js` does the reading, on the phone. The words of the picture give the dates and a first idea of the table (`findTable`), the print itself gives the exact one (`refine`), and the table is laid flat. Every box is read three times or more. A second reader learns the shapes of the digits from the clear boxes of the same photo (`learnDigits`) and reads every box again.
+- `joinMetrics` puts all photos together and checks: columns are days in a row, a percent is a whole number of orders, Total Defects is DH and CAT, Complete Manual FCC is Auto and Manual FCC, and two photos of one number say the same. What stays unclear is marked and shown with its small picture. It is never saved before a person looked at it. A dash in Zepto means 0, so 0 is saved, and a saved number that would become 0 is asked about like any other change. A `-` typed in a box is 0 too. Only a day that has nothing but dashes stays without numbers. A dash for the orders or the items in one order, on a day that has other numbers, is marked to be checked.
+- The start of the names is measured on every photo, because it depends on the width of the screen. A name whose beginning is cut fits several lines and is not used alone. A line the app does not know is named to the person, and can be added as an own number with the name it has in Zepto.
+- `outbound.js` keeps what was read for all days until it is saved. The days stand side by side, each with how it stands: new, changed, to check, saved or empty. One button saves or sends all of them; numbers that change are shown, old and new, and asked about first. The days of a manager or an incharge each get the photos that show them as proof. An incharge can send only the days that the service allows, today and the two before.
+- Weeks and months, photos without dates and photos of other screens are refused with a message that says what to do.
+- `test/mkmetrics.py` draws such photos with made-up numbers. `test/metrics.test.mjs`, `test/readmetrics.py` and `test/outbound.py` check all of this. Real photos do not belong in this repository.
+
+### Zepto's shrinkage and DQ loss files
+
+Zepto gives two Excel files a month for a store. **Shrinkage and DQ loss files** in Store metrics takes both together, in the owner's, the manager's and the incharge's screen, and fills Shrinkage and DQ loss of every day in them. They can also be picked together with the photos.
+
+- `losses.js` knows a file by its headings, also as CSV. Shrinkage is the sum of `inhouse_net_amount` of a day: what was missing, less what was found again. On some days that is below 0, so `shrink` is the only number that may be (`UNDER0` in `core.js`). DQ loss is the sum of `dq_value`. The second sheet of the shrinkage file, a summary of the month, has no days and is not used.
+- A day between the first and the last one without a row had no loss: 0. The day on which the shrinkage file was made was not over, so it is left out.
+- They are for the daily store metrics only. Zepto's monthly bill has all losses in it, so the profit of a month with a bill does not take them off again. Only a store that lives on typed payment terms counts them while there is no bill, and there found stock is never an income (`lossSum`).
+- What was read goes the same way as the photos (`outbound.js`): the days side by side, one button for all of them, saved numbers that change are asked about first. The file is downloaded again every day, so the newest one replaces the one before it.
+- A file of another store of the same owner is refused by the name in it. The proof of a day is a small file with only the items of that day.
+- `sheet.js` reads a big sheet as text (`quickRows`), because the browser's own way needs several seconds and a lot of memory on a phone.
+- `test/losses.test.mjs` and `test/losses.py` check all of this with made-up files. Real files do not belong in this repository.
+
+### The two lists of the whole store
+
+Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders) and the putaway of the whole store (user, Sum of transactionQty). Both are uploaded together under Whole store, in either app, and everyone in them is filled in at once.
+
+- They are kept in `shifts['*']` as `people: {staffId: {ipp, orders, units}}` and `rest: [{name, ...}]` for names that are not in the staff list, so the totals stay those of Zepto. Someone added to the staff later under the same name gets the numbers by themselves (`wholeOf`).
+- Prizes and points stay on the shift reports. When a shift's putaway report was missed, the quantity of the list counts in that person's shift (`scoreDays`), for packers who put something away too. `strangers` gives the people of the lists who are not in the staff list, and the ranking offers to add them. A packer needs the shift's own report, because only that has the Shift %.
+- The lists say nothing about attendance or pay.
+- `readzepto.js` checks every number against the colour behind it, because Excel colours a number by its size. A number that does not fit its colour is read again, or marked for a person to look at.
+- The packer reports of the shifts can be added in the same upload: they fill Shift % and Defect %, which the whole list does not have. A whole list is still refused in one shift's report. The same photo for two days is noticed (`sameWhole`).
+- **For the prizes** (`scoreDays`): Shift %, IPP and Defect % of a shift come from its own report, the orders from the whole list, each once. Whoever is in no shift report gets the numbers of the list, in the shift of the roster. The end of a night shift, in the next day's list, goes to that night. A day without Shift % shows in the ranking with the reason, and does not count for the prize.
+- **Minimum targets** ask only for what the reports have (`ASK`): IPP, orders and Defect % for packers, the quantity for putaway. An older target in wrong items for each 1,000 is the same limit in % (`goalNow`). Shift % is the setting `minUtil`.
+- The ranking in both apps shows these numbers under each name (`rowNums`).
+- `test/whole.test.mjs`, `test/whole.py` and `test/readzepto.py` check all of this.
+
+## A person's own screenshot after the shift
+
+After the shift each packer sends a screenshot of the screen **Shift Details** in Zepto's Thor app, from the staff app (home screen, or More, My shift numbers). The phone reads Orders, IPP, Defect count, Defect Rate and the time it was refreshed. The person checks the four boxes and sends. Putaway staff and shift incharges can send one too, but are not reminded.
+
+- `readthor.js` reads it. The labels are found first, then each number is cut out and read again at least three times, and the reading must fit the shapes that are there: how many digits, where the point is, how many holes. What is not clear is marked and must be looked at before sending. Another picture is refused, and the numbers can be typed; the owner sees which ones were typed.
+- The screen shows no name and no date. The person is the login. The day comes from the name of the file or its time, together with the refreshed time and the shift (`ownDate`). The person can change it. Today and the two days before can be sent.
+- It is kept in `days/<store>_<date>` as `own: {staffId: {v, rt, at, n, shift, hand, f, was}}`. Only the service writes it (`own-save`), and only for the person who is logged in. Up to 12 photos a person a day, in the folder `self` of `proof`. A checked report closes the day for changes.
+- When the shift report or the whole store's lists are there, `ownResult` compares them: **Matches**, **Different**, **Only a part** (refreshed before the shift ended, or a shift that goes past midnight), **Not in the report**, or **Waiting for the report**. Small differences from rounding are allowed. It follows every later change of a report by itself.
+- The person sees the result on their own page. The shift incharge sees the whole team below the numbers they fill in, who did not send one, and is asked again before sending when numbers differ. Owners and managers see it on the report's card, in the report editor and in the log. The same numbers and time from two people, or on two days, are pointed out.
+- Points, prizes, attendance and pay come only from the reports. The screenshot fills only the person's own day view where the report has an empty box, such as Orders.
+- `test/own.test.mjs` checks the rules, `test/attack10.mjs` tries to break the service, and `test/own.browser.mjs` goes through the screens of all roles. The last two need `fresh.sh`.
+
+## Alerts on the phone
+
+- No Firebase and nothing to pay. The service sends with the open Web Push standard (`online/functions/alerts/push.js`). The phone's own browser maker carries the message (Google for Chrome, Apple for iPhone), locked so that only that phone can read it.
+- `012-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN.
+- `private.remind()` runs every 10 minutes with `pg_cron`: a shift that starts in an hour, a shift report or roster that is missing, licences, tasks, salary day, and one line in the morning. It works inside the database, so it uses none of the free calls. It also sends again what did not reach a phone, and removes alerts after 60 days.
+- The words are in `app/js/alert-text.js`, in four languages. After a change there, run `online/functions/alerts/make.sh` and put `publish/index.ts` into the `alerts` function in Supabase. It is apart from `join`, so publishing one never changes the other.
+- The service makes its own pair of sending keys the first time, and the database keeps them. If they are lost, everyone has to turn alerts on again.
+- `online/web/alerts.js` is the phone's side, and `sw.js` shows the alert and opens the right screen. Each app has its own scope (`/owner`, `/staff`), because Android uses it to find the app that shows the alert.
+- Android 13 and newer: Chrome asks the installed app for the permission, so the APK needs `Alerts.java`. Older APKs are told to update. The site offers `/store-staff.apk` and `/store-owner.apk` only when they are the new kind. iPhones need iOS 16.4 or newer and the app on the Home Screen.
+- `test/push.test.mjs` checks the locking with the numbers of the standard, `test/attack9.mjs` who gets what and the clock, `test/alerts.py` the screens and taps.
+
 ## Prizes and minimum targets
 
-- Weekly, Monday to Sunday. Night shift: 2 packers and 2 putaway people win. Other shifts: 3 and 3, or 5 when the shift has only packers. Best shift incharge of all shifts wins one prize.
-- A minimum target can be set for each team, and for one shift of one store. Below it there is no prize. A change starts on a Monday, so a finished week never changes.
+- Weekly, Monday to Sunday. Every shift has its own packers, its own putaway and its own incharge, each with their own prizes (`lists: 'shift'`): night 2 and 2, other shifts 3 and 3, or 5 when the shift has only packers. Such a shift has no putaway prize until it gets a putaway person or amounts of its own (`hasPut`). The best incharge of each shift wins `prize.si`, or the store's own `Evening|si`. In Prizes, Usual prizes the owner can choose one list for the whole store instead (`lists: 'store'`), then the best incharge of all shifts wins once (`si`). Weeks before 21 December 2026 had one incharge of all shifts.
+- `test/points.test.mjs` and `test/points.browser.mjs` check the points, the lists and the screens.
+- A minimum target can be set for each team, for one store, and for one shift when every shift has its list. For packers it gives the points of each shift. For putaway it must be reached. A target on numbers that Zepto's two reports do not have (`NOT_IN`) does not count for a week with those reports only, and the owner is told to change it. A change starts on a Monday, so a finished week never changes.
+
+## Older days
+- The app starts with the days since the last closed salary month or so. An older month is fetched when a screen needs it, and after that its changes arrive by themselves too (`needMonth` in `data.js`). A screen that shows older days asks `hasDays(from, to)` first and shows `notHere(...)` until it is `true`. Otherwise a day that is only not loaded looks as if nobody had sent a report.
+- The page of a day also shows who came, with the hours. For a day before "Salary counts from" the marks are only to look at: they are not paid, not listed and not asked for.
+
+## The app of the other owners
+
+- An owner who may only look (`box.view`) gets the screens of `look.js` and `look.css`, not the main app without its buttons. They are Home, Store (`nums`), Staff (`people`, one person is `one`), Attendance (`came`), Money (`cash`) and Account. An owner with full control has the main app.
+- Nothing there asks for work: no tasks, checks of reports, uploads, licences, rules, letters or activity log. Alerts about reports to check and things to do are left out too, on the phone as well (`skip` in `online/web/alerts.js`). A new screen with work for the main owner stays out by itself. A new number that such an owner needs goes into `look.js`.
+- Every amount comes from `core.js` and from the same helpers as the main app (`daySum`, `sheetOf`, `payments`), so both apps always show the same. Do not work out a number a second time.
+- Anything that opens a screen by the name it has in the main app, such as an alert, a link or a saved place, goes through `fit` in `ui.js` and lands on the matching screen, or on Home. `SHARED` lists the few screens that both apps use. There, buttons that change something are taken out (`EDITS`), and forms open as a list to read (`SEE`). The database refuses their changes in any case.
+- Today counts only when its store report is in. Until then the last full day is shown, and a week or a month ends with it. Counts are the average of a day, with the sum beside it. A chart has room below its zero line when shrinkage is below 0 on a day.
+- The main owner sees this app with **See what they see**, next to Add an owner. It stays in that browser tab until **Back to my app**.
+- `test/owners.browser.mjs` checks this app beside the main owner's, on half a year of made-up days (`richseed.mjs`): the same salary, profit and attendance to the rupee, none of the main owner's work, old days, weak internet and refused changes. It needs `fresh.sh`.
 
 ## Shared touch parts
 

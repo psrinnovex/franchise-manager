@@ -1,6 +1,6 @@
 #!/bin/bash
 # build.sh <supabase url> <publishable key>: makes the folder that goes online.
-set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist; cp -r ../app/js ../app/css ../app/art ../app/vendor dist/; cp web/online.js web/cloud.js dist/js/; echo "export const sample = () => { throw new Error('The online app has no examples'); };" > dist/js/sample.js; cp web/online.css dist/css/; cp web/icon-*.png web/staff-*.png web/_headers dist/; cp -r web/.well-known dist/; [ ! -f web/store-staff.apk ] || cp web/store-staff.apk dist/
+set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist; cp -r ../app/js ../app/css ../app/art ../app/vendor dist/; cp web/online.js web/cloud.js web/alerts.js web/bytes.js web/update.js dist/js/; echo "export const sample = () => { throw new Error('The online app has no examples'); };" > dist/js/sample.js; cp web/online.css dist/css/; cp web/icon-*.png web/staff-*.png web/badge-96.png web/_headers dist/; cp -r web/.well-known dist/; for a in staff owner; do [ ! -f web/store-$a.apk ] || cp web/store-$a.apk dist/; done
 echo "export * from '@supabase/supabase-js'" > ../test/sb-entry.js; (cd ../test && npx esbuild sb-entry.js --bundle --format=esm --minify --target=es2020 --outfile=../online/dist/vendor/supabase.js --log-level=error)
 V=$(cat dist/js/*.js dist/css/*.css | sha256sum | cut -c1-12); sed "s/__V__/$V/" web/sw.js > dist/sw.js
 python3 - "$1" "$2" <<'P'
@@ -16,9 +16,35 @@ for kind,name,short,icon,col in (('owner','Store Owner','Store Owner','icon','#4
     t=s.replace('<html lang="en">',f'<html lang="en" data-app="{kind}">').replace('<title>Franchise Manager</title>',f'<title>{name}</title>').replace('app.webmanifest',f'{kind}.webmanifest').replace('icon-192.png',f'{icon}-192.png').replace('content="#4a16a5"',f'content="{col}"')
     assert t.count(f'data-app="{kind}"')==1 and name in t and f'{kind}.webmanifest' in t
     open(f'dist/{kind}.html','w').write(t)
-    json.dump({'id':f'/{kind}','name':name,'short_name':short,'start_url':f'/{kind}','scope':f'/{kind}','display':'standalone','background_color':col,'theme_color':col,'icons':[{'src':f'{icon}-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':p} for n in (192,512) for p in ('any','maskable')]},open(f'dist/{kind}.webmanifest','w'))
+    json.dump({'id':f'/{kind}','name':name,'short_name':short,'start_url':f'/{kind}','scope':f'/{kind}','display':'standalone','background_color':col,'theme_color':col,'icons':[{'src':f'{icon}-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':p} for n in (192,512) for p in ('any','maskable')],'related_applications':[{'platform':'play','id':'com.pshrinnovex.franchise'+('manager' if kind=='owner' else 'staff')}],'prefer_related_applications':False},open(f'dist/{kind}.webmanifest','w'))
 open('dist/_redirects','w').write('/owner /owner.html 200\n/staff /staff.html 200\n')
-open('dist/config.js','w').write('window.FM = '+json.dumps({'url':u,'key':k,**({'apk':1} if __import__('os').path.exists('dist/store-staff.apk') else {})})+';\n')
+# 2: an app that can show alerts under its own name. 1: the first one, which cannot.
+import os,zipfile
+def shell(f):
+    if not os.path.exists(f): return 0
+    m=zipfile.ZipFile(f).read('AndroidManifest.xml'); w='TRUSTED_WEB_ACTIVITY_SERVICE'; return 2 if w.encode() in m or w.encode('utf-16-le') in m else 1
+# The version name inside an app, such as 3.0. Phones with an older one are told to update.
+import struct
+def ver(f):
+    if not os.path.exists(f): return ''
+    m=zipfile.ZipFile(f).read('AndroidManifest.xml'); L=lambda o: struct.unpack_from('<I',m,o)[0]; S=lambda o: struct.unpack_from('<H',m,o)[0]; P=8; n,utf8,at=L(P+8),L(P+16)&256,P+L(P+20)
+    def text(i):
+        o=at+L(P+S(P+2)+4*i)
+        if utf8: o+=2 if m[o]&128 else 1; k=m[o]; o+=1; return m[o:o+k].decode()
+        return m[o+2:o+2+2*S(o)].decode('utf-16-le')
+    o=P+L(P+4)
+    while o<len(m):
+        if S(o)==0x102:
+            e=o+16; first=e+S(e+8)
+            for k in range(S(e+12)):
+                x=first+k*S(e+10)
+                if text(L(x+4))=='versionName': return text(L(x+16)) if m[x+15]==3 else str(L(x+16))
+            break
+        o+=L(o+4)
+    raise SystemExit('no version in '+f)
+# tell.txt: 1 shows "Update your app" to everyone on an older app, 0 shows it to nobody.
+tell=int(open('web/tell.txt').read())
+open('dist/config.js','w').write('window.FM = '+json.dumps({'url':u,'key':k,**{n:v for n,v in (('tell',tell),('apk',shell('dist/store-staff.apk')),('ownerapk',shell('dist/store-owner.apk')),('apkv',ver('dist/store-staff.apk')),('ownerapkv',ver('dist/store-owner.apk'))) if v}})+';\n')
 json.dump({'name':'Franchise Manager','short_name':'Franchise','start_url':'./','display':'standalone','background_color':'#ffffff','theme_color':'#4a16a5','icons':[{'src':f'icon-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':p} for n in (192,512) for p in ('any','maskable')]},open('dist/app.webmanifest','w'))
 P
 echo built $(du -sh dist | cut -f1)

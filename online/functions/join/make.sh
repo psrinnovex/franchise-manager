@@ -1,5 +1,6 @@
 #!/bin/bash
-# Makes the two files to publish as the Supabase function "join": publish/index.ts and publish/core.js (one line of code).
+# Makes the files of the Supabase function "join": publish/index.ts and publish/core.js (one line of code).
+# Both go into Supabase's code editor as they are. Supabase does not take code from our own site, so core.js has to be put in whole.
 # The service logs the fingerprint of core.js when it starts, whole and in pieces of 400 letters. They must be the ones that this prints.
 # "code" is the fingerprint of the rest: run publish/index.ts with Deno here and compare.
 set -e; cd "$(dirname "$0")"; ES=${ESBUILD:-/home/claude/test/node_modules/.bin/esbuild}; mkdir -p publish

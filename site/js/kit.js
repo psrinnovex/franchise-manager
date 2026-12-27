@@ -125,11 +125,35 @@ function startSwipe(s) {
   s.dataset.on = 1; const t = s.querySelector('.swt'), i = Math.min(place.get(s.dataset.swp) || 0, t.children.length - 1); if (i) moveTo(t, i, false); mark(s, i);
   if (s.classList.contains('fit')) [...t.children].forEach(c => fit.observe(c));
   // A tapped card counts at once, so a live update in the middle of the slide does not take the person back.
-  let aim = null, late; const free = () => { aim = null; };
-  t.addEventListener('scroll', () => { const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
+  let aim = null, late, wide = t.clientWidth; const free = () => { aim = null; };
+  // A phone that is turned changes the width of the cards: the same card stays open.
+  const still = () => { if (!t.clientWidth || t.clientWidth === wide) return true; wide = t.clientWidth; moveTo(t, place.get(s.dataset.swp) || 0, false); return false; }; new ResizeObserver(still).observe(t);
+  t.addEventListener('scroll', () => { if (!still()) return; const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
   t.addEventListener('pointerdown', free, { passive: true });
   s.addEventListener('click', e => { const b = e.target.closest('[data-sw],[data-to]'); if (!b || b.closest('.swp') !== s) return; e.stopPropagation(); const j = Math.max(0, Math.min(t.children.length - 1, b.dataset.to !== undefined ? +b.dataset.to : (place.get(s.dataset.swp) || 0) + +b.dataset.sw)); aim = j; clearTimeout(late); late = setTimeout(() => { free(); if (t.isConnected && at(t) !== j) mark(s, at(t)); }, 1200); mark(s, j); moveTo(t, j); });
 }
+
+/* ---------- swiping from one part of a page to the next ----------
+   part(el): the element that moves when a finger on `el` goes sideways, or nothing where swiping does not count. go(step, look): opens the part on the left (-1) or the right (1). With look it only says whether there is one.
+   A finger on something that moves sideways itself, in a box that is being typed in, or at the very edge, where the phone has its own back gesture, is left alone. */
+export function sideways(part, go) {
+  let s = null; const stop = () => { if (s && s.on) { const e = s.e; e.style.transition = 'transform .2s'; e.style.transform = ''; setTimeout(() => { e.style.transition = ''; }, 220); } s = null; };
+  const own = (n, e) => { for (; n && n !== e; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };
+  document.addEventListener('touchstart', ev => {
+    stop(); const p = ev.touches[0], e = ev.touches.length === 1 && !document.querySelector('dialog[open]') && ev.target.closest && part(ev.target); if (!e || p.clientX < 24 || p.clientX > innerWidth - 24 || ev.target === document.activeElement || own(ev.target, e.parentElement)) return;
+    s = { e, x: p.clientX, y: p.clientY, t: Date.now(), dx: 0, on: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    if (!s) return; if (ev.touches.length > 1 || !s.e.isConnected) return stop(); const p = ev.touches[0], dx = p.clientX - s.x, dy = p.clientY - s.y; if (!s.on) { if (Math.hypot(dx, dy) < 10) return; if (Math.abs(dx) < 1.6 * Math.abs(dy)) { s = null; return; } s.on = true; }
+    s.dx = dx; if (moves()) s.e.style.transform = `translateX(${Math.round(dx * (go(dx < 0 ? 1 : -1, true) ? 0.45 : 0.12))}px)`;
+  }, { passive: true });
+  document.addEventListener('touchend', () => { if (!s) return; const { dx, t, on, e } = s, step = dx < 0 ? 1 : -1, far = on && (Math.abs(dx) > 90 || (Math.abs(dx) > 45 && Date.now() - t < 350)) && !String(getSelection() || ''); if (!far || !go(step, true)) return stop(); e.style.transform = ''; s = null; try { localStorage.setItem('fm-swiped', '1'); } catch {} go(step); }, { passive: true });
+  document.addEventListener('touchcancel', stop, { passive: true });
+}
+// A row that slides, such as the days: pulled past its first or last item, the browser would go back a page. At each end only the way that is left can be pulled.
+document.addEventListener('scroll', ev => { const e = ev.target; if (e.classList && e.classList.contains('odays')) e.style.touchAction = `pan-y pinch-zoom ${e.scrollLeft < 2 ? 'pan-right' : e.scrollLeft > e.scrollWidth - e.clientWidth - 2 ? 'pan-left' : 'pan-x'}`; }, { capture: true, passive: true });
+// One line that tells of it, on a phone, until the first swipe.
+export const swipeTip = text => { try { if (localStorage.getItem('fm-swiped')) return ''; } catch {} return `<p class="swh">${svg('left')}<span>${esc(text)}</span>${svg('right')}</p>`; };
 
 /* ---------- movement ---------- */
 // A new page slides in from the side it was opened to. Redrawing the same page never moves anything.
