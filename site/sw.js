@@ -1,6 +1,6 @@
 // Opens the app quickly on weak internet. App files only: pay, scores and letters are never kept here.
 // The big files of the photo reader have their own place, 'reader-…' (app/js/reader.js), and stay when the app is updated.
-const C = 'app-19fb505aadd0';
+const C = 'app-44213cc93522';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C && !/^reader-/.test(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -18,7 +18,7 @@ self.addEventListener('push', e => {
     for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ fm: 'alert', came: 1, bad });   // an open page then says that it reached the phone
   })());
 });
-// A tap opens the right screen. If the app is on the screen already it goes there, otherwise it is opened.
+// A tap opens the right screen. What it opens may say m: 1, then the Staff app shows the store to its manager. If the app is on the screen already it goes there, otherwise it is opened.
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const { go, app } = e.notification.data || {}, page = `/${app === 'owner' ? 'owner' : 'staff'}`, url = page + (go ? `#go=${encodeURIComponent(JSON.stringify(go))}` : '');
   e.waitUntil((async () => {

@@ -16,7 +16,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner or the store's manager adds a person (Staff, People, Add one or Add many), and the `join` service makes a Staff ID and a first password. The app shows them to whoever added the person, to copy and hand over. A manager can add people only to their own store, and never a salary. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql` and `014-own-details.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql`, `014-own-details.sql` and `015-zepto-payroll-manager-desk.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -32,12 +32,30 @@ At the first login the staff app of a packer, a putaway person or a shift inchar
 - `details-save` in the service calls `public.details_save`, which only the service may run. It fills a box only when it is still empty at that moment. What is there can be changed only by the store or an owner: the person uses Something wrong, tell the store.
 - A bank account that a person adds waits for an owner, like one from a manager (`checked: false`), and the owners get an alert. The log names the boxes, never what is in them.
 - Housekeeping and security have no login, so the manager adds theirs.
+
+### On whose payroll
+
+A shift incharge can be on Zepto's payroll. Zepto then pays the salary, and the franchise pays only the weekly incentives (and a bonus the owner adds). `staff.roll` is `'zepto'`, and `staff.rollFrom` is the day of the last switch; on the days before it the other one held. Empty means our payroll, always.
+
+- The owner sets it on the person's page ("Who pays the salary") or in Add a person. A manager can say it once, for an incharge they add. After that `keep_roll` in the database keeps what the owner set.
+- `ourDays` in `core.js` gives the days on which the salary is ours, and `payrollRow` pays only those. `row.zepto` is 1 when none are, 2 when some are.
+- Someone on Zepto's payroll has no salary, overtime, PF, ESI or professional tax here, no offer letter or probation, and is not in Forms I, IV and IX. The payslip is an incentive slip. The bank list has their incentive.
+- Zepto's attendance report leaves out Zepto's own people (`DH_`, `FLEX`), but not an incharge who is in the app as paid by Zepto.
+- Tests: `test/roll.test.mjs` and `test/attack12.mjs`.
+
+### Store managers
+
+- More, Store managers (`V.bosses` in `team.js`): who manages each store, add a new one, or choose from the staff. The record is `managers/<staff id>`, which only owners can write.
+- A manager has one app, the Staff app, with two sides: the store (the owner's screens with `box.admin` false) and their own salary, letter and details. The store opens first. The first login starts on their own side, for the missing details. `online.js` keeps the side in `fm-side` for that tab. The Owner app is for owners only and sends a manager to the Staff app.
+- Today starts with "Your work today" (`duties` in `today.js`): store report and metrics of yesterday, Zepto's attendance, roster, checklist, missing PAN and bank, logins to make, and the help desk. Each line opens its screen.
+- Their alerts about the store keep their own list, but ring in the Staff app (`private.phone_app`). `m: 1` in what a tap opens means the store's side.
+- Tests: `test/manager.browser.mjs` and `test/attack12.mjs`.
 - `test/details.test.mjs` checks the rules, `test/attack11.mjs` tries to break the service, `test/details.browser.mjs` goes through the first login in all four languages.
 
 ## Who sees what
 
 - Owners with full control: everything. Owners set to view only have an app of their own, with Home, Store, Staff, Attendance and Money: the numbers of the store, everyone who works there, who came, salary and profit. They can send messages and download files, but cannot add, change or delete. See “The app of the other owners”. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those.
-- Store managers (Staff ID, on the owner page): their own store, without costs or profit. They see salary only for housekeeping and security.
+- Store managers (Staff ID, in the Staff app): their own store, without costs or profit. They see salary only for housekeeping and security.
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
 - A person's own Zepto screenshot: that person, the shift incharges and the manager of that store, and the owners.
 - Proof photos and files are in the private Supabase folder `proof`. Only the service opens it, with links that end after 15 minutes.
