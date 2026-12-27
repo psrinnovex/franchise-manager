@@ -3,7 +3,7 @@
 import { U, H, sql, seed, tokens, svc, day, feed, ago } from './ownseed.mjs';
 let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)?.slice(0, 500)); };
 seed(); const T = await tokens(); ok('everyone can log in', Object.values(T).every(Boolean), Object.keys(T).filter(k => !T[k]));
-const D1 = ago(1), V = (orders, ipp, defects = 0, defPct = 0) => ({ orders, ipp, defects, defPct }), JPG = 'image/jpeg', body = new Blob([Buffer.from('/9j/4AAQSkZJRg==', 'base64')], { type: JPG });
+const D1 = ago(1), V = (orders, ipp) => ({ orders, ipp }), JPG = 'image/jpeg', body = new Blob([Buffer.from('/9j/4AAQSkZJRg==', 'base64')], { type: JPG });
 const put = async (t, path, token, type = JPG) => (await fetch(`${U}/storage/v1/object/upload/sign/proof/${path}?token=${token}`, { method: 'PUT', headers: { 'content-type': type }, body })).status;
 const photo = async (who, date = D1) => { const a = await svc(T[who], { do: 'put-url', area: 'self', date, type: JPG, size: 900 }); if (!a.ok) return a; await put(T[who], a.path, a.token); return a; };
 const save = async (who, v, x = {}) => { const p = x.path ? { path: x.path } : await photo(who, x.date); return svc(T[who], { do: 'own-save', date: D1, v, rt: '09:02', hand: [], path: p.path, ...x }); };
@@ -41,7 +41,7 @@ ok('nor write it into the day', !(await fetch(`${U}/rest/v1/docs`, { method: 'PO
 /* ---------- the report comes, and everything is compared ---------- */
 await save('pB', V(40, 70)); const pf = await svc(T.iA, { do: 'put-url', date: D1, slot: 'Morning', type: JPG, size: 900 }); await put(T.iA, pf.path, pf.token); await svc(T.iA, { do: 'put-done', date: D1, slot: 'Morning', path: pf.path, name: 'a.jpg' });
 const sheet = await svc(T.iA, { do: 'sheet', date: D1, shift: 'Morning' }); ok('the incharge’s sheet says who sent and who did not', sheet.sheet.own.L.map(x => x.id).join() === 'pA,pB' && sheet.sheet.own.left.map(x => x.id).join() === 'pC', sheet.sheet?.own);
-const P = (ipp, defPct = 0) => ({ a: 'P', util: 60, ipp, defPct }), rep = await svc(T.iA, { do: 'report', date: D1, shift: 'Morning', totals: {}, people: { pA: P(91), pB: P(120), pC: P(66) } }); ok('the report is sent', rep.ok && rep.fed, rep);
+const P = ipp => ({ a: 'P', ipp }), rep = await svc(T.iA, { do: 'report', date: D1, shift: 'Morning', totals: {}, people: { pA: P(91), pB: P(120), pC: P(66) } }); ok('the report is sent', rep.ok && rep.fed, rep);
 ok('one fits and one does not, in each person’s own app', feed('pA').own[D1].st === 'same' && feed('pB').own[D1].st === 'diff' && !feed('pC').own, [feed('pA').own, feed('pB').own]); ok('the orders that the report does not have are filled in', feed('pA').days[D1][4] === 60 && feed('pB').days[D1][4] == null, feed('pA').days);
 ok('the sheet afterwards', (await svc(T.iA, { do: 'sheet', date: D1, shift: 'Morning' })).sheet.own.left.map(x => x.id).join() === 'pC');
 sql(`update docs set data = jsonb_set(data, '{shifts,Morning,ok}', '5') where coll='days' and id='x1_${D1}'`); ok('checked: what was sent stays', (await save('pB', V(1, 120))).error === 'locked' && day('x1', D1).own.pB.v.ipp === 70); ok('checked: the first one can still come', (await save('pC', V(20, 66))).own?.st === 'same');

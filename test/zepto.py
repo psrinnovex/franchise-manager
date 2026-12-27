@@ -22,14 +22,14 @@ with sync_playwright() as pw:
     shot.URL=U+'staff'; s=page(b); s.wait_for_selector('#o-id'); s.fill('#o-id',psql(f"select login_id from members where staff_id='{ids['si']['id']}'")); s.fill('#o-pass','incharge-pass-1'); s.click('.mbtn'); s.wait_for_selector('.mact',timeout=15000)
     k=page(b); k.wait_for_selector('#o-id'); k.fill('#o-id',psql(f"select login_id from members where staff_id='{ids['p']['id']}'")); k.fill('#o-pass','packer-pass-11'); k.click('.mbtn'); k.wait_for_selector('.mhero h1',timeout=15000)
     # the report of the day before yesterday, as an incharge sends it: everyone in one list, in the shift of the roster
-    PP={x['id']:{'ipp':240-i*17,'orders':150-i*6,'defPct':12.5 if i==3 else 0} for i,x in enumerate(pk+eve)}; QQ={x['id']:{'units':1400-i*190} for i,x in enumerate(pa)}; X=pk[3]
+    PP={x['id']:{'ipp':240-i*17,'orders':150-i*6} for i,x in enumerate(pk+eve)}; QQ={x['id']:{'units':1400-i*190} for i,x in enumerate(pa)}; X=pk[3]
     sh={'done':int(time.time()*1000),'by':{'k':'s','id':ids['si']['id'],'name':ids['si']['name']},'ok':None,'n':{'orders':900,'defLoss':791.02,'shrink':-4657.02},'orders':900,'people':{**PP,**QQ},'rest':[]}
     psql(f"insert into docs (coll,id,data) values ('days','x1_{B2}',jsonb_build_object('storeId','x1','date','{B2}')) on conflict (coll,id) do nothing"); psql(f"update docs set data=data || jsonb_build_object('shifts',jsonb_build_object('*','{json.dumps(sh)}'::jsonb)), gone=false where coll='days' and id='x1_{B2}'"); o.wait_for_timeout(1500)
     go(o,'check'); o.wait_for_selector('.shc',timeout=15000); o.wait_for_timeout(600); c=o.locator('.shc').first
     if not c.get_attribute('open') and c.get_attribute('open')!='': c.locator('summary').first.click(); o.wait_for_timeout(300)
-    t=o.inner_text('#view'); snap(o,'z5_check'); ok('the owner sees IPP, Defect and Put away of each person, and no Shift %',all(x in t for x in ('IPP','Defect','12.5%',pk[0]['name'])) and 'Shift %' not in t and 'shift used' not in t,t[:900]); ok('the losses add up with their signs','−₹791' in t and '−₹4,657' in t,t[:900])
+    t=o.inner_text('#view'); snap(o,'z5_check'); ok('the owner sees IPP, orders and Put away of each person, and no Defect % or Shift %',all(x in t for x in ('IPP','Orders',pk[0]['name'])) and not re.search('Defect %|Shift %|shift used',t),t[:900]); ok('the losses add up with their signs','−₹791' in t and '−₹4,657' in t,t[:900])
     # rules and prizes
-    go(o,'prizes'); o.click('[data-do=cfgprize]'); o.wait_for_selector('#dlg[open]'); ok('the least Shift % is not asked any more',o.locator('#f-minUtil').count()==0); snap(o,'z8_rule',False); o.keyboard.press('Escape'); go(o,'rules'); t=o.inner_text('#view'); ok('the rules page says nothing of Shift %','Shift %' not in t,t[:600]); snap(o,'z9_rules')
+    go(o,'prizes'); o.click('[data-do=cfgprize]'); o.wait_for_selector('#dlg[open]'); ok('the least Shift % is not asked any more',o.locator('#f-minUtil').count()==0 and 'Shift %' not in o.inner_text('#dlg')); snap(o,'z8_rule',False); o.keyboard.press('Escape'); go(o,'rules'); t=o.inner_text('#view'); ok('the rules page says nothing of Shift % and defects',not re.search('Shift %|[Dd]efect',t),t[:600]); snap(o,'z9_rules')
     # overtime and a false scan, typed in Attendance
     o.evaluate("a=>import('./js/ui.js').then(async u=>{u.go('staff',{staffTab:'attend'});await new Promise(r=>setTimeout(r,900));const e=document.createElement('button');e.dataset.do='attday';e.dataset.id=a[0];e.dataset.d=a[1];document.querySelector('#view').append(e);e.click()})",[X['id'],B2]); o.wait_for_selector('#f-ot'); snap(o,'z10_day',False); ok('nothing is ticked before',not o.locator('#f-breach').is_checked()); o.fill('#f-ot','30'); o.click('#dlg [data-do=formok]'); o.wait_for_timeout(400); ok('30 hours of overtime are refused','16 hours' in o.inner_text('#dlg')); o.fill('#f-ot','2'); o.evaluate("document.querySelector('#f-breach').click()"); o.click('#dlg [data-do=formok]')
     att=lambda:json.loads(psql(f"select coalesce(data->'att'->'{X['id']}','{{}}') from docs where coll='days' and id='x1_{B2}'") or '{}'); until(o,lambda:att().get('ot')==2,20); ok('overtime and the false scan are kept with the day',att().get('breach') is True,att())
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     for kk,h in (('shifts','xlsx'),('month','pdf'),('month','xlsx')):
         with o.expect_download(timeout=30000) as dl: o.click(f"[data-do=file][data-k={kk}]"+('[data-h=pdf]' if h=='pdf' else ':not([data-h])'))
         dl.value.save_as(f'{OUT}/z_{kk}.{h}'); o.wait_for_timeout(1100)
-    import openpyxl; W=openpyxl.load_workbook(f'{OUT}/z_shifts.xlsx'); ws=W['Each person']; H=[c.value for c in ws[4]]; row=next((x for x in ws.iter_rows(min_row=5,values_only=True) if x[H.index('Name')]==X['name'] and x[H.index('Defect %')]==12.5),None); ok('the Excel file has the numbers of each person, without Shift %',row and row[H.index('IPP')]==PP[X['id']]['ipp'] and 'Shift %' not in H,(H,row))
+    import openpyxl; W=openpyxl.load_workbook(f'{OUT}/z_shifts.xlsx'); ws=W['Each person']; H=[c.value for c in ws[4]]; row=next((x for x in ws.iter_rows(min_row=5,values_only=True) if x[H.index('Name')]==X['name'] and x[H.index('IPP')]==PP[X['id']]['ipp']),None); ok('the Excel file has the numbers of each person, without Shift % and Defect %',row and row[H.index('Orders')]==PP[X['id']]['orders'] and not any(re.search('Shift %|Defect',str(h)) for h in H),(H,row))
     hit=[]; 
     for f in ('z_shifts.xlsx','z_month.xlsx'):
         for ws in openpyxl.load_workbook(f'{OUT}/{f}').worksheets:
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     # what a packer sees, in every language
     k.wait_for_timeout(1500); k.click('.mnav [data-v=score]'); k.wait_for_timeout(400)
     if not k.locator('details[data-k=how][open]').count(): k.click('details[data-k=how] summary')
-    snap(k,'z15_score'); ok('the packer’s page says nothing of Shift %','Shift %' not in k.inner_text('#me'),k.inner_text('#me')[-700:])
+    snap(k,'z15_score'); ok('the packer’s page says nothing of Shift % and defects',not re.search('Shift %|[Dd]efect',k.inner_text('#me')),k.inner_text('#me')[-700:])
     for i,l in ((1,'hi'),(2,'kn'),(3,'te')):
         s.click('.mnav [data-v=home]'); s.wait_for_selector('.mhero'); s.click('.mhero [data-m=lang]'); s.wait_for_timeout(300)
         if s.locator('.mhero').count()==0: s.locator('[data-m=setlang]').nth(i).click(); s.wait_for_timeout(300); s.click('.mnav [data-v=home]')

@@ -1,5 +1,6 @@
 // Excel files: writes clean .xlsx reports, and reads the .xlsx, .csv or saved web table that Zepto gives.
 import { read } from './reader.js';
+import { norm } from './core.js';
 const x = t => String(t ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const col = i => (i >= 26 ? col(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
 const serial = d => Math.round((Date.UTC(...d.split('-').map((v, i) => Number(v) - (i === 1 ? 1 : 0))) - Date.UTC(1899, 11, 30)) / 864e5);
@@ -137,6 +138,41 @@ export async function pdfWords(bytes) {
     for (const i of items) { if (!i.str.trim()) continue; const x = i.transform[4], y = v.height - i.transform[5], h = Math.abs(i.transform[3]) || 8, r = L.find(l => Math.abs(l.y - y) < 3 && x - l.end < h * 1.5 && x >= l.x); if (r) { r.t += (x - r.end > h * 0.15 ? ' ' : '') + i.str; r.end = x + (i.width || 0); } else L.push({ t: i.str, x, y, h, end: x + (i.width || 0) }); }
     return { items: L.sort((a, b) => a.y - b.y), w: v.width, canvas: await drawPage(page) }; } finally { doc.destroy(); }
 }
-async function pdfTables(bytes) { const { photoRows } = await import('./core.js'), out = []; for (const p of await pdfPages(bytes)) { const rows = p.rows || await photoWords(p.canvas, () => {}, { plain: true }).then(x => photoRows(x.lines, x.text)); if (rows.length) out.push(rows); } if (!out.length) throw E('empty'); return out.length > 1 ? [out.flat()] : out; }
+/* ---------- a page that is only a picture ---------- */
+const HEAD = [['units', /transaction ?qty|transaction ?quantity/], ['ot', /over ?time|\bot\b/], ['hrs', /\bhours?\b|\bhrs?\b/], ['a', /attendance|status|present/], ['binErrors', /(wrong|bad|error).*bin|bin.*(error|wrong|mis)/], ['latePct', /late|delay/], ['defects', /wrong|defect|error|missing|damage|mis ?pick/], ['units', /units?|put ?away/], ['items', /items?|qty|quantity|pieces|skus?|lines?/], ['orders', /orders?|opd/], ['name', /name|employee|picker|packer|associate|staff|worker|user/]];
+const SHIFT = [[/^late( orders)?$|^orders? late|^delayed orders/, 'late'], [/^cancel/, 'cancelled'], [/^stock counted/, 'stockCounted'], [/^stock (wrong|not match|mismatch)/, 'stockWrong'], [/^stock loss/, 'stockLoss'], [/^penalt/, 'penalty'], [/^sales/, 'sales'], [/^(total )?(orders|opd)( packed| per day| delivered)?$/, 'orders'], [/^(total )?items( packed| picked)?$/, 'items'], [/^(total )?(defects|wrong items|wrong)$/, 'defects']];
+const word = v => norm(v).replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim(), isNum = v => typeof v === 'number' || /^[₹\s]*-?[\d,]+(\.\d+)?\s*%?$/.test(String(v).trim());
+const kindOf = v => {
+  const w = norm(v); if (!w || /^\d+$/.test(w)) return null; if (/^(avg )?ipp$/.test(w)) return 'ipp'; if (/utili[sz]ation|^shift (used|pct|percent)$/.test(w) || /^\s*shift\s*%\s*$/i.test(String(v))) return 'util'; if (/^defects? ?(pct|percent)$/.test(w) || /^\s*defects?\s*%\s*$/i.test(String(v))) return 'defPct'; const h = (HEAD.find(([, re]) => re.test(w)) || [null])[0];
+  if (/\border (id|no|number|code)\b/.test(w)) return 'orderId'; if (h !== 'name' && /\b(id|code|date|time|per|ipp|avg|average|target)\b/.test(w) && h !== 'ot') return null;
+  return h === 'latePct' && !/%|percent|pct/i.test(String(v)) ? null : h;
+};
+// Words of a photo with their places, as a table. Numbers under one another are one column, so a number that could not be read leaves an empty box and never moves the others.
+function photoRows(lines, text) {
+  const hs = lines.flat().map(w => w.y1 - w.y0).sort((a, b) => a - b), H = hs[hs.length >> 1] || 20, L = lines.map(ws => { const o = []; for (const w of [...ws].sort((a, b) => a.x0 - b.x0)) { const t = String(w.t).replace(/^[|_~=[\]{}(“”‘’"'`*:;,.-]+|[|_~=[\]{})“”‘’"'`*:;,.-]+$/g, ''); if (!t) continue; const p = o[o.length - 1], n = isNum(t), wide = (w.x1 - w.x0) / Math.max(1, w.y1 - w.y0);
+    // Two digits read as one, such as 11 as 1, take more room than one digit: such a number is left empty.
+    if (n && /^\d+$/.test(t) && wide > (t === '1' ? 0.62 : t.length * 0.85 + 0.3)) { o.push({ t: '?', n: false, x0: w.x0, x1: w.x1 }); continue; } if (p && !n && !p.n && w.x0 - p.x1 < H * 1.3 && !(kindOf(p.t) && kindOf(t) && kindOf(p.t) !== kindOf(t))) { p.t += ` ${t}`; p.x1 = w.x1; } else o.push({ t, n, x0: w.x0, x1: w.x1 }); } return o; }).filter(l => l.length);
+  const kinds = l => new Set(l.map(c => (c.n ? null : kindOf(c.t))).filter(Boolean)), h = L.slice(0, 25).findIndex(l => { const k = kinds(l); return k.has('name') && k.size >= 2; }), nums = l => l.filter(c => c.n).length, body = L.slice(h + 1).filter(l => !l[0].n || l.length > 2), many = body.filter(l => nums(l) >= 2);
+  if (many.length < 2 && (h < 0 || body.filter(l => nums(l)).length < 2)) return textRows(text);
+  const nameOf = l => l.findIndex(c => !c.n), use = many.length >= 2 ? many : body.filter(l => nums(l)), col = [];
+  for (const c of use.flatMap(l => l.filter((c, i) => i !== nameOf(l))).sort((a, b) => a.x0 - b.x0)) { const p = col[col.length - 1]; if (p && c.x0 <= p.x1) p.x1 = Math.max(p.x1, c.x1); else col.push({ x0: c.x0, x1: c.x1 }); }
+  const gap = (c, k) => Math.max(0, Math.max(c.x0, k.x0) - Math.min(c.x1, k.x1)), near = (c, far) => { let b = -1, d = Infinity; col.forEach((k, i) => { const over = Math.min(c.x1, k.x1) - Math.max(c.x0, k.x0), e = over > 0 ? -over : gap(c, k); if (e < d) { d = e; b = i; } }); return d <= far ? b : -1; };
+  const row = (l, far) => { const n = nameOf(l), r = [n < 0 ? '' : l[n].t, ...col.map(() => '')]; l.forEach((c, i) => { if (i === n) return; const j = near(c, far); if (j < 0) r.push(c.t); else r[j + 1] = r[j + 1] === '' ? c.t : c.n && !isNum(r[j + 1]) ? c.t : r[j + 1]; }); return r; };
+  const out = L.slice(0, Math.max(0, h)).map(l => l.map(c => c.t)); if (h >= 0) { const l = L[h], n = l.findIndex(c => !c.n && kindOf(c.t) === 'name'), r = ['Name', ...col.map(() => '')]; l.forEach((c, i) => { if (i === n) return; const j = near(c, H * 3); if (j >= 0 && (r[j + 1] === '' || (!kindOf(r[j + 1]) && kindOf(c.t)))) r[j + 1] = c.t; }); out.push(r); }
+  for (const l of L.slice(h + 1)) out.push(row(l, H * 2)); return out;
+}
+function textRows(text) {
+  const L = String(text).split(/\r?\n/).map(x => x.replace(/[|_~=]+/g, ' ').trim()).filter(Boolean), out = [], split = x => { const i = x.search(/₹?\s*\d/); if (i < 0) return null; const n = x.slice(i).split(/[\s₹%]+/).filter(Boolean); return n.length && n.every(w => /^\d[\d,]*(\.\d+)?$/.test(w)) ? [x.slice(0, i).replace(/[\s:.-]+$/, '').trim(), ...n] : null; };
+  for (let i = 0; i < L.length; i++) {
+    const s = split(L[i]), k = !s && L[i].split(/\s{2,}|\t/).length > 1 ? L[i].split(/\s{2,}|\t/) : null;
+    if (s && s[0]) { out.push(s); continue; }
+    const known = x => SHIFT.some(([re]) => re.test(word(x || '')));
+    if (!s && known(L[i]) && split(L[i + 1] || '') && !split(L[i + 1])[0]) { out.push([L[i], split(L[++i])[1]]); continue; }
+    if (s && !s[0] && s.length === 2 && known(L[i + 1])) { out.push([L[++i], s[1]]); continue; }
+    const words = L[i].split(/\s+/), n = words.map(kindOf); if (n.includes('name') && new Set(n.filter(Boolean)).size >= 2) out.push(words); else out.push(k || [L[i]]);
+  }
+  return out;
+}
+async function pdfTables(bytes) { const out = []; for (const p of await pdfPages(bytes)) { const rows = p.rows || await photoWords(p.canvas, () => {}, { plain: true }).then(x => photoRows(x.lines, x.text)); if (rows.length) out.push(rows); } if (!out.length) throw E('empty'); return out.length > 1 ? [out.flat()] : out; }
 // The three ways a report photo is read. A number that is not the same in all three is marked.
 export const LOOKS = [{ wide: 1200, plain: true }, { wide: 1500, plain: true }, { wide: 1600 }];
