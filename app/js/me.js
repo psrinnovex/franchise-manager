@@ -27,7 +27,7 @@ const t = (k, v) => tr(S.lang, k, v), art = n => `art/${n}.webp`, today = () => 
 const inr = n => (n < 0 ? '−₹' : '₹') + Math.abs(Math.round(n || 0)).toLocaleString('en-IN'), n1 = n => (Math.round((n || 0) * 10) / 10).toLocaleString('en-IN');
 const dt = (d, o = { day: 'numeric', month: 'short' }) => (typeof d === 'number' ? new Date(d) : C.toDate(d)).toLocaleDateString(LOCALE[S.lang], o), mon = m => dt(m + '-01', { month: 'long' });
 const my = (kind, ref) => me.replies.filter(r => r.kind === kind && (ref === undefined || r.ref === ref)).sort((a, b) => b.ts - a.ts);
-const TEAM = { packer: ['team-packer', '#dd2908'], putaway: ['team-putaway', '#0420af'], si: ['team-si', '#ec1751'], other: ['team-other', '#097d70'] };
+const TEAM = { packer: ['team-packer', '#dd2908'], putaway: ['team-putaway', '#0420af'], si: ['team-si', '#ec1751'], ret: ['team-other', '#097d70'], other: ['team-other', '#097d70'] };
 const H = { id: '', live: null, chats: null, text: '', type: '', priv: false, words: '', files: [], busy: false };   // the open help conversation, and a new question being written
 const tickets = () => (me.tickets || []).filter(x => x.last).sort((a, b) => b.last.ts - a.last.ts), fresh = () => tickets().filter(x => unread(x, 's'));
 const HW = () => ({ photo: t('hphoto'), open: t('hreopen'), work: t('hwork'), done: t('hdone'), seen: t('hseen'), manager: t('hmanager'), owner: t('howner') }), hour = ts => new Date(ts).toLocaleTimeString(LOCALE[S.lang], { hour: 'numeric', minute: '2-digit' }), hday = ts => { const d = C.iso(new Date(ts)); return d === today() ? t('ptoday') : d === C.addDays(today(), -1) ? t('pyest') : dt(ts, { day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -92,7 +92,7 @@ const lastDay = () => (C.dayReady(today(), new Date()) ? today() : C.addDays(tod
 // How one person did in a stretch of days, beside the stretch before it.
 function mine(kind) {
   const f = me.feed, d = today(), now = C.addDaysOf(f.days, ...C.period(kind, d)), was = C.addDaysOf(f.days, ...C.period(kind, C.before(kind, d))), put = f.team === 'putaway', rows = [['came', 'n_came', x => x.came], ['absent', 'n_absent', x => x.absent], ['score', 'k_score', x => (x.score == null ? null : Math.round(x.score))], ...(put ? [] : [['ipp', 'k_ipp', x => (x.ipp ? Math.round(x.ipp) : null)], ...(now.items || was.items ? [['items', 'c_items', x => x.items]] : []), ...(now.orders || was.orders ? [['orders', 'c_orders', x => x.orders]] : [])]), ...(put || now.units || was.units ? [['units', 'c_put', x => x.units], ...(now.bin || was.bin ? [['bin', 'c_binErrors', x => x.bin]] : [])] : [])];
-  const L = f.team === 'si' || f.team === 'other' ? rows.slice(0, f.team === 'si' ? 3 : 2) : rows, v = x => (x == null ? '–' : x.toLocaleString('en-IN'));
+  const L = f.team === 'si' ? rows.slice(0, 3) : C.RANKED.includes(f.team) ? rows : rows.slice(0, 2), v = x => (x == null ? '–' : x.toLocaleString('en-IN'));
   return `<div class="mtabx"><table><thead><tr><th></th><th>${t(kind === 'week' ? 'pweek' : 'thism')}</th><th>${t(kind === 'week' ? 'lastw' : 'lastm')}</th></tr></thead><tbody>${L.map(r => `<tr><td>${t(r[1])}</td><td><b>${v(r[2](now))}</b></td><td>${v(r[2](was))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 /* ---------- my own screenshot after the shift ---------- */
@@ -172,7 +172,7 @@ const alertCard = () => { const u = updateCard(); if (u) return u; const s = me.
 const tried = a => { const x = a.tried, v = a.about((me.update || {}).have); return (x ? `<p class="altry" role="status">${t('alt' + x.s)}${x.s === 'bad' ? ` ${esc(x.why)}` : ''}</p>` : '') + (v ? `<p class="mmut">${esc(v)}</p>` : ''); };
 const X = {
   home() {
-    const f = me.feed, m = f.months[f.pm || C.monthOf(today())] || {}, w = f.week[0] || {}, s = w.none || w.rank == null ? null : w, [img, col] = TEAM[f.team] || TEAM.other, d = f.days[today()], td = todos(), first = f.name.split(' ')[0], ranked = f.team !== 'other', L = lead(), ld = lastDay(), sent = !!L && (L.sd || []).includes(ld);
+    const f = me.feed, m = f.months[f.pm || C.monthOf(today())] || {}, w = f.week[0] || {}, s = w.none || w.rank == null ? null : w, [img, col] = TEAM[f.team] || TEAM.other, d = f.days[today()], td = todos(), first = f.name.split(' ')[0], ranked = C.RANKED.includes(f.team), L = lead(), ld = lastDay(), sent = !!L && (L.sd || []).includes(ld);
     const togo = leftText(0), line = !s ? t('start', { n: first }) : togo ? t('toyour', { x: togo }) : s.wins && s.amount ? t('win', { a: inr(s.amount) }) : s.gap > 0 && s.prize ? t('gap', { x: n1(s.gap), a: inr(s.prize) }) : t('hi', { n: first });
     const offToday = (d && d[0] === 'O') || (!d && (f.offNow ?? f.off === new Date().getDay())), news = messages().filter(x => !x.read && !x.go).slice(0, 6), lastS = Object.entries(f.days).filter(x => x[1][1] != null).sort((a, b) => b[0].localeCompare(a[0]))[0];
     return `<div class="mhero t-${esc(f.team)}" style="--c:${col}"><div class="mtop"><span>${esc(f.store)}</span><button data-m="lang">${LANGS[S.lang][1]}</button></div><h1>${line}</h1><p>${s ? t('rank', { r: s.rank, n: s.of, g: grp(s.group) }) : ranked ? t('noscore') : esc(f.job)}</p><img src="${art(img)}" alt=""></div>
@@ -429,7 +429,7 @@ export function drawMe(force) {
   const keep = document.activeElement && root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName) ? [document.activeElement.id, document.activeElement.value] : null;
   if (S.view !== 'ticket') hang(); else if (!force && keep) return paintChat();
   if (!force && ((keep && ['ask', 'askhelp', 'warns', 'letter', 'report', 'checks', 'shot', 'details'].includes(S.view)) || (S.view === 'report' && root.querySelector('.v-report')))) { S.stale = S.view !== 'report'; return; }
-  const tabs = TABS.filter(x => f.team !== 'other' || x[0] !== 'score'), un = messages().filter(x => !x.read).length + fresh().length, tab = TABS.some(x => x[0] === S.view) ? S.view : { note: 'msgs', help: 'msgs', askhelp: 'msgs', ticket: 'msgs', day: 'score', cal: 'pay', roster: 'home', shot: 'home' }[S.view] || (lead() && ['report', 'compare', 'crew', 'checks'].includes(S.view) ? 'home' : 'more');
+  const tabs = TABS.filter(x => C.RANKED.includes(f.team) || x[0] !== 'score'), un = messages().filter(x => !x.read).length + fresh().length, tab = TABS.some(x => x[0] === S.view) ? S.view : { note: 'msgs', help: 'msgs', askhelp: 'msgs', ticket: 'msgs', day: 'score', cal: 'pay', roster: 'home', shot: 'home' }[S.view] || (lead() && ['report', 'compare', 'crew', 'checks'].includes(S.view) ? 'home' : 'more');
   root.lang = LANGS[S.lang][0]; const y = scrollY;
   words(); if (!root.querySelector(':scope > .mnav')) root.innerHTML = '<div class="mprevbox"></div><main class="mview"></main><nav class="mnav"></nav>';
   const [pre, main, nav] = root.children, put = (el, h) => { if (el.dataset.was !== h || el === main) { el.innerHTML = h; el.dataset.was = el === main ? '' : h; } }; put(pre, me.preview ? `<div class="mprev"><span>${esc(me.previewText || '')}</span><button data-m="exit">${t('back')}</button></div>` : '');

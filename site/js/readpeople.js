@@ -8,12 +8,12 @@ const low = v => String(v ?? '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}%₹ ]/
 const digits = v => str(v).replace(/\D/g, ''), letters = v => /\p{L}/u.test(str(v));
 
 /* ---------- the work type ---------- */
-// Zepto's own roles: FR_IB Associate is putaway, and FR_Associate, FR_Associate_R and FR_Packer are packers.
-const WORK = [['si', /in ?charge|\bsi\b|super ?vis|\blead(er)?\b/], ['putaway', /^fr ib\b/], ['packer', /pack|pick|^fr associate\b/], ['putaway', /\bput/], ['house', /house ?keep|\bhouse$|clean|sweep/], ['guard', /guard|security|watch ?m[ae]n|loss prevention/]];
+// Zepto's own roles: FR_IB Associate is putaway, FR_Return Associate is a return associate, and FR_Associate, FR_Associate_R and FR_Packer are packers. A photo can say Retum for Return.
+const WORK = [['si', /in ?charge|\bsi\b|super ?vis|\blead(er)?\b/], ['ret', /\bretu(rn|m)s?( ?assoc|\b)|\brto\b/], ['putaway', /^fr ib\b/], ['packer', /pack|pick|^fr associate\b/], ['putaway', /\bput/], ['house', /house ?keep|\bhouse$|clean|sweep/], ['guard', /guard|security|watch ?m[ae]n|loss prevention/]];
 // "Picker", "Put away", "Shift in-charge": the team, 'other' for any other work, or null when nothing is written.
 export const workType = v => { const w = low(v); return !letters(w) ? null : (WORK.find(([, re]) => re.test(w)) || ['other'])[0]; };
 // A heading that is itself a work type, such as "Packers", "PUTAWAY:" or "Packing team (12)".
-const HEADS = [['packer', /^(pack|pick)(ers?|ing)?( (pack|pick)(ers?|ing)?)?$/], ['putaway', /^put ?(aways?|ters?|ting)( ?away)?$/], ['si', /^(shift )?in ?charges?$|^sis?$|^super ?visors?$|^(team|shift) lead(er)?s?$/], ['house', /^house ?keep(ing|ers?)$|^cleaners?$|^sweepers?$/], ['guard', /^security$|^(security )?guards?$|^watch ?m[ae]n$/], ['other', /^others?$/]];
+const HEADS = [['packer', /^(pack|pick)(ers?|ing)?( (pack|pick)(ers?|ing)?)?$/], ['putaway', /^put ?(aways?|ters?|ting)( ?away)?$/], ['si', /^(shift )?in ?charges?$|^sis?$|^super ?visors?$|^(team|shift) lead(er)?s?$/], ['ret', /^(returns?|rto) (associates?|teams?|staff|people)$/], ['house', /^house ?keep(ing|ers?)$|^cleaners?$|^sweepers?$/], ['guard', /^security$|^(security )?guards?$|^watch ?m[ae]n$/], ['other', /^others?$/]];
 const workHead = v => { const w = low(v).replace(/\d+/g, ' ').replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim(), x = w.replace(/\b(teams?|staff|list|names?|people|members?|department|dept|section)\b/g, ' ').replace(/\s+/g, ' ').trim(); return (HEADS.find(([, re]) => re.test(w) || re.test(x)) || [null])[0]; };
 
 /* ---------- what a heading means ---------- */

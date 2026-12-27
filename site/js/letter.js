@@ -2,8 +2,11 @@
 import * as C from './core.js';
 import TEXT from './letter-text.js';
 export const LETTER_DEFAULTS = { owner: 'Vanki Reddy Madhusudhan Reddy', reporting: 'Mr. Vanki Reddy Madhusudhan Reddy', reportTime: '9:00 am', probation: '3', extend: '3', incentive: 'As per the store’s weekly policy', hours: '9', break: '1', days: '6', casual: '12', earned: '15', absent: '3', notice1: '7', notice2: '30', court: 'Bengaluru, Karnataka', prefix: 'OL/DDK/' };
-export const JOBS = ['Picker-Packer', 'Putaway Executive', 'Shift Incharge', 'Inventory Executive', 'Store Manager', 'Delivery Partner', 'Housekeeping'];
-const JOB_OF = { packer: 'Picker-Packer', putaway: 'Putaway Executive', si: 'Shift Incharge', other: 'Housekeeping' }, WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const JOBS = ['Picker-Packer', 'Putaway Executive', 'Shift Incharge', 'Return Associate', 'Inventory Executive', 'Store Manager', 'Delivery Partner', 'Housekeeping'];
+export const JOB_OF = { packer: 'Picker-Packer', putaway: 'Putaway Executive', si: 'Shift Incharge', ret: 'Return Associate', other: 'Housekeeping' };
+// Someone who moves to another team does not keep the title of the old one, such as Picker-Packer. A title of their own stays.
+export const oldTitle = (job, team) => !!job && Object.entries(JOB_OF).some(([t, j]) => t !== team && j.toLowerCase() === String(job).trim().toLowerCase());
+const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const dmy = d => (d ? d.split('-').reverse().join('/') : '');
 const time = t => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ':00'} ${h < 12 ? 'am' : 'pm'}`; };
 export const clock = time;

@@ -5,12 +5,13 @@
 //   shift:  {done, orders, items, late, defects, cancelled, sales, stockCounted, stockWrong, stockLoss, penalty, people: {staffId: mark}}
 //   mark:   {a: P|H|A|L|O, hrs, ot, items, orders, defects, units, binErrors, latePct, breach}
 
-export const TEAMS = ['packer', 'putaway', 'si', 'other', 'house', 'guard'];
+// 'ret': return associates, FR_Return Associate in Zepto's lists. Salary, attendance and an app like everyone else, but no weekly list, because Zepto gives no numbers for them.
+export const TEAMS = ['packer', 'putaway', 'si', 'ret', 'other', 'house', 'guard'];
 // Housekeeping and security: no app and no login. Their attendance is marked on its own page, in days[].support.
 export const SUPPORT = ['house', 'guard'], isSupport = s => !!s && SUPPORT.includes(s.team);
 export const RANKED = ['packer', 'putaway', 'si'];
-export const TEAM_NAME = { packer: 'Packers', putaway: 'Putaway', si: 'Shift incharges', other: 'Other staff', house: 'Housekeeping', guard: 'Security guards' };
-export const TEAM_ONE = { packer: 'Packer', putaway: 'Putaway', si: 'Shift incharge', other: 'Other', house: 'Housekeeping', guard: 'Security guard' };
+export const TEAM_NAME = { packer: 'Packers', putaway: 'Putaway', si: 'Shift incharges', ret: 'Return associates', other: 'Other staff', house: 'Housekeeping', guard: 'Security guards' };
+export const TEAM_ONE = { packer: 'Packer', putaway: 'Putaway', si: 'Shift incharge', ret: 'Return associate', other: 'Other', house: 'Housekeeping', guard: 'Security guard' };
 export const MARKS = { P: 'Present', H: 'Half day', A: 'Absent', L: 'Paid leave', O: 'Weekly off' };
 // U is never chosen by hand: it is what leave becomes when the person has no paid leave left, or when an owner approved it without pay.
 export const MARK_SAY = { ...MARKS, U: 'Leave, not paid' };

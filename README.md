@@ -46,6 +46,16 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - Zepto's attendance report leaves out Zepto's own people (`DH_`, `FLEX`), but not an incharge who is in the app as paid by Zepto.
 - Tests: `test/roll.test.mjs`, `test/attack12.mjs` and `test/manager.browser.mjs`.
 
+### Return associates
+
+`ret` is a kind of work of its own, next to packer, putaway and shift incharge: **Return associate** in the app, `FR_Return Associate` in Zepto's lists.
+
+- The staff form, Add many, Zepto's attendance report and the rosters know it (`workType` in `readpeople.js`). `FR_Associate_R` is still a packer.
+- They have attendance, a salary with the attendance bonus, leave, an offer letter (Return Associate) and the Staff app. They are in no weekly list (`RANKED`), because Zepto gives no numbers for them, so their app has no Score page.
+- Someone who is moved to another team loses the standard title of the old one, such as Picker-Packer (`oldTitle` in `letter.js`). A letter that was made before keeps its words.
+- The `join` service refuses a kind of work that it does not know, so it is published before the site.
+- Tests: `test/returns.test.mjs`.
+
 ### Added twice or by mistake
 
 - When someone is added, or a name, mobile number or Zepto ID is changed, `askTwice` in `twice.js` looks for the same person: the same mobile number, Zepto ID, PAN, bank account, or name in the same store (`sameAs` in `core.js`). Spaces, dots and capital letters do not matter. Nothing is refused: the app names the person, and a second tap adds anyway. People who left are looked at too.
