@@ -7,7 +7,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `online/build.sh <project url> <publishable key>` rebuilds `online/dist`; copy it over `site/`.
 - `online/db/schema.sql` is the database: tables and who may read what.
 - `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. From version 3.0 they can show alerts.
-- `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy.
+- `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy. `base.mjs` fills that copy with the examples and logins that `attack3.mjs` to `attack9.mjs` and most tests in Python start from (`fresh.sh`, `mkcopy.mjs`, `base.mjs`, then the test). `new.py` and `new2.py` did this before; they still walk through the report for each shift, which the app does not have any more.
 - A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
@@ -16,7 +16,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner or the store's manager adds a person (Staff, People, Add one or Add many), and the `join` service makes a Staff ID and a first password. The app shows them to whoever added the person, to copy and hand over. A manager can add people only to their own store, and never a salary. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql`, `014-own-details.sql` and `015-zepto-payroll-manager-desk.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql`, `014-own-details.sql`, `015-zepto-payroll-manager-desk.sql`, `016-zepto-payroll-alerts.sql` and `017-delete-person.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -35,13 +35,26 @@ At the first login the staff app of a packer, a putaway person or a shift inchar
 
 ### On whose payroll
 
-A shift incharge can be on Zepto's payroll. Zepto then pays the salary, and the franchise pays only the weekly incentives (and a bonus the owner adds). `staff.roll` is `'zepto'`, and `staff.rollFrom` is the day of the last switch; on the days before it the other one held. Empty means our payroll, always.
+A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays the salary. The franchise pays an incharge only the weekly incentives, and a manager nothing; both can get a bonus that the owner adds. `staff.roll` is `'zepto'`, and `staff.rollFrom` is the day of the last switch; on the days before it the other one held. An empty `roll` means our payroll.
+
+- If `roll` is not there at all, nobody said it yet, as for everyone who was added before. The salary then counts as ours, so nobody loses pay by a guess. The owner is asked on Today, in Salaries and on the person's page, and can answer for all of them on one screen.
+- `canRoll` in `core.js` says who can be on Zepto's payroll, `isManager` who is a manager, `rollOpen` who still has to be asked, `nothingDue` who gets no money from us. Someone who is neither an incharge nor a manager any more is on our payroll again, and the app asks.
 
 - The owner sets it on the person's page ("Who pays the salary") or in Add a person. A manager can say it once, for an incharge they add. After that `keep_roll` in the database keeps what the owner set.
 - `ourDays` in `core.js` gives the days on which the salary is ours, and `payrollRow` pays only those. `row.zepto` is 1 when none are, 2 when some are.
-- Someone on Zepto's payroll has no salary, overtime, PF, ESI or professional tax here, no offer letter or probation, and is not in Forms I, IV and IX. The payslip is an incentive slip. The bank list has their incentive.
+- Someone on Zepto's payroll has no salary, overtime, PF, ESI or professional tax here, no offer letter or probation, and is not in Forms I, IV and IX. The payslip of an incharge is an incentive slip, and the bank list has their incentive. A manager whom Zepto pays is not asked for PAN and bank, and the Staff app shows no amount and no salary advance. `016-zepto-payroll-alerts.sql` keeps the salary alerts from them too.
 - Zepto's attendance report leaves out Zepto's own people (`DH_`, `FLEX`), but not an incharge who is in the app as paid by Zepto.
-- Tests: `test/roll.test.mjs` and `test/attack12.mjs`.
+- Tests: `test/roll.test.mjs`, `test/attack12.mjs` and `test/manager.browser.mjs`.
+
+### Added twice or by mistake
+
+- When someone is added, or a name, mobile number or Zepto ID is changed, `askTwice` in `twice.js` looks for the same person: the same mobile number, Zepto ID, PAN, bank account, or name in the same store (`sameAs` in `core.js`). Spaces, dots and capital letters do not matter. Nothing is refused: the app names the person, and a second tap adds anyway. People who left are looked at too.
+- Two who look the same get a note on their page, and the owner a line on Today (`twices`, rule **Someone may be in the app twice**).
+- An owner with full access can delete a person, at the end of the person's page. With nothing recorded it is one question. With attendance, advances or warnings, the owner chooses: move them to the right person, or delete them too. Where both have something on the same day, what the right person has stays.
+- Someone with a closed salary, a noted salary payment, a paid prize, or a paid final pay after days of work cannot be deleted, because the money must stay in the books. The app opens Leaving instead (`keepWhy`).
+- `public.staff_drop` in `017-delete-person.sql` does it in one step, all or nothing, and checks everything again. It also ends the login. The log keeps one line: who was deleted, by whom, and to whom the records went. What the person answered in the app is locked in the database and stays there; no screen shows it.
+- Run `017-delete-person.sql` on the database before the site is published, or Delete answers with an error.
+- Tests: `test/twice.test.mjs`, `test/attack13.mjs` and `test/twice.browser.mjs`.
 
 ### Store managers
 

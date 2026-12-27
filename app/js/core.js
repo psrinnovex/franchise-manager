@@ -59,7 +59,7 @@ export const DEFAULT_CFG = {
     loss: { on: true }, payout: { on: true, v: 1 }, salary: { on: true }, winners: { on: true }, goals: { on: true }, tasks: { on: true },
     requests: { on: true }, letters: { on: true, v: 3 }, rulesok: { on: true, v: 3 }, probation: { on: true, v: 10 }, payday: { on: true }, attrep: { on: true }, docs: { on: true, v: 7 }, awol: { on: true }, sent: { on: true }, nopay: { on: true }, bank: { on: true }, ids: { on: true, v: 7 },
     leaving: { on: true, v: 3 }, finalpay: { on: true }, help: { on: true, v: 3 }, support: { on: true }, roster: { on: true },
-    bill: { on: true }, invoice: { on: true }, came: { on: true, v: 15 }, gst: { on: true, v: 5 }, minwage: { on: true, v: 24407 },
+    bill: { on: true }, invoice: { on: true }, came: { on: true, v: 15 }, gst: { on: true, v: 5 }, minwage: { on: true, v: 24407 }, twice: { on: true },
   },
 };
 
@@ -108,6 +108,45 @@ export const daysFrom = (today, cfg) => { const a = `${addMonths(monthOf(today),
 export const nice = s => { const d = toDate(s); return `${d.getDate()} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]}`; };
 export const storeOf = (D, id) => D.stores.find(s => s.id === id);
 export const staffOf = (D, id) => D.staff.find(s => s.id === id);
+
+/* ---------- one person who is in the app twice, and deleting someone who was added by mistake ---------- */
+// What says that two records are one person: 'phone', 'code', 'pan', 'acct' or 'name', or '' when nothing does. x and y are their PAN and bank details.
+// Names are compared without spaces, so Asha S V is Asha SV. Two people can have one name: another Zepto ID or another mobile number says that they are two.
+export function sameAs(a, b, x, y) {
+  const nm = s => norm(s ?? '').replace(/ /g, ''), eq = (p, q) => !!p && p === q, two = (p, q) => !!p && !!q && p !== q, at = a.storeId === b.storeId, pa = phoneOf(a.phone), pb = phoneOf(b.phone), ca = nm(a.code), cb = nm(b.code); x ||= {}; y ||= {};
+  if (at && eq(ca, cb)) return 'code'; if (eq(x.pan, y.pan)) return 'pan'; if (eq(x.acct, y.acct)) return 'acct'; const name = eq(nm(a.name), nm(b.name)); if (eq(pa, pb)) return name ? 'name' : 'phone';
+  return at && name && !two(ca, cb) && !two(pa, pb) ? 'name' : '';
+}
+export const SAME = { name: 'the same name', phone: 'the same mobile number', code: 'the same Zepto ID', pan: 'the same PAN', acct: 'the same bank account' };
+// Everyone who works in a store and looks like someone else there: [the one who was added first, the one who was added later, why].
+export function twices(D, storeId) {
+  const L = D.staff.filter(s => s.storeId === storeId && s.active !== false).sort((a, b) => num(a.ts) - num(b.ts)), I = D.ids || {}, out = [];
+  L.forEach((a, i) => { for (const b of L.slice(i + 1)) { const w = sameAs(a, b, I[a.id], I[b.id]); if (w) out.push([a, b, w]); } }); return out;
+}
+// Something is really written there. A mark that was cleared again leaves an empty record behind.
+const written = x => x != null && (typeof x !== 'object' || Object.values(x).some(v => v != null));
+const dayParts = d => [d.att, d.support, d.own, ...Object.values(d.shifts || {}).map(sh => sh && sh.people)];
+/* What is recorded for one person: days: the dates with attendance or report numbers, ros: weeks in a roster, shut: closed salary months, given: payments of salary, prize: paid prizes,
+   final, adv: advances and bonuses, warn, letter, papers: photos of papers, tk: help desk tickets, login. The database counts the same in staff_drop, over all months. */
+export function tracesOf(D, id) {
+  const days = new Set(), adv = (D.advances || []).filter(a => a.staffId === id), f = (D.final || {})[id], L = (D.letters || {})[id], R = Object.values(D.rosters || {});
+  for (const d of D.days || []) if (dayParts(d).some(p => p && written(p[id]))) days.add(d.date); for (const r of R) if (r.m && written(r.m[id])) for (const k in r.m[id]) days.add(k);
+  return { days: days.size, ros: R.filter(r => (r.p && written(r.p[id])) || (r.m && written(r.m[id]))).length, shut: Object.keys(D.closed || {}).filter(k => (D.closed[k].rows || []).some(r => r.id === id && num(r.net))).map(k => k.slice(-7)).sort(), given: Object.values(D.wages || {}).reduce((n, w) => n + (((w.p || {})[id]) || []).length, 0),
+    prize: Object.values(D.wins || {}).filter(w => (w.paid || {})[id]).length, final: f ? { net: num(f.net), paid: !!f.paid } : null, adv: { n: adv.length, sum: sum(adv.map(a => num(a.amount))) }, warn: (D.warnings || []).filter(w => w.staffId === id).length, letter: !!(L && L.sentAt), papers: (((D.papers || {})[id] || {}).list || []).length, tk: (D.tickets || []).filter(t => t.staffId === id).length };
+}
+// Money that went to someone stays in the books. So they cannot be deleted, only marked as left. '' when they can be.
+export const keepWhy = t => (t.shut.length ? 'shut' : t.given ? 'given' : t.prize ? 'prize' : t.final && t.final.paid && t.days ? 'final' : '');
+/* Everything that changes when someone is deleted: [[collection, id, the new record, or null when it goes]]. With `to`, the attendance, report numbers, rosters, advances and warnings
+   move to that person first. Where both have something for one day, what that person has stays. Their own answers, such as agreeing to the rules, are never changed, so they stay; no screen shows them without the person. The database does the same in staff_drop. */
+export function dropPlan(D, id, to = '') {
+  const out = [], swap = o => { if (!o || !(id in o)) return o; const { [id]: x, ...r } = o; return to && written(x) && !written(r[to]) ? { ...r, [to]: x } : r; }, put = (c, x, n) => out.push([c, x, n]);
+  for (const d of D.days || []) if (dayParts(d).some(p => p && id in p)) put('days', d.id, { ...d, ...Object.fromEntries(['att', 'support', 'own'].filter(k => d[k]).map(k => [k, swap(d[k])])), shifts: Object.fromEntries(Object.entries(d.shifts || {}).map(([k, sh]) => [k, sh && sh.people ? { ...sh, people: swap(sh.people) } : sh])) });
+  for (const [k, r] of Object.entries(D.rosters || {})) if (['p', 't', 'm'].some(q => r[q] && id in r[q])) put('rosters', k, { ...r, ...Object.fromEntries(['p', 't', 'm'].filter(q => r[q]).map(q => [q, swap(r[q])])) });
+  for (const c of ['advances', 'warnings']) for (const x of (D[c] || []).filter(q => q.staffId === id)) put(c, x.id, to ? { ...x, staffId: to } : null);
+  for (const c of ['pay', 'ids', 'managers', 'letters', 'papers', 'final', 'feed']) if ((D[c] || {})[id]) put(c, id, null);
+  for (const n of (D.notices || []).filter(q => q.to && q.to.staffId === id)) put('notices', n.id, null);
+  put('staff', id, null); return out;
+}
 export const targets = st => ({ ...DEFAULT_TARGETS, ...((st && st.targets) || {}) });
 export const shiftsOf = st => (st && st.shifts && st.shifts.length ? st.shifts : DEFAULT_SHIFTS);
 const mins = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
@@ -675,9 +714,19 @@ export function newPay(old, next, from) {
   return { ...out, from: hist.length ? from : '', hist };
 }
 /* ---------- on whose payroll ----------
-   staff.roll = 'zepto': Zepto pays this person's salary, as it can be for a shift incharge. We pay only the weekly incentives, and a bonus that the owner adds. Empty: on our payroll, with salary and incentives.
+   Zepto can pay the salary of a shift incharge and of a store manager, never of anyone else.
+   staff.roll = 'zepto': Zepto pays the salary. From us an incharge gets the weekly incentives, a manager nothing, and both a bonus if the owner adds one.
+   staff.roll = '': on our payroll, with salary and incentives. Not there at all: nobody has said it yet, as for people added before the app asked. Until then it counts as ours, and the owner is asked.
    staff.rollFrom: the day of the last switch. On the days before it, the other one held. Empty: it was always so. */
 export const zeptoPaid = s => !!s && s.roll === 'zepto';
+export const isManager = (D, s) => !!s && (!!((D || {}).managers || {})[s.id] || /^store manager$/i.test(String(s.job || '').trim()));
+// What a person does, in words. Someone who was made a manager later has no work title typed, and is not “Other”.
+export const jobOf = (D, s) => s.job || (isManager(D, s) ? 'Store Manager' : TEAM_ONE[s.team]);
+export const canRoll = (D, s) => !!s && !isSupport(s) && (s.team === 'si' || isManager(D, s));
+// Nobody has said yet who pays the salary of this incharge or manager.
+export const rollOpen = (D, s) => canRoll(D, s) && s.active !== false && s.roll == null;
+// Zepto pays the salary and the person is in no weekly list, so there is nothing to pay from here, apart from a bonus.
+export const nothingDue = s => zeptoPaid(s) && !RANKED.includes(s.team);
 // The days from..to on which the salary is ours. An empty span (to before from) when Zepto pays all of them.
 export function ourDays(s, from, to) { const d = (s && s.rollFrom) || ''; return zeptoPaid(s) ? [from, d > from ? (d <= to ? addDays(d, -1) : to) : addDays(from, -1)] : [d > from ? d : from, to]; }
 export function payrollRow(D, s, month, asOf, inc, since, span = paySpan(D.cfg, month)) {
@@ -1008,9 +1057,13 @@ export function signals(D, now) {
     // A salary month that is over, with days nobody was marked on: Zepto's attendance report fills them.
     if (R.attrep.on) { const last = addMonths(payMonth(D.cfg, today), -1), no = today <= addDays(payDate(D.cfg, last), 8) && !D.closed[`${st.id}_${last}`] ? daysMissing(D, st.id, paySpan(D.cfg, last)) : []; if (no.length) add({ key: `attrep-${st.id}-${last}-${no.length}`, rule: 'attrep', sev: 2, storeId: st.id, title: `Attendance is missing for ${no.length} ${no.length === 1 ? 'day' : 'days'}`, why: `${st.name}, ${spans(no).slice(0, 3).map(([a, b]) => (a === b ? nice(a) : `${nice(a)} to ${nice(b)}`)).join(', ')}. Days without a mark are paid in full. Upload Zepto’s attendance report before you pay the ${longMonth(last)} salary.`, act: { label: 'Upload the report', go: 'attup', storeId: st.id } }); }
     if (R.sent.on && !D.noMoney) { const L = toCheck(D, st, today), odd = L.filter(x => x.odd.length || !x.proof.length); if (L.length) add({ key: `sent-${st.id}-${L.map(x => x.sh.done).sort().pop()}`, rule: 'sent', sev: odd.length ? 3 : 2, storeId: st.id, title: `${L.length} store ${L.length === 1 ? 'report' : 'reports'} to check`, why: `${st.name}. ${odd.length ? `${nice(odd[0].date)}: ${odd[0].odd[0] || 'no photo or file.'}` : `The latest is of ${nice(L[0].date)}, from ${L[0].sh.by.name}.`}`, act: { label: 'Check now', go: 'check', storeId: st.id } }); }
-    if (R.nopay.on && !D.noMoney) { const L = ppl.filter(s => !zeptoPaid(s) && !num((D.pay[s.id] || {}).amount)); if (L.length) add({ key: `nopay-${st.id}-${L.map(s => s.id).join('').length}-${L.length}`, rule: 'nopay', sev: 3, storeId: st.id, title: `${L.length} ${L.length === 1 ? 'person has' : 'people have'} no salary set`, why: `${st.name}. ${names(L)}. Their pay shows as zero until you add it.`, act: { label: 'Set salaries', go: 'pays', storeId: st.id } }); }
+    // Incharges and managers of whom nobody has said if Zepto or the store pays them. This comes before the question of the amount.
+    if (R.nopay.on && !D.noMoney) { const L = ppl.filter(s => rollOpen(D, s)); if (L.length) add({ key: `roll-${st.id}-${L.map(s => s.id).sort().join('-')}`, rule: 'nopay', sev: 3, storeId: st.id, title: `Who pays the salary of ${L.length === 1 ? L[0].name : `${L.length} people`}?`, why: `${st.name}. ${L.length === 1 ? '' : `${names(L)}. `}Zepto can pay a shift incharge or a manager. Then no salary goes from you.`, act: { label: 'Choose', go: 'pays', storeId: st.id } }); }
+    if (R.nopay.on && !D.noMoney) { const L = ppl.filter(s => !zeptoPaid(s) && !rollOpen(D, s) && !num((D.pay[s.id] || {}).amount)); if (L.length) add({ key: `nopay-${st.id}-${L.map(s => s.id).join('').length}-${L.length}`, rule: 'nopay', sev: 3, storeId: st.id, title: `${L.length} ${L.length === 1 ? 'person has' : 'people have'} no salary set`, why: `${st.name}. ${names(L)}. Their pay shows as zero until you add it.`, act: { label: 'Set salaries', go: 'pays', storeId: st.id } }); }
+    // One person who was added twice, or two people with one mobile number. The one who was added later is opened.
+    if (R.twice.on && !D.noMoney) for (const [a, b, w] of twices(D, st.id)) add({ key: `twice-${[a.id, b.id].sort().join('-')}-${w}`, rule: 'twice', sev: 2, storeId: st.id, staffId: b.id, title: w === 'name' && norm(a.name) === norm(b.name) ? `${b.name} may be in the app twice` : w === 'phone' ? `${a.name} and ${b.name} have the same mobile number` : `${a.name} and ${b.name} may be one person`, why: `${st.name}. ${w === 'phone' ? 'One of the numbers may be wrong. The login goes to it.' : `They have ${SAME[w]}. If one was added by mistake, open it and delete it.`}`, act: { label: 'Open person', go: 'person', staffId: b.id } });
     if (R.bank.on && !D.noMoney) for (const s of ppl) { const x = (D.ids || {})[s.id]; if (x && x.acct && x.checked === false) add({ key: `bank-${s.id}-${x.at}`, rule: 'bank', sev: 3, storeId: st.id, staffId: s.id, title: `Check ${s.name}’s bank details`, why: `${st.name}. ${x.byName || 'The store manager'} changed them${x.at ? ` on ${nice(iso(new Date(x.at)))}` : ''}. Confirm with ${s.name} before you pay.`, act: { label: 'Open person', go: 'person', staffId: s.id } }); }
-    if (R.ids.on) { const L = ppl.filter(s => idsLeft((D.ids || {})[s.id]).length && diffDays(s.joined || iso(new Date(s.ts || now)), today) >= num(R.ids.v)); if (L.length) add({ key: `ids-${st.id}-${L.length}`, rule: 'ids', sev: 1, storeId: st.id, title: `${L.length} ${L.length === 1 ? 'person needs' : 'people need'} PAN or bank details`, why: `${st.name}. ${names(L)}.`, act: { label: 'Add details', go: 'details', storeId: st.id } }); }
+    if (R.ids.on) { const L = ppl.filter(s => idsLeft((D.ids || {})[s.id], s).length && diffDays(s.joined || iso(new Date(s.ts || now)), today) >= num(R.ids.v)); if (L.length) add({ key: `ids-${st.id}-${L.length}`, rule: 'ids', sev: 1, storeId: st.id, title: `${L.length} ${L.length === 1 ? 'person needs' : 'people need'} PAN or bank details`, why: `${st.name}. ${names(L)}.`, act: { label: 'Add details', go: 'details', storeId: st.id } }); }
   }
   if (R.winners.on && !D.noMoney) for (const st of D.stores.filter(s => s.active !== false)) {
     const from = addDays(weekStart(today), -7), { rows, fixed } = weekWins(D, st.id, from, today);
@@ -1160,7 +1213,8 @@ export function ownDate(when, rt, time) {
    Only the last 4 digits of the Aadhaar number are ever kept. */
 export const PAN = /^[A-Z]{5}\d{4}[A-Z]$/, IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 export const IDS = ['pan', 'aadhaar', 'holder', 'acct', 'ifsc', 'bank', 'upi', 'uan', 'esi'];
-export const idsLeft = x => (x ? [!x.pan && 'PAN', !x.aadhaar && 'Aadhaar', !(x.acct && x.ifsc) && 'Bank'].filter(Boolean) : ['PAN', 'Aadhaar', 'Bank']);
+// s: the person. PAN, Aadhaar and bank are for paying them, so nobody is asked for those of a manager whom Zepto pays.
+export const idsLeft = (x, s) => (nothingDue(s) ? [] : x ? [!x.pan && 'PAN', !x.aadhaar && 'Aadhaar', !(x.acct && x.ifsc) && 'Bank'].filter(Boolean) : ['PAN', 'Aadhaar', 'Bank']);
 // What is wrong, by the name of the box. The staff app says it in the person's own language.
 const IDBAD = { pan: 'PAN has 5 letters, 4 numbers, then 1 letter. Example: ABCDE1234F.', aadhaar: 'Type the last 4 digits of the Aadhaar number.', acct: 'The bank account number has only digits, 6 to 18 of them.', ifsc: 'IFSC has 4 letters, a zero, then 6 letters or numbers. Example: SBIN0001234.', noifsc: 'Add the IFSC code too.', noacct: 'Add the account number too.', holder: 'Add the name on the bank account.', upi: 'A UPI ID looks like name@bank.', uan: 'A UAN has 12 digits.', esi: 'An ESI number has 10 or 17 digits.' };
 // Gives {ids}, or {error: words, name: which box}.
@@ -1185,7 +1239,7 @@ export const SELF = ['phone', 'gender', 'born', 'parent', 'address', 'edu'];   /
 export const selfBlank = s => (zeptoPaid(s) ? SELF.slice(0, 3) : SELF).filter(k => !String((s || {})[k] ?? '').trim());
 export const phoneOf = v => { const d = String(v ?? '').replace(/\D/g, ''), n = d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d[0] === '0' ? d.slice(1) : d; return /^[6-9]\d{9}$/.test(n) ? n : ''; };
 // What is still needed from the person: [boxes of the staff record, 'pan', 'aadhaar', 'bank'].
-export const selfNeed = (blank, x) => [...(blank || []).filter(k => k !== 'edu'), ...(x && x.pan ? [] : ['pan']), ...(x && x.aadhaar ? [] : ['aadhaar']), ...(x && x.acct && x.ifsc ? [] : ['bank'])];
+export const selfNeed = (blank, x, s) => [...(blank || []).filter(k => k !== 'edu'), ...(nothingDue(s) ? [] : [...(x && x.pan ? [] : ['pan']), ...(x && x.aadhaar ? [] : ['aadhaar']), ...(x && x.acct && x.ifsc ? [] : ['bank'])])];
 /* v: what was typed. blank: from selfBlank. x: the PAN, Aadhaar and bank details that are there already.
    sex: what the record says already. Gives {staff, ids} with only the new parts, or {error, name}: which box is not right. It runs on the phone, and again in the service. */
 export function cleanSelf(blank, x, v, today, sex = '') {
@@ -1365,7 +1419,7 @@ export function buildFeeds(D, today) {
       // Their best list first: the one they win, or their own team's. A night packer also sees the other one.
       const mine = (groups, fixed) => { const L = groups.map(g => [g, g.rows.find(r => r.id === s.id && !r.idle)]).filter(x => x[1]).sort((a, b) => b[1].amount - a[1].amount || b[1].own - a[1].own); if (!L.length) return null; const sure = fixed && fixed.rows.find(x => x.id === s.id); return { ...card(...L[0], fixed), ...(L[1] ? { also: card(...L[1], null) } : {}), ...(fixed ? { fixed: fixed.at, paid: sure ? (fixed.paid || {})[s.id] || 0 : 0 } : {}) }; };
       out[s.id] = JSON.parse(JSON.stringify({
-        id: s.id, name: s.name, team: s.team, job: s.job || TEAM_ONE[s.team], shift: now0.name, home: s.shift ? shift.name : '', time: [now0.start, now0.end], ...(day0.set ? { offNow: day0.off } : {}), ...(ros.length ? { ros } : {}), hours: Object.fromEntries(shiftsOf(st).map(x => [x.name, [x.start, x.end]])), store: st.name, storeId: st.id, off: has(s.off) && s.off !== '' ? num(s.off) : null, joined: s.joined || '', confirmed: !!s.confirmed,
+        id: s.id, name: s.name, team: s.team, job: jobOf(D, s), shift: now0.name, home: s.shift ? shift.name : '', time: [now0.start, now0.end], ...(day0.set ? { offNow: day0.off } : {}), ...(ros.length ? { ros } : {}), hours: Object.fromEntries(shiftsOf(st).map(x => [x.name, [x.start, x.end]])), store: st.name, storeId: st.id, off: has(s.off) && s.off !== '' ? num(s.off) : null, joined: s.joined || '', confirmed: !!s.confirmed,
         ...(s.team === 'si' ? { lead: { ...lead, ros: [w0, addDays(w0, 7)].filter(w => rosterSet(D, st.id, w)), miss: rosterMissing(D, st, addDays(today, -1)).length, crew: crewOf(now0.name), targets: (({ orders, ipp, ontime, defects }) => ({ orders, ipp, ontime, defects }))(targets(st)) } } : {}),
         ipp: targets(st).ipp, pm: m0, days: marks[s.id] || {}, ...(hrs[s.id] ? { hrs: hrs[s.id] } : {}), ...(whole[s.id] ? { whole: whole[s.id] } : {}), ...(own[s.id] ? { own: own[s.id] } : {}), ...(zeptoPaid(s) ? { zepto: 1 } : {}), terms: (p => (num(p.amount) && !zeptoPaid(s) ? { ...rateOn(p, today), att: attOf(cfg, rateOn(p, today)), next: ratesOf(p).filter(r => r.from > today).map(r => [r.from, num(r.amount)])[0] || null } : null))(D.pay[s.id] || {}), week: W.map(([w, g, x]) => ({ from: w, ...(mine(g, x) || { none: 1 }) })),
         months: Object.fromEntries(months.map((m, i) => { const p = P[i].rows.find(r => r.id === s.id); return [m, { span: (x => [x.from, x.to])(paySpan(cfg, m)), by: payDate(cfg, m), pay: p ? { base: p.base, cut: p.cut, att: p.att || 0, attLost: p.attLost || 0, bon: p.bon || 0, day: p.day || 0, ot: p.ot, incentive: p.incentive, incPaid: p.incPaid || 0, weeks: p.weeks || [], extra: p.extra || 0, extraName: p.extraName || '', bonus: p.bonus || 0, less: p.less || 0, lessName: p.lessName || '', fine: p.fine || 0, notes: p.notes || '', gross: p.gross, pf: p.pf, esi: p.esi, pt: p.pt || 0, advance: p.advance, net: p.net, rate: p.rate, mode: p.mode, at: p.at, ...(p.zepto ? { zepto: p.zepto } : {}), ...(p.rates ? { rates: p.rates } : {}) } : null, final: !!P[i].shut, ...((y, r) => ({ paid: (P[i].shut && p && r.done && r.at) || null, ...(y.length ? { pays: y.map(x => [num(x.a), x.d, x.how, x.ref || '']), left: P[i].shut ? r.left : 0 } : {}) }))(paidList(D, st.id, m, s.id), p ? payState(D, st.id, m, p) : {}) }]; })),

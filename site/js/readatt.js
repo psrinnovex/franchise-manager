@@ -16,7 +16,7 @@ const HEAD = [
 export const headOf = v => (typeof v === 'number' ? null : (HEAD.find(([, re]) => re.test(low(v))) || [null])[0]);
 // '7.53', 7.53 and '07:32' are all hours. Empty means nobody measured them.
 export function hoursOf(v) { if (v === null || v === undefined || String(v).trim() === '') return null; const m = String(v).trim().match(/^(\d{1,2}):(\d{2})(:\d{2})?$/); if (m) return Math.round((Number(m[1]) + Number(m[2]) / 60) * 100) / 100; return C.has(v) && C.num(v) >= 0 && C.num(v) <= 24 ? Math.round(C.num(v) * 100) / 100 : null; }
-// DH_ people are on Zepto's own roll and FLEX people come for a few hours. The franchise does not pay them a salary. Only a shift incharge who is in the app as paid by Zepto is read from there.
+// DH_ people are on Zepto's own roll and FLEX people come for a few hours. The franchise does not pay them a salary. Only a shift incharge or manager who is in the app as paid by Zepto is read from there.
 export const zeptoOwn = role => /^(dh|flex)([ _-]|$)/i.test(String(role ?? '').trim());
 
 export function readAtt(rows, today) {
