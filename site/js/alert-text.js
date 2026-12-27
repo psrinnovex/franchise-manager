@@ -9,6 +9,21 @@ const week = (l, s) => (s ? `${day(l, s)} – ${day(l, addDays(s, 6))}` : ''), m
 const span = (l, d) => (d.from ? (d.to && d.to !== d.from ? `${day(l, d.from)} – ${day(l, d.to)}` : day(l, d.from)) : '');
 const hour = (l, s) => { const [h, m] = String(s || '0:0').split(':').map(Number); return new Date(2026, 0, 1, h, m).toLocaleTimeString(LOCALE[l], { hour: 'numeric', minute: '2-digit' }); };
 const dots = (...a) => a.filter(Boolean).join('. ') + (a.filter(Boolean).length ? '.' : ''), n0 = n => Number(n || 0).toLocaleString('en-IN'), many = (n, w) => `${n0(n)} ${w}${Number(n) === 1 ? '' : 's'}`;
+/* No salary amount, PAN or account number is ever shown in an alert, also when someone types one into a message.
+   Hidden: money (₹500, Rs 500, 500 rupees, 5k), PAN, IFSC, UPI and email addresses, any number of 5 digits or more, and next to words about pay, 4 digits too. Dates and times stay. */
+const DOT = '•••', N = '\\p{Nd}', NUM = `${N}(?:[ ,.\\-]?${N})*`, re = (s, f = 'giu') => new RegExp(s, f);
+const MONEY = [re(`(?:₹|(?<![\\p{L}\\p{M}])(?:rs|inr|rupees?)\\.?|रु(?:पये|पए|पया)?\\.?|ರೂ(?:ಪಾಯಿ)?\\.?|రూ(?:పాయలు|పాయల)?\\.?)[ :\\-]*${NUM}(?:\\s*(?:k|lakhs?|lacs?|l|crores?|cr|thousand)(?![\\p{L}\\p{M}]))?(?:\\s*\\/-)?`),
+  re(`${NUM}\\s*(?:\\/-|₹|(?:rs|inr|rupees?|bucks)(?![\\p{L}\\p{M}])\\.?|रु(?:पये|पए|पया)?|ರೂ(?:ಪಾಯಿ)?|రూ(?:పాయలు|పాయల)?|(?:k|lakhs?|lacs?|crores?|thousand|हज़ार|हजार|लाख|ಸಾವಿರ|ಲಕ್ಷ|వేలు|వేల|లక్షలు|లక్ష)(?![\\p{L}\\p{M}]))`)];
+const CODES = [re('(?<![A-Z0-9])[A-Z]{5}[ -]?\\d{4}[ -]?[A-Z](?![A-Z0-9])'), re('(?<![A-Z0-9])[A-Z]{4}0[A-Z0-9]{6}(?![A-Z0-9])'), re('[^\\s@]+@[^\\s@]+')], LONG = re(`${N}(?:[ ,.\\-]?${N}){3,}`);
+const PAY = /salar|\bpay|\bpaid|wage|advance|bonus|incentive|\bnet\b|\bamount|deduct|\bcut\b|fine\b|सैलरी|वेतन|पगार|एडवांस|बोनस|कट|ಸಂಬಳ|ಮುಂಗಡ|ಬೋನಸ್|ಕಡಿತ|జీతం|అడ్వాన్స్|బోనస్|కోత/iu;
+const isDate = x => /^(?:\d{4}[-.]\d{1,2}[-.]\d{1,2}|\d{1,2}[-. ]\d{1,2}[-. ](?:20)?\d\d)$/.test(x) || /^20[2-4]\d$/.test(x);
+const WON = /^You won ₹[\d,]+$/;   // the app's own words for a prize. A prize is not a salary, so it may be read.
+export function mask(text) {
+  let s = String(text ?? '').normalize('NFC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, m => (m === '\u200c' || m === '\u200d' ? m : '')); const pay = PAY.test(s);
+  for (const r of [...MONEY, ...CODES]) s = s.replace(r, DOT);
+  return s.replace(LONG, m => (isDate(m) ? m : [...m].filter(c => /\p{Nd}/u.test(c)).length >= (pay ? 4 : 5) ? DOT : m)).replace(/\s+/g, ' ').trim();
+}
+
 // The store report comes once a day for the whole store. Its name in the records is '*'.
 const STORE_REP = ['Store report', 'स्टोर रिपोर्ट', 'ಅಂಗಡಿ ವರದಿ', 'స్టోర్ రిపోర్ట్'], repOf = s => (s === '*' ? STORE_REP[0] : `${s} report`);
 const shift = s => (/shift$/i.test(s || '') ? s : `${s} shift`), late = n => (n < 0 ? 'has expired' : n === 0 ? 'is due today' : n === 1 ? 'is due tomorrow' : `is due in ${n} days`);
@@ -44,12 +59,12 @@ const O = {
   replate: d => [`${repOf(d.s)} is missing`, dots(day(0, d.date), d.st, 'Nobody has sent it yet')], letok: d => [`${d.n} accepted the offer letter`, dots(d.st)],
   bank: d => [`Check ${d.n}’s bank details`, dots(d.by && d.by === d.n ? 'They added them in the staff app' : `${d.by || 'The manager'} changed them`, 'Confirm with the person before you pay')], stadded: d => ['New staff added', dots(`${d.by} added ${d.n}`, d.st)], stleft: d => [`${d.n} has left`, dots(`Marked by ${d.by}`, d.st)], stnotice: d => [`${d.n} is leaving`, dots(`Noted by ${d.by}`, d.st)],
   rosin: d => ['Roster uploaded', dots(week(0, d.w), `By ${d.n || 'the store'}`, d.st)], attin: d => ['Attendance uploaded', dots(`By ${d.n || 'the store'}`, d.st)], rosmiss: d => ['Next week has no roster yet', dots(week(0, d.w), d.st)],
-  lic: d => [`${d.t} ${late(d.days)}`, dots(d.st)], task: d => ['Task due today', dots(d.t, d.st)], salday: d => [`Salary day is ${d.days ? 'tomorrow' : 'today'}`, dots(`${mon(0, d.m)} salary`, 'Check that everyone is paid')],
+  lic: d => [`${d.t} ${late(d.days)}`, dots(d.st)], task: d => ['Task due today', dots(mask(d.t), d.st)], salday: d => [`Salary day is ${d.days ? 'tomorrow' : 'today'}`, dots(`${mon(0, d.m)} salary`, 'Check that everyone is paid')],
   morning: d => ['Waiting for you', dots([d.r && many(d.r, 'request'), d.p && many(d.p, 'report') + ' to check', d.h && many(d.h, 'question')].filter(Boolean).join(', '))],
   hask: d => [`${d.n} asks`, d.x || 'A private message. Open the app to read it.'], hmsg: d => [`${d.n} wrote`, d.x || (d.pic ? 'Sent a photo.' : 'A private message. Open the app to read it.')], hissue: d => [`${d.side === 'o' ? 'The owner' : d.n} noted an issue`, d.x || 'Open the app to read it.'],
 };
 export function say(lang, kind, d = {}) {
-  const l = S.letter[lang] ? lang : 0; if (kind === 'note') return [d.t || '', d.b || ''];
+  const l = S.letter[lang] ? lang : 0; if (kind === 'note') return [WON.test(d.t) ? d.t : mask(d.t), mask(d.b)]; if (d.x) d = { ...d, x: mask(d.x) };
   if (O[kind]) return O[kind](d); const w = S[kind === 'repdue' && d.s === '*' ? 'repday' : kind]; if (!w) return ['Store', SEE[l]];
   const v = { m: mon(l, d.m), w: week(l, d.w), s: d.s === '*' ? STORE_REP[l] : l ? d.s : kind === 'start' ? shift(d.s) : d.s, at: hour(l, d.at), date: day(l, d.date), n: d.side === 'o' ? OWNER[l] : d.n, x: d.x || SEE[l], r: span(l, d) || ANSWER[l] };
   return w[l].map(x => fill(x, v));
