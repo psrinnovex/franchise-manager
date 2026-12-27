@@ -11,7 +11,7 @@ import { intake, readKeys } from './intake.js';
 import { addOutbound, outDays, outNums, outOdd, outDiff, outFix, outDrop, outFiles, proofNow, goodNum, outCheck, numName } from './outbound.js';
 import { strip, fill, ACCEPT } from './proof.js';
 import { enter, sideways, swipeTip } from './kit.js';
-import { V, A, ui, esc, n0, n1, inr, dayName, ic, plural, stores, close, form, confirm, go, render, save, toast, now, today, $, opt, hint, notHere } from './ui.js';
+import { V, A, ui, esc, n0, n1, inr, lostText, dayName, ic, plural, stores, close, form, confirm, go, render, save, toast, now, today, $, opt, hint, notHere } from './ui.js';
 
 const T = (k, v) => tr(0, k, v), R = () => ui.rep, st = () => C.storeOf(box.D, R().storeId), rec = () => C.storeRep(box.D, R().storeId, R().date), lastDay = () => (C.dayReady(today(), now()) ? today() : C.addDays(today(), -1));
 const proofsOf = d => ((box.D.days.find(q => q.storeId === R().storeId && q.date === d) || {}).proof || {})[C.STORE] || [], proofs = () => proofsOf(R().date), where = () => ({ store: R().storeId, date: R().date, slot: C.STORE });
@@ -105,7 +105,7 @@ const ready = () => [...(R().met ? others() : []), ...(R().dayDirty || !R().met 
 function liveText() {
   const r = R(), n = r.day, x = C.dayOf(box.D, st(), { date: r.date, shifts: { [C.STORE]: { done: 1, n, ...lists() } } }), w = C.wholeSum(lists()), L = C.LOSSES.some(k => C.has(n[k])) ? x.loss : null, k = ready(), odd = r.met ? theDays().reduce((a, d) => a + outOdd(r.outb, d).length, 0) : 0, line = (b, L2, no) => `<b>${b}</b><br>${L2.filter(Boolean).slice(0, 3).join(', ') || no}`;
   if (k.length > 1 || (k.length && k[0] !== r.date)) return `<b>${k.length > 1 ? `${k.length} days are` : `${dword(k[0])} is`} ready</b><br>${odd ? `<button class="link" data-do="tocheck">${plural(odd, 'number')} to check</button>` : 'Nothing is saved yet'}`;
-  if (r.met) return line(x.orders != null ? `${n0(x.orders)} orders` : 'No orders yet', [x.upo != null ? `${C.r2(x.upo)} items an order` : '', C.has(n.rto) ? `${n0(C.num(plain(n).rto))} RTO` : '', x.ontime != null ? `${n1(x.ontime)}% on time` : '', L != null ? `${inr(L)} lost` : ''], 'Add photos or type numbers');
+  if (r.met) return line(x.orders != null ? `${n0(x.orders)} orders` : 'No orders yet', [x.upo != null ? `${C.r2(x.upo)} items an order` : '', C.has(n.rto) ? `${n0(C.num(plain(n).rto))} RTO` : '', x.ontime != null ? `${n1(x.ontime)}% on time` : '', L != null ? lostText(L) : ''], 'Add photos or type numbers');
   return line(w.packers ? plural(w.packers, 'packer') : 'No lists yet', [w.orders != null ? `${n0(w.orders)} orders` : '', w.units != null ? `${n0(w.units)} put away` : ''], 'Add the two photos');
 }
 const bar = () => { const l = $('#live'), b = $('.save [data-do=saveday]'), tag = $('#savedtag'); if (l) l.innerHTML = liveText(); if (b) b.textContent = saveText(); if (tag && (R().met ? R().dayDirty : R().listDirty)) tag.remove(); };
@@ -114,7 +114,7 @@ const soldNow = () => { const e = $('[data-sold]'); if (e) e.textContent = soldT
 
 /* ---------- typing ---------- */
 document.addEventListener('input', e => {
-  const k = e.target.dataset && e.target.dataset.dn; if (!k || !inStore()) return; const r = R(), v = plain({ v: e.target.value }).v; r.day[k] = e.target.value; if (inOut(r.date)) outFix(r.outb, r.date, k, v === '' ? null : C.has(v) ? Number(v) : v);
+  const k = e.target.dataset && e.target.dataset.dn; if (!k || !inStore()) return; const r = R(), v = plain({ v: e.target.value }).v; r.day[k] = e.target.value; if (inOut(r.date)) outFix(r.outb, r.date, k, v === '' ? null : C.has(v) ? C.kept(k, Number(v)) : v);
   typed(); clean(e.target); outAgain(); soldNow(); const d = $('[data-dsum]'); if (d) d.textContent = lossText(plain(r.day), T);
 });
 // The boxes of the two lists.

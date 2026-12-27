@@ -396,7 +396,7 @@ const soldNow = () => { const e = root.querySelector('[data-sold]'); if (e) e.te
 function typed(el) {
   if (el.dataset.own) { SH.v[el.dataset.own] = el.value; return shSeen(el); }
   if (el.dataset.wk) { const id = el.closest('[data-wp]').dataset.wp; SD.ppl[id] = { ...(SD.ppl[id] || {}), [el.dataset.wk]: el.value }; SD.dirty = SD.hand = true; wSeen(el); el.classList.remove('read'); const w = C.wholeSum({ people: SD.ppl, rest: SD.rest }), p = root.querySelector('#w-parts'); if (p) p.innerHTML = wholeParts(SD.ppl, SD.rest, t, ic); for (const k of ['orders', 'units']) { const e = root.querySelector(`[data-ws="${k}"]`); if (e) e.textContent = C.num(w[k]).toLocaleString('en-IN'); } const o = root.querySelector('#dn-orders'); if (o) o.placeholder = w.orders ?? ''; soldNow(); return teamNow(); }
-  if (el.dataset.dn) { const k = el.dataset.dn; SD.n[k] = el.value; SD.dirty = true; clean(el); if (inOut(SD.date)) { const v = plain({ v: el.value }).v; outFix(SD.out, SD.date, k, v === '' ? null : C.has(v) ? Number(v) : v); resend(SD.date); } else SD.hand = true; outAgain(); soldNow(); const d = root.querySelector('[data-dsum]'); if (d) d.textContent = lossText(plain(SD.n), t); return; }
+  if (el.dataset.dn) { const k = el.dataset.dn; SD.n[k] = el.value; SD.dirty = true; clean(el); if (inOut(SD.date)) { const v = plain({ v: el.value }).v; outFix(SD.out, SD.date, k, v === '' ? null : C.has(v) ? C.kept(k, Number(v)) : v); resend(SD.date); } else SD.hand = true; outAgain(); soldNow(); const d = root.querySelector('[data-dsum]'); if (d) d.textContent = lossText(plain(SD.n), t); return; }
 }
 const path = () => S.ink.map(s => 'M' + s.map(p => p.join(' ')).join('L')).join('');
 

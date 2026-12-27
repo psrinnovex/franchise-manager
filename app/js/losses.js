@@ -12,7 +12,7 @@ export function dayIn(v) {
 }
 const money = v => { if (typeof v === 'number') return v; const s = String(v ?? '').replace(/[₹,\s]/g, '').replace(/^[–—−]/, '-').replace(/^\((.*)\)$/, '-$1'), n = Number(s); return s && Number.isFinite(n) ? n : 0; };
 /* One table of a file, or null when it is not one of these reports.
-   Shrinkage by day has a date and inhouse_net_amount: what was missing, less what was found again, so a day can be below 0. Its second sheet, the summary of the month, has no days and is not used.
+   Shrinkage by day has a date and inhouse_net_amount: it can be plus or minus, and it is kept with the sign of the file. DQ loss has no sign in the file. It is money lost, so the app shows it with a minus. Its second sheet, the summary of the month, has no days and is not used.
    DQ loss has a date and dq_value. */
 export function lossTable(rows) {
   for (let h = 0; h < Math.min(12, rows.length); h++) {

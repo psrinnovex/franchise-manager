@@ -8,10 +8,12 @@ const GROUPS = ['sale', 'out', 'loss', 'speed', 'dash', 'own'], val = v => (v ==
 const HEAD = { pat80: 'dh_speed', manual: 'dh_def', rets: 'dh_back' };
 // Items sold: OPD × U2O. Nobody can type it, and it follows the two boxes. list: the orders of the packers' list, used while OPD is empty.
 export const soldText = (n, list) => { const x = C.withSold(plain(n), list).items; return C.has(x) ? C.num(x).toLocaleString('en-IN') : '–'; };
+// What stands in a box: a loss with its minus, whatever is typed that is no number as it is.
+const boxed = (k, v) => (C.has(v) && C.MINUS.includes(k) ? C.shown(k, v) : val(v));
 /* The boxes. n: the numbers so far, cfg: the settings (for the owner's own numbers), t: the words, extra: what comes after the last group, ph: a number that is used while a box is empty, sales: this store needs its sales, read and odd: boxes that came from the photo, and those that were not clear, lock: numbers that can only be looked at. */
 export function dayBoxes({ n, cfg, t, extra = '', open = {}, ph = {}, sales = false, read = [], odd = [], lock = [] }) {
-  const shut = (k, kind) => `<span class="dnb lk"><output id="dn-${esc(k)}">${numText(n[k], kind, t)}</output>${LOCK}</span>`;
-  const all = C.dayNums(cfg).filter(x => x[0] !== 'sales' || sales), one = ([k, g, kind, name, more]) => k === 'items' ? `<label for="dn-items"><b>${t('d_items')}</b><span class="dnb lk"><output id="dn-items" for="dn-orders dn-upo" data-sold>${soldText(n, ph.orders)}</output>${LOCK}</span><small>${t('dx_items')}</small></label>` : `${HEAD[k] ? `<h4>${t(HEAD[k])}</h4>` : ''}<label for="dn-${esc(k)}"><b>${g === 'own' ? esc(name) : t('d_' + k)}</b>${lock.includes(k) && C.has(n[k]) ? shut(k, kind) : `<span class="dnb${odd.includes(k) ? ' odd' : read.includes(k) ? ' read' : ''}">${kind === 'rs' ? '<i>₹</i>' : ''}<input id="dn-${esc(k)}" inputmode="${C.UNDER0.includes(k) ? 'text' : 'decimal'}" autocomplete="off" data-dn="${esc(k)}" value="${esc(val(n[k]))}"${C.has(ph[k]) ? ` placeholder="${C.num(ph[k])}"` : ''}>${kind === 'pct' ? '<i>%</i>' : kind === 'min' ? `<i>${t('dmin')}</i>` : ''}</span>`}${more ? `<small>${t('dx_' + k)}</small>` : ''}</label>`;
+  const shut = (k, kind) => `<span class="dnb lk"><output id="dn-${esc(k)}">${numText(C.shown(k, n[k]), kind, t)}</output>${LOCK}</span>`;
+  const all = C.dayNums(cfg).filter(x => x[0] !== 'sales' || sales), one = ([k, g, kind, name, more]) => k === 'items' ? `<label for="dn-items"><b>${t('d_items')}</b><span class="dnb lk"><output id="dn-items" for="dn-orders dn-upo" data-sold>${soldText(n, ph.orders)}</output>${LOCK}</span><small>${t('dx_items')}</small></label>` : `${HEAD[k] ? `<h4>${t(HEAD[k])}</h4>` : ''}<label for="dn-${esc(k)}"><b>${g === 'own' ? esc(name) : t('d_' + k)}</b>${lock.includes(k) && C.has(n[k]) ? shut(k, kind) : `<span class="dnb${odd.includes(k) ? ' odd' : read.includes(k) ? ' read' : ''}">${kind === 'rs' ? '<i>₹</i>' : ''}<input id="dn-${esc(k)}" inputmode="${C.UNDER0.includes(k) ? 'text' : 'decimal'}" autocomplete="off" data-dn="${esc(k)}" value="${esc(boxed(k, n[k]))}"${C.has(ph[k]) ? ` placeholder="${C.num(ph[k])}"` : ''}>${kind === 'pct' ? '<i>%</i>' : kind === 'min' ? `<i>${t('dmin')}</i>` : ''}</span>`}${more ? `<small>${t('dx_' + k)}</small>` : ''}</label>`;
   return GROUPS.map(g => { const L = all.filter(x => x[1] === g), grid = `<div class="dnums">${L.map(one).join('')}</div>`, some = L.some(x => C.has(n[x[0]])); if (g === 'own') return L.length || extra ? `<div class="dcard"><h3>${t('dg_own')}</h3>${L.length ? grid : ''}${extra}</div>` : ''; return g === 'dash' ? `<details class="dcard" data-k="dash"${open.dash || some ? ' open' : ''}><summary><h3>${t('dg_dash')}</h3></summary>${grid}</details>` : `<div class="dcard"><h3>${t('dg_' + g)}</h3>${grid}${g === 'loss' ? `<p class="dsum" data-dsum>${lossText(n, t)}</p>` : ''}</div>`; }).join('');
 }
 /* The days side by side, to slide and to tap. L: [[date, class, how it stands], ...], on: the day that is open, act: the attribute of a button, dt: how a date is written, ic: the icons. */
@@ -22,15 +24,15 @@ export function showDay(el) {
   const b = el && el.querySelector('.odays [aria-pressed=true]'), p = b && b.parentNode, d = b && b.dataset.v; if (!b) return; p.scrollLeft = slid.d === d ? slid.x : b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2;
   slid = { d, x: p.scrollLeft }; p.onscroll = () => { if (p.isConnected) slid = { d, x: p.scrollLeft }; };
 }
-export const lossText = (n, t) => { const L = C.LOSSES.filter(k => C.has(n[k])); return L.length ? t('dlossall', { x: inr(C.sum(L.map(k => n[k]))) }) : ''; };
+export const lossText = (n, t) => { const L = C.LOSSES.filter(k => C.has(n[k])); return L.length ? t('dlossall', { x: inr(C.sum(L.map(k => C.shown(k, n[k])))) }) : ''; };
 // One number as it is read, and the numbers as lines, for a report that is already in.
 const numText = (v, kind, t) => (kind === 'rs' ? inr(C.num(v)) : `${C.num(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}${kind === 'pct' ? '%' : kind === 'min' ? ` ${t('dmin')}` : ''}`);
-export const dayLines = (n, cfg, t) => C.dayNums(cfg).filter(x => C.has(n[x[0]])).map(([k, g, kind, name]) => [g === 'own' ? name : t('d_' + k), numText(n[k], kind, t)]);
+export const dayLines = (n, cfg, t) => C.dayNums(cfg).filter(x => C.has(n[x[0]])).map(([k, g, kind, name]) => [g === 'own' ? name : t('d_' + k), numText(C.shown(k, n[k]), kind, t)]);
 // Reads one box. Empty is fine, a dash is 0 as in Zepto, anything else must be a number.
 const DASH = /^[-–—−]+$/, bare = v => { const x = v.replace(/[₹,%\s]/g, ''); return DASH.test(x) ? '0' : x.replace(/^[–—−]/, '-'); };
 export const plain = n => Object.fromEntries(Object.entries(n).map(([k, v]) => [k, typeof v === 'string' ? bare(v) : v]));
 // Someone typed a dash and leaves the box: it shows the 0 that is saved.
-export const showZero = el => { if (DASH.test(el.value.trim())) { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); } };
+export const showZero = el => { if (DASH.test(el.value.trim())) { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); } else if (C.MINUS.includes(el.dataset.dn)) el.value = boxed(el.dataset.dn, plain({ v: el.value }).v); };
 export const readNums = (n, cfg, some) => C.cleanNums(cfg, plain(n), some);
 
 /* ---------- the two lists of the whole store ----------

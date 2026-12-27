@@ -48,14 +48,15 @@ const MAIN = {
   orders: ['Orders', n0, 1, 'orders', 1], on: ['Sent on time', v => pc(v), 1, 'ontime', 0], loss: ['Stock lost', inr, -1, 'stockLoss', 1], ipp: ['Packing speed (IPP)', n0, 1, 'ipp', 0], def: ['Defects', v => pc(v, 2), -1, 'def', 0],
   units: ['Put away', n0, 1, 'put', 1], upo: ['Items in one order', num2, 1, '', 0], sales: ['Sales', inr, 1, '', 1],
 };
-const LESS = new Set(['rto', 'pat80', 'packt', 'hand', 'tdef', 'dhdef', 'missing', 'expiry', 'crush', 'melted', 'catdef', 'stale', 'othdef', 'rets', 'repl', ...C.LOSSES, 'late', 'cancelled', 'dtime', 'pat', 'pend']), MORE = new Set(['orders', 'items', 'upo', 'sales', 'sipp', 'ontime', 'pipp', 'mutil', 'adhere', 'rbscan']);
+const LESS = new Set(['rto', 'pat80', 'packt', 'hand', 'tdef', 'dhdef', 'missing', 'expiry', 'crush', 'melted', 'catdef', 'stale', 'othdef', 'rets', 'repl', 'late', 'cancelled', 'dtime', 'pat', 'pend']), MORE = new Set([...C.LOSSES, 'orders', 'items', 'upo', 'sales', 'sipp', 'ontime', 'pipp', 'mutil', 'adhere', 'rbscan']);
 // The average of a count has no use for decimals, except when it is small.
 const few = v => (Number.isInteger(v) ? num2(v) : Math.abs(v) < 20 ? num2(Math.round(v * 10) / 10) : n0(v)), write = kind => v => (kind === 'rs' ? inr(v) : `${kind === 'n' ? few(v) : num2(v)}${kind === 'pct' ? '%' : kind === 'min' ? ` ${T('dmin')}` : ''}`);
 function metric(sts, k) {
+  if (k === 'n:loss') return { k, l: 'All losses', more: '', f: inr, up: 1, aim: 0, add: true, total: true, line: false };   // with the minus, as each loss under it
   if (k.startsWith('n:')) { const id = k.slice(2), [, g, kind, name, more] = C.dayNums(box.D.cfg).find(x => x[0] === id) || [id, 'own', 'n', id, '']; return { k, l: g === 'own' ? name : T('d_' + id), more: more ? T('dx_' + id) : '', f: write(kind), up: LESS.has(id) ? -1 : MORE.has(id) ? 1 : 0, aim: 0, add: adds(id, kind), total: COUNT.has(id) || g === 'own', line: !adds(id, kind) }; }
   const [l, f, up, t, sum] = MAIN[k], aim = !t ? 0 : sum ? C.sum(sts.map(s => C.num(C.targets(s)[t]))) : sts.length === 1 ? C.num(C.targets(sts[0])[t]) : 0; return { k, l, f, up, aim, add: !!sum, total: !!sum, line: !sum };
 }
-const at = (row, k) => (k.startsWith('n:') ? (row.n ? row.n[k.slice(2)] : null) : row.s ? row.s[k] : null) ?? null;
+const at = (row, k) => (k === 'n:loss' ? (row.s && row.s.loss != null ? 0 - row.s.loss : null) : k.startsWith('n:') ? (v => (v == null ? v : C.shown(k.slice(2), v)))(row.n ? row.n[k.slice(2)] : null) : row.s ? row.s[k] : null) ?? null;
 // One number over some days. Counts are the average of a day, with the sum beside it. The others are weighed by the orders, as everywhere in the app.
 function read(G, k) {
   const m = metric(G.sts, k), f = G.rows.filter(r => at(r, k) != null); if (!f.length) return { v: null, n: 0 };
@@ -159,7 +160,7 @@ V.nums = () => {
 function numbersPart(G, H, F, kind) {
   const all = C.dayNums(box.D.cfg), of = x => (x[1] !== 'out' ? x[1] : FAST.includes(x[0]) ? 'fast' : BACK.includes(x[0]) ? 'back' : 'care'), lossK = C.LOSSES.filter(k => read(G, 'n:' + k).v != null);
   const row = k => { const m = metric(G.sts, k), x = read(G, k); if (x.v == null) return ''; const o = ui.ln === k, was = H ? read(H, k).v : null, H1 = o ? F.rows.map(r => at(r, k)).filter(v => v != null) : []; return `<div class="lnr${o ? ' on' : ''}"><button data-do="lnum" data-k="${esc(k)}" aria-expanded="${o}"><span><b>${esc(m.l)}</b>${m.more ? `<small class="mut">${esc(m.more)}</small>` : ''}</span><span class="r"><b>${m.f(x.v)}</b>${H && !(G.part && m.add) ? moved(m, x.v, was, before1(H, kind)) : ''}${kind !== 'day' && m.total && x.n > 1 ? `<small class="mut">${m.f(x.sum)} in all</small>` : ''}</span>${ic('next')}</button>${o ? `<div class="lnd">${chart('one', m, begun(line(F, k, F.from, F.to)))}${H1.length > 1 ? `<p class="mut sm" style="margin-top:8px">Lowest ${m.f(Math.min(...H1))}, highest ${m.f(Math.max(...H1))} in ${plural(H1.length, 'day')}.</p>` : ''}</div>` : ''}</div>`; };
-  const cards = GROUP.map(([g, name]) => { const L = all.filter(x => of(x) === g).map(x => row('n:' + x[0])).filter(Boolean); return L.length ? `<div class="card lgrp"><h3>${name}</h3>${g === 'loss' && lossK.length > 1 ? row('loss').replace('>Stock lost<', '>All losses<') : ''}${L.join('')}</div>` : ''; }).filter(Boolean);
+  const cards = GROUP.map(([g, name]) => { const L = all.filter(x => of(x) === g).map(x => row('n:' + x[0])).filter(Boolean); return L.length ? `<div class="card lgrp"><h3>${name}</h3>${g === 'loss' && lossK.length > 1 ? row('n:loss') : ''}${L.join('')}</div>` : ''; }).filter(Boolean);
   return cards.length ? `<section class="lsec"><h2>Every number${hint(`From Zepto’s store report, which comes once a day.${kind === 'day' ? '' : ' Each number is the average of a day. For counts, the sum of all days is under it.'} The arrow shows the change from ${WORD[kind]}. Tap a number to see its days.`)}</h2><div class="lgrps">${cards.join('')}</div></section>` : '';
 }
 // The shifts beside each other: the lists of the day, with the shift of each person from the roster.

@@ -96,7 +96,7 @@ export function sample(now, old) {
     const sent = toDate(addDays(d.date, 1)); sent.setHours(10); if (sent > now) return;
     const people = Object.fromEntries(all.filter(([, m]) => m.items || m.units).map(([id, m]) => [id, m.items ? { ipp: Math.round(m.items / 8 / (m.a === 'H' ? 0.5 : 1)), orders: m.orders } : { units: m.units }])), packs = Object.values(people).filter(m => m.ipp), orders = t('orders'), two = v => Math.round(v * 100) / 100, loss = t('stockLoss');
     // One store has its metrics of yesterday left out, to show the reminder.
-    const n = s.id === 's3' && d.date === addDays(today, -1) ? {} : { orders, upo: two(near(6.4, 0.05)), rto: Math.round(orders * near(0.004, 0.6)), sipp: Math.round(packs.reduce((a, m) => a + m.ipp, 0) / packs.length), tdef: two(near(s.def, 0.25)), ontime: Math.round((100 - (t('late') / orders) * 100) * 10) / 10, cancelled: t('cancelled'), defLoss: Math.round(loss * 0.4), shrink: Math.round(loss * 0.6) };
+    const n = s.id === 's3' && d.date === addDays(today, -1) ? {} : { orders, upo: two(near(6.4, 0.05)), rto: Math.round(orders * near(0.004, 0.6)), sipp: Math.round(packs.reduce((a, m) => a + m.ipp, 0) / packs.length), tdef: two(near(s.def, 0.25)), ontime: Math.round((100 - (t('late') / orders) * 100) * 10) / 10, cancelled: t('cancelled'), defLoss: Math.round(loss * 0.4), shrink: 0 - Math.round(loss * 0.6) };
     d.shifts[STORE] = { done: sent.getTime(), ok: sent.getTime(), by: { k: 'o' }, n, orders, people, rest: [] };
   }
 }
