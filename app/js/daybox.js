@@ -34,20 +34,24 @@ export const readNums = (n, cfg, some) => C.cleanNums(cfg, plain(n), some);
 /* ---------- the two lists of the whole store ----------
    As they are in Zepto: the packers with IPP and orders, then putaway with the quantity. ppl: {id: {ipp, orders, defPct, units}}, rest: people who are not in the staff list,
    staff: [{id, name}], read and odd: boxes that came from the photo, and those that were not clear, as 'id.key'. edit: false only shows them.
+   The two lists stand side by side: a tap on the name or a swipe goes from one to the other. tabs: the swipe of kit.js, id: where the open one is remembered.
    Zepto's whole list has no Defect %. Its boxes are empty and can stay so. */
 const LISTS = [['packer', ['ipp', 'orders', 'defPct']], ['putaway', ['units']]], PARTS = [['packer', ['ipp', 'orders']], ['putaway', ['units']]], there = (m, K) => K.some(k => m[k] !== undefined && m[k] !== null);
 const LABEL = { ipp: 'c_ipp', orders: 'c_orders', defPct: 'c_defPct', units: 'c_put' }, isPct = k => k === 'defPct';
 export const wholeLabel = (k, t) => t(LABEL[k]);
-export function wholeLists({ ppl, rest, staff, t, read = [], odd = [], edit = true }) {
+// Which list a new photo opens: the one that was read. With both, the packers.
+export const listAt = kinds => (kinds.putaway && !kinds.packer ? 1 : 0);
+export function wholeLists({ ppl, rest, staff, t, read = [], odd = [], edit = true, tabs = null, id = 'wlist' }) {
   const nm = id => (staff.find(s => s.id === id) || {}).name || '', nf = v => (C.has(v) ? C.num(v).toLocaleString('en-IN') : '–');
-  return LISTS.map(([team, K0]) => {
+  const both = LISTS.map(([team, K0]) => {
     const K = edit || [...Object.values(ppl), ...rest].some(m => m && C.has(m.defPct)) ? K0 : K0.filter(k => !isPct(k));
     const L = [...Object.entries(ppl).filter(([id, m]) => m && nm(id) && there(m, K)).map(([id, m]) => [id, nm(id), m]), ...rest.filter(m => there(m, K)).map(m => ['', m.name, m])].sort((a, b) => C.num(b[2][K[0]]) - C.num(a[2][K[0]]) || C.num(b[2].orders) - C.num(a[2].orders)), left = edit ? staff.filter(s => ['packer', 'putaway'].includes(s.team) && !there(ppl[s.id] || {}, K)).sort((a, b) => a.name.localeCompare(b.name)) : [], sum = team === 'packer' ? 'orders' : 'units';
-    if (!L.length && !edit) return ''; const add = left.length ? `<label class="f wadd">${t('wadd')}<select class="in" data-ch="wadd" data-wadd="${team}"><option value="">${t('choose')}</option>${left.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>` : ''; if (!L.length) return `<details class="dcard wl" data-k="w${team}"><summary><h3>${t(team)}</h3></summary><p class="mut sm">${t('znot')}</p>${add}</details>`;
+    if (!L.length && !edit) return null; const name = `${t(team)} <span>${L.length}</span>`; const add = left.length ? `<label class="f wadd">${t('wadd')}<select class="in" data-ch="wadd" data-wadd="${team}"><option value="">${t('choose')}</option>${left.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>` : ''; if (!L.length) return [name, `<div class="dcard wl" data-l="${team}"><p class="mut">${t('znot')}</p>${add}</div>`];
     const cell = (id, name, m, k) => (id && edit ? `<input inputmode="decimal" autocomplete="off" id="w-${esc(id)}-${k}" data-wk="${k}" value="${esc(val(m[k]))}"${isPct(k) ? ` placeholder="${esc(wholeLabel(k, t))}"` : ''} aria-label="${esc(`${name}, ${wholeLabel(k, t)}`)}"${odd.includes(`${id}.${k}`) ? ' class="read odd"' : read.includes(`${id}.${k}`) ? ' class="read"' : ''}>` : `<span>${nf(m[k])}${isPct(k) && C.has(m[k]) ? '%' : ''}</span>`);
     const row = ([id, name, m]) => `<div class="wr${id ? '' : ' wo'}"${id ? ` data-wp="${esc(id)}"` : ''}><b>${esc(name)}${id ? '' : `<small>${t('wnot')}</small>`}</b>${K.map(k => cell(id, name, m, k)).join('')}</div>`;
-    return `<div class="dcard wl" data-l="${team}"><h3>${t(team)} <span class="mut" style="font-weight:400">${L.length}</span></h3><div class="wt n${K.length}"><div class="wr wh"><span>${t('c_name')}</span>${K.map(k => `<span>${wholeLabel(k, t)}</span>`).join('')}</div>${L.map(row).join('')}<div class="wr ws"><b>${t('wtot')}</b>${K.map(k => (k === sum ? `<span data-ws="${k}">${nf(C.sum(L.map(x => (C.has(x[2][k]) ? x[2][k] : 0))))}</span>` : '<span></span>')).join('')}</div></div>${add}</div>`;
-  }).join('') + (edit && rest.length ? `<p class="mut sm">${t('wrest')}</p>` : '');
+    return [name, `<div class="dcard wl" data-l="${team}"><div class="wt n${K.length}${edit ? '' : ' ro'}"><div class="wr wh"><span>${t('c_name')}</span>${K.map(k => `<span>${wholeLabel(k, t)}</span>`).join('')}</div>${L.map(row).join('')}<div class="wr ws"><b>${t('wtot')}</b>${K.map(k => (k === sum ? `<span data-ws="${k}">${nf(C.sum(L.map(x => (C.has(x[2][k]) ? x[2][k] : 0))))}</span>` : '<span></span>')).join('')}</div></div>${add}</div>`];
+  }).filter(Boolean);
+  return (both.length < 2 || !tabs ? both.map(([n, h]) => `<h3 class="wn">${n}</h3>${h}`).join('') : `<div class="wlt">${tabs(id, both.map(x => x[0]), both.map(x => x[1]), `${t('packer')}, ${t('putaway')}`)}</div>`) + (edit && rest.length ? `<p class="mut sm">${t('wrest')}</p>` : '');
 }
 // Which of the two is in already.
 export function wholeParts(ppl, rest, t, ic) {

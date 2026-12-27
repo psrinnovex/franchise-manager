@@ -6,11 +6,11 @@
 import * as C from './core.js';
 import { box, saveDay, saveCfg, newId, hasDays } from './data.js';
 import { tr } from './lang.js';
-import { dayBoxes, dayStrip, showDay, lossText, soldText, readNums, plain, showZero, wholeLists, wholeParts, wholeLabel, joinWhole } from './daybox.js';
+import { dayBoxes, dayStrip, showDay, lossText, soldText, readNums, plain, showZero, wholeLists, wholeParts, listAt, wholeLabel, joinWhole } from './daybox.js';
 import { intake, readKeys } from './intake.js';
 import { addOutbound, outDays, outNums, outOdd, outDiff, outFix, outDrop, outFiles, proofNow, goodNum, outCheck, numName } from './outbound.js';
 import { strip, fill, ACCEPT } from './proof.js';
-import { enter, sideways, swipeTip } from './kit.js';
+import { enter, sideways, swipeTip, reveal, tabs, setPlace } from './kit.js';
 import { A, V, ui, esc, n0, n1, inr, dayName, ic, plural, stores, close, form, confirm, render, save, toast, now, today, $, opt, hint, notHere } from './ui.js';
 
 const T = (k, v) => tr(0, k, v), R = () => ui.rep, st = () => C.storeOf(box.D, R().storeId), rec = () => C.storeRep(box.D, R().storeId, R().date), lastDay = () => (C.dayReady(today(), now()) ? today() : C.addDays(today(), -1));
@@ -69,7 +69,7 @@ function listView() {
   <div class="card" style="margin-top:16px"><h2 class="h2s">${T('wtitle')}${hint(T('wwhy'))}</h2><div id="wparts">${wholeParts(r.ppl, r.rest, T, ic)}</div>
   <div class="up2"><label tabindex="0"><span class="ic1 g">${ic('list')}</span><b>Excel or CSV</b><input type="file" id="wfile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple data-ch="wholeup" hidden></label><label tabindex="0"><span class="ic1 b">${ic('photo')}</span><b>Photo or screenshot</b><input type="file" id="wphoto" accept="image/*" multiple data-ch="wholeup" hidden></label></div>
   <p class="mut sm" id="reading" role="status">${esc(r.wsaid || T('whint'))}</p>${(r.wwarn || []).map(w => `<p class="note bad"><b class="fix">Look here:</b> ${esc(w)}</p>`).join('')}<div id="wodd">${oddOnes()}</div></div>
-  <div class="dgrid">${wholeLists({ ...lists(), ppl: r.ppl, staff: crew(), t: T, read: r.wread, odd: r.wodd })}</div>
+  <div class="dgrid">${wholeLists({ tabs, ...lists(), ppl: r.ppl, staff: crew(), t: T, read: r.wread, odd: r.wodd })}</div>
   <button class="nextp" id="tomet" data-do="repkind" data-v="m"><span class="ic1 v">${ic('gauge')}</span><span><b>${T('dmet')}</b><br><span class="mut sm">${r.outb && n ? `${plural(n, 'day')} from the photos ${n === 1 ? 'waits' : 'wait'} there` : numsIn(s) ? 'Saved for this day' : `${T('dmetx')}. Not added yet`}</span></span>${ic('next')}</button>
   ${proofCard()}${s && s.done && box.admin && !box.view && (listsIn(s) || !numsIn(s)) ? `<button class="link fix" data-do="daydel" style="margin-top:14px">${numsIn(s) ? 'Remove the lists of this day' : 'Remove this store report'}</button>` : ''}${foot()}`;
 }
@@ -142,7 +142,7 @@ A.wholeup = async el => {
   if (key.split('|')[0] !== r.storeId) return; if (days.length) { r.outb = addOutbound(r.outb, days.map(m => ({ ...m, f: m.of || files[m.file] })), Object.fromEntries([...new Set(days.flatMap(m => Object.keys(m.days)))].map(d => [d, numsOf(d).orders])), box.D.cfg); if (r.day) fromOut(); }
   const got = Object.keys(x.kinds || {}).length > 0; if (r.dayKey !== key) { if (days.length) render(true); return; }
   if (x.error) { say(x.error); if (!low) r.wwarn = []; return render(true); }
-  if (got) { const j = joinWhole(lists(), x, x.kinds), had = new Set(r.wread), now1 = readKeys(x); Object.assign(r, { ppl: j.people, rest: j.rest, wread: [...new Set([...had, ...now1])], wodd: [...new Set([...r.wodd.filter(k => !now1.includes(k)), ...(x.odd || [])])] }); listed(); }
+  if (got) { const j = joinWhole(lists(), x, x.kinds), had = new Set(r.wread), now1 = readKeys(x); Object.assign(r, { ppl: j.people, rest: j.rest, wread: [...new Set([...had, ...now1])], wodd: [...new Set([...r.wodd.filter(k => !now1.includes(k)), ...(x.odd || [])])] }); listed(); if (x.kinds.packer || x.kinds.putaway) setPlace('wlist', listAt(x.kinds)); }
   r.wwarn = x.warn || []; const said = `${x.said} ${days.length && days.every(m => m.loss) && !got ? T('lcheck') : 'Compare with the photo, then save.'}`; if (days.length || low) r.osaid = days.length ? said : ''; if (got || !low) r.wsaid = got ? said : days.length ? '' : x.said;
   const here = inStore(), to = got && days.length ? part() : days.length ? 'm' : got ? '1' : part(); if (here && to !== part()) openPart(to); else render(true); if (!here) return;
   const g = to === 'm' ? $('#oread') : $('.note.bad') || $('.gap.odd') || $('#reading'); if (g) g.scrollIntoView({ block: to === 'm' ? 'start' : 'center', behavior: 'smooth' });
@@ -153,7 +153,7 @@ const leave = next => { const f = () => { R().day = null; next(); render(true); 
 A.dstoreset = el => { const v = el.value; leave(() => { R().storeId = v; R().outb = null; R().osaid = ''; }); };
 A.ddateset = el => { const v = el.value; if (v && v <= lastDay()) leave(() => { R().date = v; }); else { toast('The store report comes after the day ends', true); render(true); } };
 // Opens the box of a number that was not clear.
-A.gapto = el => { const e = document.getElementById(el.dataset.to); if (!e) return; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); };
+A.gapto = el => { const e = document.getElementById(el.dataset.to); if (!e) return; reveal(e); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); };
 A.dayok = () => save(() => saveDay(R().storeId, R().date, { shifts: { [C.STORE]: { ok: Date.now() } } }), 'Checked').then(() => render(true));
 A.dayproof = async el => { const f = [...el.files]; el.value = ''; if (!f.length) return; const r = await box.cloud.proof.add(f, where(), (i, n) => toast(`Sending proof ${i} of ${n}`)); if (r.error) toast(BAD[r.error] || 'The proof did not send. Check your internet and add it again.', true); else toast('Proof added'); render(true); };
 

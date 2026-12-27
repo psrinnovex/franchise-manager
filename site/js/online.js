@@ -183,7 +183,7 @@ async function owner(boss, who, own = {}) {
     },
     owners: async () => { const { data } = await sb.from('logs').select('who,who_name').eq('role', 'owner').order('id', { ascending: false }).limit(1000); return [...new Map((data || []).filter(r => r.who).map(r => [r.who, r.who_name])).entries()]; },
     total: async () => { const { data } = await sb.rpc('proof_total'); return data && data[0] ? { files: Number(data[0].files), bytes: Number(data[0].bytes) } : null; }, clean: async before => { const r = await call({ do: 'proof-clean', before }); return r.ok ? r.n : null; }, count: () => [...fresh.keys()].filter(waiting).length, status: id => { const x = list[id]; if (!x || !x.login_id) return 'No login yet';
-      return !x.temp_until ? `<span class="good b">Using the app since ${day(x.joined_at)}</span>` : new Date(x.temp_until) < new Date() ? '<span class="watch b">Did not log in within 7 days</span>' : 'Not opened yet'; },
+      return !x.temp_until ? `<span class="good b">Using the app since <span class="nb">${day(x.joined_at)}</span></span>` : new Date(x.temp_until) < new Date() ? '<span class="watch b">Did not log in within 7 days</span>' : 'Not opened yet'; },
     // Makes the Staff ID and first password, and shows them once to copy.
     invite: async id => { await load(); const s = C.staffOf(box.D, id), go = async () => { toast('Making the login'); const x = await make(id); await load(); if (x.ok) { $('#toast').hidden = true; showLogins([id]); } else toast(why(x.error), true); };
       if (has(id)) confirm(state(id) === 'in' ? `Make a new password for ${s.name}? The old one stops, and their phone is logged out.` : `Make a new first password for ${s.name}? The one made before stops working.`, 'Make it', go); else go(); },

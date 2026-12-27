@@ -87,7 +87,7 @@ new MutationObserver(L => { for (const x of L) for (const n of x.addedNodes) if 
 
 /* ---------- hints ---------- */
 // A small ? beside a heading or a field. Tapping it opens a bright note next to it; tapping anywhere closes it.
-export const hint = (t, cls = '') => (t ? `<button type="button" class="hq ${cls}" data-hint="${esc(t)}" aria-expanded="false" aria-label="${esc(W.help)}">?</button>` : '');
+export const hint = (t, cls = '') => (t ? `<button type="button" class="hq ${cls}" data-hint="${esc(t)}" aria-expanded="false" aria-label="${esc(W.help)}"></button>` : '');
 let bub = null, from = null, since = 0;
 export function hideHint() { if (bub) { bub.remove(); bub = null; } if (from) { from.setAttribute('aria-expanded', 'false'); from = null; } }
 function showHint(b) {
@@ -115,11 +115,20 @@ export const tabs = (id, names, L, label = '') => (L.length < 2 ? L.join('') : `
 export const setPlace = (id, i) => place.set(id, i);
 const at = t => { const w = t.firstElementChild ? t.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(t).columnGap) || 0) : 1; return Math.max(0, Math.min(t.children.length - 1, Math.round(t.scrollLeft / (w || 1)))); };
 const moveTo = (t, i, smooth = true) => { const c = t.children[i]; if (c) t.scrollTo({ left: c.offsetLeft - t.children[0].offsetLeft, behavior: smooth ? 'smooth' : 'instant' }); };
-const fit = new ResizeObserver(L => { for (const x of L) { const t = x.target.parentNode, s = t && t.closest('.fit'); if (s && [...t.children].indexOf(x.target) === (place.get(s.dataset.swp) || 0)) t.style.height = `${x.target.offsetHeight}px`; } });
+// The row is exactly as high as the open card, so nothing in it can be pushed up or down.
+const tall = (t, c) => { const q = getComputedStyle(t); t.style.height = `${c.offsetHeight + parseFloat(q.paddingTop) + parseFloat(q.paddingBottom)}px`; t.style.setProperty('--h', `${c.offsetHeight}px`); };
+const fit = new ResizeObserver(L => { for (const x of L) { const t = x.target.parentNode, s = t && t.closest('.fit'); if (s && [...t.children].indexOf(x.target) === (place.get(s.dataset.swp) || 0)) tall(t, x.target); } });
 function mark(s, i) {
-  const t = s.querySelector('.swt'), n = t.children.length; place.set(s.dataset.swp, i); s.querySelectorAll('.swd i').forEach((d, j) => d.classList.toggle('on', j === i)); const b = s.querySelector('.swd b'); if (b) { b.textContent = `${i + 1} / ${n}`; s.querySelector('[data-sw="-1"]').disabled = !i; s.querySelector('[data-sw="1"]').disabled = i === n - 1; }
+  const t = s.querySelector('.swt'), n = t.children.length, was = place.get(s.dataset.swp) || 0; place.set(s.dataset.swp, i); s.querySelectorAll('.swd i').forEach((d, j) => d.classList.toggle('on', j === i)); const b = s.querySelector('.swd b'); if (b) { b.textContent = `${i + 1} / ${n}`; s.querySelector('[data-sw="-1"]').disabled = !i; s.querySelector('[data-sw="1"]').disabled = i === n - 1; }
   [...s.querySelectorAll('.swn [data-to]')].forEach((b, j) => { const on = j === i; if ((b.getAttribute('aria-selected') === 'true') !== on && on) { const h = b.parentNode; h.scrollTo({ left: b.offsetLeft - h.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }); } b.setAttribute('aria-selected', on); });
-  if (s.classList.contains('fit')) t.style.height = `${t.children[i].offsetHeight}px`;
+  if (s.classList.contains('fit')) { [...t.children].forEach((c, j) => c.classList.toggle('off', j !== i)); tall(t, t.children[i]); }
+  // The names of the two long lists stay on top. The other list opens at its first line, not in its middle.
+  const p = was !== i && s.parentNode; if (p && p.classList.contains('wlt') && p.getBoundingClientRect().top < 0) scrollBy({ top: p.getBoundingClientRect().top, behavior: 'instant' });
+}
+// A box in a card that is not the open one: that card opens first, at once.
+export function reveal(el) {
+  const c = el.closest('.swi'), s = c && c.closest('.swp'); if (!s) return; const t = c.parentNode, i = [...t.children].indexOf(c); if (i === (place.get(s.dataset.swp) || 0)) return;
+  t.style.transition = 'none'; mark(s, i); moveTo(t, i, false); void t.offsetHeight; t.style.transition = '';
 }
 function startSwipe(s) {
   s.dataset.on = 1; const t = s.querySelector('.swt'), i = Math.min(place.get(s.dataset.swp) || 0, t.children.length - 1); if (i) moveTo(t, i, false); mark(s, i);
@@ -128,7 +137,7 @@ function startSwipe(s) {
   let aim = null, late, wide = t.clientWidth; const free = () => { aim = null; };
   // A phone that is turned changes the width of the cards: the same card stays open.
   const still = () => { if (!t.clientWidth || t.clientWidth === wide) return true; wide = t.clientWidth; moveTo(t, place.get(s.dataset.swp) || 0, false); return false; }; new ResizeObserver(still).observe(t);
-  t.addEventListener('scroll', () => { if (!still()) return; const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
+  t.addEventListener('scroll', () => { if (t.scrollTop && s.classList.contains('fit')) t.scrollTop = 0; if (!still()) return; const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
   t.addEventListener('pointerdown', free, { passive: true });
   s.addEventListener('click', e => { const b = e.target.closest('[data-sw],[data-to]'); if (!b || b.closest('.swp') !== s) return; e.stopPropagation(); const j = Math.max(0, Math.min(t.children.length - 1, b.dataset.to !== undefined ? +b.dataset.to : (place.get(s.dataset.swp) || 0) + +b.dataset.sw)); aim = j; clearTimeout(late); late = setTimeout(() => { free(); if (t.isConnected && at(t) !== j) mark(s, at(t)); }, 1200); mark(s, j); moveTo(t, j); });
 }
