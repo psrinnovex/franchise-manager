@@ -19,7 +19,7 @@ const PAY = /salar|\bpay|\bpaid|wage|advance|bonus|incentive|\bnet\b|\bamount|de
 const isDate = x => /^(?:\d{4}[-.]\d{1,2}[-.]\d{1,2}|\d{1,2}[-. ]\d{1,2}[-. ](?:20)?\d\d)$/.test(x) || /^20[2-4]\d$/.test(x);
 const WON = /^You won ₹[\d,]+$/;   // the app's own words for a prize. A prize is not a salary, so it may be read.
 export function mask(text) {
-  let s = String(text ?? '').normalize('NFC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, m => (m === '\u200c' || m === '\u200d' ? m : '')); const pay = PAY.test(s);
+  let s = String(text ?? '').normalize('NFC').replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, ''); const pay = PAY.test(s);
   for (const r of [...MONEY, ...CODES]) s = s.replace(r, DOT);
   return s.replace(LONG, m => (isDate(m) ? m : [...m].filter(c => /\p{Nd}/u.test(c)).length >= (pay ? 4 : 5) ? DOT : m)).replace(/\s+/g, ' ').trim();
 }
