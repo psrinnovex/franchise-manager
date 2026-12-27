@@ -5,3 +5,10 @@
 .mpw{display:flex;gap:8px}.mpw input{flex:1;min-width:0}.mpw button{min-width:84px;text-align:center;border-radius:11px;background:var(--panel);font-weight:600;font-size:16px}#o-id{font-weight:700;letter-spacing:.06em}
 
 .logins{display:grid;gap:10px;max-height:46vh;overflow:auto}.lgn{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:12px;padding:12px 14px}.lgn>div{flex:1;display:grid;gap:1px}.lgn strong{font:700 23px/1.25 ui-monospace,Consolas,monospace;letter-spacing:.06em;user-select:all}.lgn .btn:not(.main){background:var(--bg)}.lgn .lgb{flex:0 0 auto;display:grid;gap:6px}.lgn .lgb .btn{min-width:122px;justify-content:center}
+
+/* a newer Android app: the message when the app opens */
+#upd .in2{justify-items:start;gap:12px}#upd img{width:84px;height:84px;object-fit:contain;justify-self:center}#upd h2{font-size:26px;line-height:1.2;outline:none}#upd p,#upd li{font-size:17.5px;line-height:1.4}#upd ol{margin:0;padding:0;list-style:none;counter-reset:u;display:grid;gap:12px;width:100%}#upd ol[hidden]{display:none}
+#upd a.mbtn{text-decoration:none}#upd li{counter-increment:u;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}#upd li::before{content:counter(u);width:32px;height:32px;border-radius:50%;background:var(--panel);font-weight:700;display:grid;place-items:center}#upd .updn{background:var(--panel);border-radius:14px;padding:14px 16px;width:100%}#upd .in2>div{width:100%}
+
+/* how far the last test alert got */
+.altry{border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--ink) 7%,transparent);font-size:16.5px;line-height:1.4;margin:12px 0 0}.altry~.mmut,.altry~.mut{margin-top:8px}

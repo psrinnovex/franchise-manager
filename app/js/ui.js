@@ -1,20 +1,23 @@
 // Shared pieces: state, escaping, dialogs, forms, saving, copying.
 import * as C from './core.js';
-import { box } from './data.js';
+import { box, askAgain } from './data.js';
+import { profit } from './books.js';
 import * as nav from './nav.js';
-import { dress, enter, hint, picking, pressing, pager, PAGE } from './kit.js';
+import { dress, enter, hint, picking, pressing, pager, PAGE, clock12 } from './kit.js';
 export { hint, flip, swipe, tabs, cheer, setPlace, clock12 } from './kit.js';
 
 export const V = {}, A = {};                     // views and actions, filled in by the view files
 export const now = () => new Date();
 export const today = () => C.iso(now());
-export const ui = { view: 'today', store: 'all', month: C.monthOf(today()), staffTab: 'rank', moneyTab: 'profit', kind: 'week', week: C.weekStart(today()), all: false, rep: { storeId: '', date: today(), shift: '' }, checkDate: today(), plan: null };
+export const ui = { view: 'today', store: 'all', month: C.monthOf(today()), staffTab: 'rank', moneyTab: 'profit', kind: 'week', week: C.weekStart(today()), all: false, rep: { storeId: '', date: '' }, checkDate: today(), plan: null };
 /* The salary month on the salary screens. Until one is picked it is the one to pay next: the finished one until its pay day, then the running one.
    Attendance opens on the running salary month. */
-const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { if ((s.payFrom || '') > sp.to) return false; const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
+export const payNext = () => { const { D } = box, t = today(), now1 = C.payMonth(D.cfg, t), last = C.addMonths(now1, -1), sp = C.paySpan(D.cfg, last), S = scope(); if (t > C.payDate(D.cfg, last)) return now1; return S.some(s => { if ((s.payFrom || '') > sp.to) return false; const c = D.closed[`${s.id}_${last}`]; return c && c.rows ? C.monthPaid(D, s.id, last, c.rows).waiting > 0 : D.days.some(d => d.storeId === s.id && d.date >= sp.from && d.date <= sp.to && (d.att || d.shifts)); }) ? last : now1; };
 Object.defineProperty(ui, 'sal', { get: () => ui.pm || payNext(), set: v => { ui.pm = v; } }); Object.defineProperty(ui, 'attm', { get: () => ui.am || C.payMonth(box.D.cfg, today()), set: v => { ui.am = v; } });
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// What a day lost. Below 0 more stock was found than was missing.
+export const lostText = v => (v < 0 ? `${inr(-v)} found` : `${inr(v)} lost`);
 export const inr = n => (n < 0 ? '−₹' : '₹') + Math.abs(Math.round(n || 0)).toLocaleString('en-IN');
 export const n0 = n => Math.round(n || 0).toLocaleString('en-IN');
 export const n1 = n => (Math.round((n || 0) * 10) / 10).toLocaleString('en-IN', { minimumFractionDigits: 1 });
@@ -22,6 +25,8 @@ export const short = n => { const a = Math.abs(n), s = n < 0 ? '−₹' : '₹';
 export const day = (s, o = { day: 'numeric', month: 'short' }) => C.toDate(s).toLocaleDateString('en-IN', o);
 export const dayName = s => (s === today() ? 'Today' : s === C.addDays(today(), -1) ? 'Yesterday' : day(s, { weekday: 'short', day: 'numeric', month: 'short' }));
 export const monthName = m => C.toDate(m + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+// The profit of a store in a month, for every screen. How it is worked out is in books.js.
+export const profitOf = (s, m) => profit(box.D, s.id, m, today());
 export const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? '' : 's'}`;
 
 const P = {
@@ -29,7 +34,7 @@ const P = {
   staff: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>', money: '<path d="M6 4h12M6 9h12M6 4h4.500a4.500 4.500 0 010 9H6l8.500 8"/>',
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>', alert: '<path d="M12 3L1.800 20.500h20.400zM12 10v5M12 17.800v.2"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.500l3.500 2"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.2"/>',
   eye: '<path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff: '<path d="M4 4l16 16M9.500 5.800A9.800 9.800 0 0112 5.500c6.400 0 10 6.500 10 6.500a17 17 0 01-3 3.700M6.300 7.400A16.500 16.500 0 002 12s3.600 6.500 10 6.500a9.700 9.700 0 004.300-1M10 10a3 3 0 004 4"/>', compare: '<path d="M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z"/>',
-  chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3v5M15.500 3v5"/>', letter: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>', phone: '<path d="M7 2.500h10v19H7zM11 18.500h2"/>', card: '<path d="M3 5.500h18v13H3zM3 10h18M7 15h4"/>', wallet: '<path d="M4 7h16v12H4zM4 7l11-3.500V7M15.500 13h4.500"/>', trophy: '<path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4.500a3.500 3.500 0 003.700 4.500M16 6h3.500a3.500 3.500 0 01-3.700 4.500M12 14v4M8.500 20.500h7"/>', target: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>', check: '<path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8.500 14l2.500 2.500 4.500-5"/>', down: '<path d="M12 4v11M7 10.500l5 5 5-5M4 20h16"/>', up: '<path d="M12 16V5M7 9.500l5-5 5 5M4 20h16"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>', badge: '<circle cx="12" cy="9" r="5.500"/><path d="M8.500 13.500L7 21l5-2.500L17 21l-1.500-7.500"/>', task: '<path d="M4 5h16v15H4zM8 12.500l3 3 5.500-6"/>', bell: '<path d="M6 16V10.500a6 6 0 0112 0V16l1.500 2h-15zM10 21h4"/>', store: '<path d="M4 9.500V20h16V9.500M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/>', dial: '<path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="9.500" cy="17" r="2.500"/>', lock: '<path d="M5 11h14v10H5zM8 11V8a4 4 0 018 0v3M12 15v2.500"/>', plan: '<path d="M5 20V11M12 20V4M19 20v-6"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
+  gauge: '<path d="M3.500 18.500a8.500 8.500 0 1117 0M12 18.500l4-7M3.500 18.500h3M17.500 18.500h3"/>', chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3v5M15.500 3v5"/>', letter: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/>', shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>', phone: '<path d="M7 2.500h10v19H7zM11 18.500h2"/>', card: '<path d="M3 5.500h18v13H3zM3 10h18M7 15h4"/>', wallet: '<path d="M4 7h16v12H4zM4 7l11-3.500V7M15.500 13h4.500"/>', trophy: '<path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4.500a3.500 3.500 0 003.700 4.500M16 6h3.500a3.500 3.500 0 01-3.700 4.500M12 14v4M8.500 20.500h7"/>', target: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>', check: '<path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8.500 14l2.500 2.500 4.500-5"/>', down: '<path d="M12 4v11M7 10.500l5 5 5-5M4 20h16"/>', up: '<path d="M12 16V5M7 9.500l5-5 5 5M4 20h16"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>', badge: '<circle cx="12" cy="9" r="5.500"/><path d="M8.500 13.500L7 21l5-2.500L17 21l-1.500-7.500"/>', task: '<path d="M4 5h16v15H4zM8 12.500l3 3 5.500-6"/>', bell: '<path d="M6 16V10.500a6 6 0 0112 0V16l1.500 2h-15zM10 21h4"/>', store: '<path d="M4 9.500V20h16V9.500M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/>', dial: '<path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="9.500" cy="17" r="2.500"/>', lock: '<path d="M5 11h14v10H5zM8 11V8a4 4 0 018 0v3M12 15v2.500"/>', plan: '<path d="M5 20V11M12 20V4M19 20v-6"/>', find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
   pin: '<path d="M12 21s7-6.200 7-11.500a7 7 0 00-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', ok: '<path d="M4 12.500l5.500 5.500L20 6.500"/>', next: '<path d="M9 5l7 7-7 7"/>', back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', photo: '<path d="M4 7h4l1.500-2.500h5L16 7h4v12H4z"/><circle cx="12" cy="13" r="3.500"/>', paste: '<path d="M8 4H5v17h14V4h-3M8 3h8v4H8zM8.500 12h7M8.500 16h5"/>', send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
 };
 export const ic = k => `<svg class="i${k === 'back' ? ' bk' : ''}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
@@ -67,12 +72,13 @@ const spanned = () => C.payEnd(box.D.cfg) > 0;
 // `salName` is for headings and files: 'December 2026 (21 Nov to 20 Dec 2026)'.
 export const salName = m => (spanned() ? `${monthName(m)} (${spanText(m)})` : monthName(m));
 export const payMonthSelect = (k = 'pm', val) => { const { cfg } = box.D, t = C.payMonth(cfg, today()), cur = val || (k === 'am' ? ui.attm : ui.sal), S = stores(), set = S.length > 0 && S.every(s => s.payFrom), first = S.map(s => C.payMonth(cfg, s.payFrom || s.since || today())).sort()[0] || t, L = []; for (let m = t, i = 0; i < 13 && (m >= first || (i < 3 && !set)); i++, m = C.addMonths(m, -1)) L.push(m); if (!L.includes(cur)) L.push(cur); return `<label class="f w"><span class="mut sm">${spanned() ? 'Salary month' : 'Month'}</span><select class="in" id="paymonth" data-ch="paymonth" data-k="${k}">${L.map(m => opt(m, spanned() ? `${monthName(m)} (${(({ from, to }) => `${day(from)} to ${day(to)}`)(C.paySpan(cfg, m))})` : monthName(m), cur)).join('')}</select></label>`; };
-export const monthSelect = () => { const t = C.monthOf(today()), L = []; const first = stores().map(s => C.monthOf(s.since || today())).sort()[0] || t; for (let m = t, i = 0; i < 13 && m >= first; i++, m = C.addMonths(m, -1)) L.push(m); if (!L.includes(ui.month)) ui.month = t; return `<label class="f"><span class="mut sm">Month</span><select class="in" id="month" data-ch="month">${L.map(m => opt(m, monthName(m), ui.month)).join('')}</select></label>`; };
+// The months with reports, and the months before them that have a bill from Zepto.
+export const monthSelect = () => { const t = C.monthOf(today()), L = [], S = stores(), first = [...S.map(s => C.monthOf(s.since || today())), ...Object.values(box.D.bills || {}).filter(b => b.month && S.some(s => s.id === b.storeId)).map(b => b.month)].sort()[0] || t; for (let m = t, i = 0; i < 13 && m >= first; i++, m = C.addMonths(m, -1)) L.push(m); if (!L.includes(ui.month)) ui.month = t; return `<label class="f"><span class="mut sm">Month</span><select class="in" id="month" data-ch="month">${L.map(m => opt(m, monthName(m), ui.month)).join('')}</select></label>`; };
 
 /* ---------- feedback ---------- */
 let tt;
 export function toast(m, bad) { const t = $('#toast'); t.innerHTML = `${ic(bad ? 'alert' : 'ok')}<span></span>`; t.lastChild.textContent = m; t.className = bad ? 'bad' : ''; t.hidden = true; void t.offsetWidth; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), bad ? 5200 : 2800); }
-const WHY = { invalid_argument: 'You can look at this but not change it. Ask the owner for Editor access.', quota_exceeded: 'Storage is full. Download your data, then delete old records.', resource_exhausted: 'Too many changes at once. Wait a moment and try again.', revoked: 'Your access has changed. Close the page and open it again.', offline: 'Open this in Claude while signed in to save.' };
+const WHY = { invalid_argument: 'You can look at this but not change it. Ask the owner for Editor access.', quota_exceeded: 'Storage is full. Download your data, then delete old records.', resource_exhausted: 'Too many changes at once. Wait a moment and try again.', revoked: 'Your access has changed. Close the page and open it again.', offline: 'Open this in Claude while signed in to save.', kept: 'Nothing was deleted. The online database keeps sent invoices until its update 011-delete-invoices.sql is run once.' };
 export async function save(fn, ok) { try { await fn(); if (ok) toast(box.mode === 'sample' ? `${ok} (sample only)` : ok); return true; } catch (e) { console.warn(e); toast(WHY[e && e.code] || 'It did not save. Check your internet and try again.', true); return false; } }
 export async function copy(text, ok = 'Copied') { try { await navigator.clipboard.writeText(text); toast(ok); } catch { const t = $('#dlg textarea'); if (t) { t.focus(); t.select(); } toast('Press and hold the text to copy it', true); } }
 const TYPE = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json', csv: 'text/csv' };
@@ -114,7 +120,14 @@ const field = (f, v) => {
   if (f.say) return `<div class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}><label class="f">${name}${box}</label><p class="under" id="fs-${f.k}" role="status">${esc(f.say(val))}</p></div>`;
   return `<label class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}>${name}${box}</label>`;
 };
-export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done }) {
+// The same details, only to read, for an owner who may look and not change. `look`: a line above them.
+const readOnly = (title, f, v, look) => {
+  const say = x => { const w = v[x.k] ?? x.d ?? '', none = esc(x.empty || x.none || ''); if (x.t === 'shifts') return (w || []).map(s => esc(`${s.name}, ${clock12(s.start)} to ${clock12(s.end)}`.replace(/:00/g, ''))).join('<br>'); if (x.t === 'toggle') return w ? 'Yes' : 'No'; if (x.t === 'select') return esc((x.o.find(o => String(o[0]) === String(w)) || [])[1] || ''); if (w === '' || w == null) return none; return x.t === 'date' ? day(w, { day: 'numeric', month: 'short', year: 'numeric' }) : x.t === 'time' ? clock12(w) : x.t === 'number' && / ₹$/.test(x.l) ? inr(w) : esc(w); };
+  const L = f.filter(x => x.t !== 'note' && (!x.on || x.on[1].split('|').includes(String(v[x.on[0]] ?? ''))));
+  onSave = null; open(`<div class="in2"><h2 id="dlgt">${esc(title)}</h2>${look ? `<p class="mut">${esc(look)}</p>` : ''}<div class="list">${L.map(x => (x.t === 'head' ? `<h3 class="fh" style="margin-top:18px">${esc(x.l)}</h3>` : `<div class="row"><span class="mut">${esc(x.l.replace(/ ₹$/, ''))}</span><b class="r rdo">${say(x) || '<span class="mut" style="font-weight:400">Not filled</span>'}</b></div>`)).join('')}</div><div class="foot"><button class="btn main" data-do="close">Close</button></div></div>`);
+};
+export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done, look }) {
+  if (peek) return readOnly(title, f, v, look);
   fields = f; onSave = done;
   open(`<div class="in2"><h2 id="dlgt">${esc(title)}${hint(tip)}</h2>${intro ? `<p class="mut">${esc(intro)}</p>` : ''}<div class="g2">${f.map(x => field(x, v[x.k])).join('')}</div><p class="fix b" id="ferr" role="alert" hidden></p>
     <div class="foot"><button class="btn main" data-do="formok">${esc(ok)}</button><button type="button" class="btn line" data-do="close">Cancel</button>${del ? `<button type="button" class="btn bad" data-do="formdel">${esc(del.label || 'Delete')}</button>` : ''}</div></div>`);
@@ -169,15 +182,15 @@ function show(main, html) {
 }
 export function render(force) {
   if (!force && typing()) { wait = true; return; }
-  wait = false; V.frame();
+  wait = false; const [at0, with0] = fit(ui.view, ui); if (at0 !== ui.view) { Object.assign(ui, with0); ui.view = at0; if (root(at0)) ui.tab = at0; } V.frame();
   const main = $('#view'), was = document.activeElement, keep = was && was.id, at = cursor(was);
   show(main, ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)());
   const pk = V.pick && V.pick(); if (pk) (main.querySelector('.band') || main.querySelector('.wrap') || main).insertAdjacentHTML('afterbegin', `<div class="pickbar">${pk}</div>`);
   // The back button at the top of a page goes to the screen that was open before, and says which one.
-  const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); }
+  const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); } else if (bk && box.view) bk.parentNode.lastChild.textContent = sayName[fit(bk.parentNode.dataset.v)[0]];
   if (box.view) lookOnly(main);
   for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
-  dress(main); if (V.after[ui.view]) V.after[ui.view](); if (V.always) V.always();
+  dress(main); if (V.after[ui.view]) V.after[ui.view]();
   if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k) && k !== document.activeElement) { k.focus({ preventScroll: true }); if (at) try { k.setSelectionRange(...at); } catch {} } }
   snap();
 }
@@ -185,27 +198,41 @@ V.after = {};
 // Cards that were opened stay open when new data arrives. The shift cards keep their own list.
 const openK = new Map(); document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.k; if (k && !k.includes('|') && $('#view').contains(e.target)) openK.set(k, e.target.open); }, true);
 for (const e of ['focusout', 'picked']) document.addEventListener(e, () => setTimeout(() => wait && !typing() && render(), 60));
-const DEEP = { today: 0, get day() { return box.view ? 0 : 1; }, report: 0, staff: 0, money: 0, more: 0, compare: 1 };
+const DEEP = { today: 0, report: 0, staff: 0, money: 0, more: 0, compare: 1, home: 0, nums: 0, people: 0, came: 0, cash: 0 };
+/* The owners who only look have their own screens, in look.js. Whatever opens a screen by the name it has in the main app, such as an alert,
+   a link, the address or a place that was saved, lands on theirs. Nobody else gets to those. */
+const THEIRS = ['home', 'nums', 'people', 'one', 'came', 'cash', 'account'], SHARED = ['alerts', 'files', 'notices', 'compare', 'roster'], TO = {
+  day: o => ['nums', { lk: 'day', ld: o.day || ui.day }], report: o => ['nums', { lk: 'day', ld: (o.rep || {}).date, ...((o.rep || {}).storeId ? { store: o.rep.storeId } : {}) }], store: () => ['nums', {}],
+  staff: o => ({ attend: ['came', { ck: 'month' }], rank: ['people', { lt: 'best' }] })[o.staffTab] || ['people', { lt: 'list' }], person: () => ['one', {}], exits: () => ['people', { lt: 'list', lf: 'leaving' }], leave: () => ['people', { lt: 'list', lf: 'leaving' }], support: () => ['came', {}],
+  money: o => ['cash', { moneyTab: o.moneyTab || 'profit' }], paidlist: () => ['cash', { moneyTab: 'salary' }], more: () => ['account', {}], data: () => ['account', {}],
+};
+const fit = (v, o = {}) => { if (!box.view) return THEIRS.includes(v) ? ['today', {}] : [v, o]; if (THEIRS.includes(v) || SHARED.includes(v)) return [v, o]; const [w, more] = (TO[v] || (() => ['home', {}]))(o); return [w, { ...o, ...more }]; };
 // An owner who may only look: buttons that add, change or delete are taken out, and boxes cannot be changed. The database refuses them too.
-const EDITS = new Set('addissue addlic addpay addrule addstaff addstore addsupport addtask addwarn advance advgo answer att begin boss bulk bulkform bulksave cameback cfgpay cfgprize cfgproof cfgwarn contract deladv delcost delpay delwarn editchecks editlic editrule editstaff editstore edittask edrep endlogin exitform exitstay finpaid finsave finundo fixcost goalform idsall idsform idsok invite letterform lettersettings makeall makeplan markleft okall onecost paid paperletter payform plantask prizeform probation proofclean publishrules reopen repok rok ruleon savepays savereport sendletter settle shut stopplan supall supmark supot tkdrop tkstate unperson winok ownerlink ownerset showlogins showlogin addproof phoneform walogin copypass bringin bulkfile checkproof idsfile paper paperfile papersmany paymode payfrom rule rulev tdone tick upload winpaid finbefore fincut finlieu finown billfile billtype billedit billdel billsave gotform gstdone handform invmake invform invsent invvoid bizform oldinv signfile signok signdel payone payall payundo ownerdrop mfile mpaste medit msave atfile atsave atwho atadd atdate'.split(' '));
-export const mayNot = k => box.view && EDITS.has(k);
+const EDITS = new Set('saveday outclear dayok daydel dayadd dayless dayproof addissue addlic addpay addrule addstaff addstore addsupport addtask addwarn advance advgo answer att begin boss bulk bulkform bulksave cameback cfgpay cfgprize cfgproof cfgwarn contract deladv delcost delpay delwarn editchecks editlic editrule editstaff editstore edittask edrep endlogin exitform exitstay finpaid finsave finundo fixcost goalform idsall idsform idsok invite letterform lettersettings makeall makeplan markleft okall onecost paid paperletter payform plantask prizeform probation proofclean publishrules reopen repok rok ruleon savepays savereport sendletter settle shut stopplan supall supmark supot tkdrop tkstate unperson winok ownerlink ownerset showlogins showlogin addproof phoneform walogin copypass bringin bulkfile checkproof idsfile paper paperfile papersmany paymode payfrom rule rulev tdone tick upload winpaid finbefore fincut finlieu finown billfile billtype billedit billdel billsave gotform gstdone handform invmake invform invsent invvoid invdel bizform oldinv signfile signok signdel payone payall payundo ownerdrop mfile mpaste medit msave atfile atsave atwho atadd atdate'.split(' '));
+// Of these, what has details that no other screen shows can still be opened, only to read. The word is what the button then says. Without a word only a row opens it.
+const SEE = { editstaff: 'See all details', payform: 'See all', editstore: 'Store details', edittask: 'See all', editlic: '', contract: '', cfgpay: '', cfgwarn: '', cfgprize: 'Usual prizes', lettersettings: 'Letter details', bizform: 'See all', gotform: 'See the payment' };
+let peek = false; export const act = (k, run) => { peek = box.view && k in SEE; try { run(); } finally { peek = false; } };
+export const mayNot = k => box.view && EDITS.has(k) && !(k in SEE);
+// What stands in for days that are not here yet, or that did not load.
+export const notHere = r => `<div class="shc" role="status"><b>${r === null ? 'These days did not load' : 'Getting these days'}</b><br><span class="mut">${r === null ? 'Check your internet and try again.' : 'Older reports take a moment.'}</span>${r === null ? '<div class="acts"><button class="btn main" data-do="askagain">Try again</button></div>' : ''}</div>`;
+A.askagain = () => { askAgain(); render(true); };
 function lookOnly(m) {
-  for (const e of m.querySelectorAll('[data-do],[data-ch]')) { if (!EDITS.has(e.dataset.do || e.dataset.ch)) continue; if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'file') { e.disabled = true; continue; } const b = e.type === 'file' ? e.closest('label') || e : e; if (b.matches('.btn,.link,label') || b.closest('.quick,.fb')) b.remove(); else { delete b.dataset.do; b.disabled = true; b.querySelectorAll('svg.i:last-child').forEach(x => x.parentNode === b && x.remove()); } }
+  for (const e of m.querySelectorAll('[data-do],[data-ch]')) { const k = e.dataset.do || e.dataset.ch; if (!EDITS.has(k)) continue; if (k in SEE) { if (!e.matches('.btn,.link') && !e.closest('.quick')) continue; const t = [...e.childNodes].reverse().find(n => n.nodeType === 3 && n.data.trim()); if (e.matches('.main') || !SEE[k] || !t || (k === 'bizform' && !e.dataset.id)) e.remove(); else t.data = SEE[k]; continue; } if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'file') { e.disabled = true; continue; } const b = e.type === 'file' ? e.closest('label') || e : e; if (b.matches('.btn,.link,label') || b.closest('.quick,.fb')) b.remove(); else { delete b.dataset.do; b.disabled = true; b.querySelectorAll('svg.i:last-child').forEach(x => x.parentNode === b && x.remove()); } }
   m.querySelectorAll('[data-pay]').forEach(e => { e.disabled = true; }); m.querySelectorAll('.acts,.quick').forEach(e => { if (!e.children.length) e.remove(); });
 }
-const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', bulkup: 'Many days', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', alerts: 'Alerts', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving', roster: 'Roster', biz: 'Business details', paidlist: 'Salary paid', many: 'Add many' };
+const root = v => DEEP[v] === 0 || (v === 'compare' && !box.admin), sayName = { home: 'Home', nums: 'Store', people: 'Staff', came: 'Attendance', cash: 'Money', account: 'Account', today: 'Today', report: 'Report', staff: 'Staff', money: 'Money', more: 'More', store: 'Store', day: 'The day', check: 'Reports to check', files: 'Downloads', prizes: 'Prizes', goals: 'Minimum targets', logs: 'Activity log', pays: 'Salaries', details: 'PAN and bank', compare: 'Compare', checks: 'Checklist', alerts: 'Alerts', licences: 'Licences', tasks: 'Tasks', plan: 'Plan', auto: 'Automatic checks', stores: 'Stores', rules: 'Pay rules', data: 'Data', letters: 'Offer letters', letter: 'Letter', notices: 'Messages', requests: 'Requests', policy: 'Store rules', apps: 'Staff app', desk: 'Help desk', ticket: 'Conversation', support: 'Housekeeping, security', exits: 'Leaving and left', leave: 'Leaving', roster: 'Roster', biz: 'Business details', paidlist: 'Salary paid', many: 'Add many' };
 // how: nothing opens the screen on top of this one, 'tab' is the bottom bar, 'swap' takes the place of this screen.
 export function go(view, o = {}, how) {
-  if (box.view && view === 'report') { const r = o.rep || {}; view = 'day'; o = { day: r.date || ui.day || today(), dayShift: r.shift || null, ...(r.storeId ? { store: r.storeId } : {}) }; }   // looking only: the saved reports, not the form
+  [view, o] = fit(view, o);
   const back = (DEEP[view] ?? 1) < (DEEP[ui.view] ?? 1), change = () => { shown.clear(); Object.assign(ui, o); ui.view = view; if (root(view)) ui.tab = view; render(true); scrollTo(0, 0); enter($('#view'), back); }, url = '#' + view;
-  if (how === 'tab') nav.tab(change, url, view === 'today'); else if (how === 'swap') nav.swap(change, url); else nav.open('owner', change, url);
+  if (how === 'tab') nav.tab(change, url, view === (box.view ? 'home' : 'today')); else if (how === 'swap') nav.swap(change, url); else nav.open('owner', change, url);
 }
 A.goback = el => nav.back(() => go(el.dataset.v || 'today'));
 // Saves what this screen shows, and puts it back. A half-typed report or salary stays as it is.
 const HEAVY = ['rep', 'pays', 'fin', 'payFrom'];
 nav.on('owner', {
-  home: 'Today', again: () => render(true), name: () => { const p = ui.view === 'person' && C.staffOf(box.D, ui.person); return p ? p.name.split(' ')[0] : sayName[ui.view] || ''; },
-  snap: () => { const o = {}; for (const k in ui) { if (HEAVY.includes(k) || ui[k] === undefined) continue; const t = JSON.stringify(ui[k]); if (t && t.length < 4000) o[k] = JSON.parse(t); } const { storeId, date, shift } = ui.rep; o.rep = { storeId, date, shift }; return o; },
-  show: ({ rep, ...o }, y, back) => { for (const k in ui) if (!HEAVY.includes(k) && !(k in o)) delete ui[k]; Object.assign(ui, o); if (rep && !ui.rep.dirty && (rep.storeId !== ui.rep.storeId || rep.date !== ui.rep.date || rep.shift !== ui.rep.shift)) ui.rep = { ...rep }; shown.clear(); render(true); scrollTo(0, y || 0); enter($('#view'), back); },
+  get home() { return box.view ? 'Home' : 'Today'; }, again: () => render(true), name: () => { const p = ['person', 'one'].includes(ui.view) && C.staffOf(box.D, ui.person); return p ? p.name.split(' ')[0] : sayName[ui.view] || ''; },
+  snap: () => { const o = {}; for (const k in ui) { if (HEAVY.includes(k) || ui[k] === undefined) continue; const t = JSON.stringify(ui[k]); if (t && t.length < 4000) o[k] = JSON.parse(t); } const { storeId, date, met } = ui.rep; o.rep = { storeId, date, met: !!met }; return o; },
+  show: ({ rep, ...o }, y, back) => { for (const k in ui) if (!HEAVY.includes(k) && !(k in o)) delete ui[k]; Object.assign(ui, o); if (rep && !ui.rep.dayDirty && !ui.rep.listDirty && (rep.storeId !== ui.rep.storeId || rep.date !== ui.rep.date)) ui.rep = { ...rep, outb: rep.storeId === ui.rep.storeId ? ui.rep.outb : null }; else if (rep) ui.rep.met = rep.met; shown.clear(); render(true); scrollTo(0, y || 0); enter($('#view'), back); },
 });
 export function snap() { try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => JSON.parse(JSON.stringify(ui))); } catch {} }

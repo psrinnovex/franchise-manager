@@ -17,6 +17,7 @@ export const near = (a, b) => (a && b ? 1 - steps(a, b) / Math.max(a.length, b.l
 export function nearName(list, text) {
   const n = low(text), f = flat(text); if (f.length < 2) return {};
   const same = list.filter(s => low(s.name) === n || flat(s.name) === f); if (same.length === 1) return { s: same[0], sure: true, k: 1 }; if (same.length) return { guess: same[0], k: 0.9, many: true };
+  const g = v => flat(v).replace(/q/g, 'g'), tail = f.length > 4 ? list.filter(s => g(s.name) === g(text)) : []; if (tail.length === 1) return { s: tail[0], sure: true, k: 0.98 };   // a small g is often read as q
   const W = n.split(' ').filter(w => letters(w)), part = matchStaff(list, n); if (part && (W.filter(w => w.length > 1).length > 1 || (W[0].length > 4 && low(part.name).split(' ')[0] === W[0]))) return { s: part, sure: true, k: 0.97 };
   const longer = list.filter(s => { const P = low(s.name).split(' '); return P.filter(w => w.length > 1).length > 1 && P.every(w => W.includes(w)); }); if (longer.length === 1) return { s: longer[0], sure: true, k: 0.96 };
   const L = list.map(s => [near(f, flat(s.name)), s]).sort((a, b) => b[0] - a[0]), [a, b] = L; if (!a || a[0] < 0.7) return part ? { guess: part, k: 0.6 } : {};

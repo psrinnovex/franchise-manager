@@ -1,15 +1,16 @@
 // Excel files: writes clean .xlsx reports, and reads the .xlsx, .csv or saved web table that Zepto gives.
+import { read } from './reader.js';
 const x = t => String(t ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const col = i => (i >= 26 ? col(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
 const serial = d => Math.round((Date.UTC(...d.split('-').map((v, i) => Number(v) - (i === 1 ? 1 : 0))) - Date.UTC(1899, 11, 30)) / 864e5);
 const IN = r => `[>=10000000]${r}##\\,##\\,##\\,##0;[>=100000]${r}##\\,##\\,##0;${r}##,##0`;
 // Cell looks, by name: font, fill, border, number format, alignment.
-const FMT = { rs: [164, IN('"₹"')], int: [165, IN('')], one: [166, '#,##0.0'], date: [167, 'dd mmm yyyy'], pct: [168, '0.0"%"'] };
+const FMT = { rs: [164, IN('"₹"')], int: [165, IN('')], one: [166, '#,##0.0'], date: [167, 'dd mmm yyyy'], pct: [168, '0.0"%"'], two: [169, '#,##0.00'] };
 const LOOK = [['', 0, 0, 0, 0, 'l'], ['title', 1, 0, 0, 0, 'l'], ['sub', 2, 0, 0, 0, 'l'], ['head', 3, 2, 1, 0, 'h'], ['s', 0, 0, 1, 0, 'l'], ['int', 0, 0, 1, 165, 'r'], ['rs', 0, 0, 1, 164, 'r'], ['one', 0, 0, 1, 166, 'r'], ['date', 0, 0, 1, 167, 'c'], ['pct', 0, 0, 1, 168, 'r'], ['id', 0, 0, 1, 49, 'l'], ['c', 0, 0, 1, 0, 'c'],
-  ['P', 4, 3, 1, 0, 'c'], ['H', 4, 4, 1, 0, 'c'], ['A', 4, 5, 1, 0, 'c'], ['L', 4, 6, 1, 0, 'c'], ['O', 0, 7, 1, 0, 'c'], ['t-s', 4, 8, 2, 0, 'l'], ['t-int', 4, 8, 2, 165, 'r'], ['t-rs', 4, 8, 2, 164, 'r'], ['t-one', 4, 8, 2, 166, 'r'], ['note', 2, 0, 0, 0, 'w'], ['big', 5, 0, 1, 164, 'r'], ['b', 4, 0, 1, 0, 'l'], ['bint', 4, 0, 1, 165, 'r'], ['num', 0, 0, 1, 0, 'r']];
+  ['P', 4, 3, 1, 0, 'c'], ['H', 4, 4, 1, 0, 'c'], ['A', 4, 5, 1, 0, 'c'], ['L', 4, 6, 1, 0, 'c'], ['O', 0, 7, 1, 0, 'c'], ['t-s', 4, 8, 2, 0, 'l'], ['t-int', 4, 8, 2, 165, 'r'], ['t-rs', 4, 8, 2, 164, 'r'], ['t-one', 4, 8, 2, 166, 'r'], ['note', 2, 0, 0, 0, 'w'], ['big', 5, 0, 1, 164, 'r'], ['b', 4, 0, 1, 0, 'l'], ['bint', 4, 0, 1, 165, 'r'], ['num', 0, 0, 1, 0, 'r'], ['two', 0, 0, 1, 169, 'r']];
 const S = Object.fromEntries(LOOK.map((l, i) => [l[0], i]));
 const styles = () => { const al = { l: '<alignment vertical="center"/>', r: '<alignment horizontal="right" vertical="center"/>', c: '<alignment horizontal="center" vertical="center"/>', h: '<alignment horizontal="center" vertical="center" wrapText="1"/>', w: '<alignment vertical="top" wrapText="1"/>' }, f = (b, z, c) => `<font>${b ? '<b/>' : ''}<sz val="${z}"/><color rgb="FF${c}"/><name val="Calibri"/><family val="2"/></font>`, fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`, side = (n, st, c) => `<${n} style="${st}"><color rgb="FF${c}"/></${n}>`;
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="5">${Object.values(FMT).map(([i, c]) => `<numFmt numFmtId="${i}" formatCode="${x(c)}"/>`).join('')}</numFmts><fonts count="6">${f(0, 11, '1A1423')}${f(1, 16, '4A16A5')}${f(0, 10, '6B6275')}${f(1, 11, 'FFFFFF')}${f(1, 11, '1A1423')}${f(1, 14, '1A1423')}</fonts><fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${['4A16A5', 'CDEBD6', 'FFE9A8', 'F8CDC6', 'CFDBFB', 'ECE9F0', 'F1ECFA'].map(fill).join('')}</fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(n => side(n, 'thin', 'DDD8E4')).join('')}<diagonal/></border><border>${side('left', 'thin', 'DDD8E4')}${side('right', 'thin', 'DDD8E4')}${side('top', 'medium', '4A16A5')}${side('bottom', 'thin', 'DDD8E4')}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${LOOK.length}">${LOOK.map(([, fo, fi, bo, nf, a]) => `<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al[a]}</xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`; };
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="${Object.keys(FMT).length}">${Object.values(FMT).map(([i, c]) => `<numFmt numFmtId="${i}" formatCode="${x(c)}"/>`).join('')}</numFmts><fonts count="6">${f(0, 11, '1A1423')}${f(1, 16, '4A16A5')}${f(0, 10, '6B6275')}${f(1, 11, 'FFFFFF')}${f(1, 11, '1A1423')}${f(1, 14, '1A1423')}</fonts><fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${['4A16A5', 'CDEBD6', 'FFE9A8', 'F8CDC6', 'CFDBFB', 'ECE9F0', 'F1ECFA'].map(fill).join('')}</fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(n => side(n, 'thin', 'DDD8E4')).join('')}<diagonal/></border><border>${side('left', 'thin', 'DDD8E4')}${side('right', 'thin', 'DDD8E4')}${side('top', 'medium', '4A16A5')}${side('bottom', 'thin', 'DDD8E4')}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${LOOK.length}">${LOOK.map(([, fo, fi, bo, nf, a]) => `<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al[a]}</xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`; };
 const clean = n => String(n).replace(/[\\/*?:[\]']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Sheet';
 
 /* sheets: [{name, title, sub, cols: [{h, w, t, sum}], rows, notes, freeze, tall}]
@@ -23,7 +24,7 @@ export async function workbook(sheets) {
     if (t === 'mark') return used++, `<c r="${at}" s="${S[v] ?? S.c}" t="s"><v>${str(v)}</v></c>`;
     if (t === 'date' && /^\d{4}-\d\d-\d\d$/.test(v)) return `<c r="${at}" s="${S.date}"><v>${serial(v)}</v></c>`;
     if (typeof v === 'number' && Number.isFinite(v) && t !== 'id') return `<c r="${at}" s="${S[t] ?? S.num}"><v>${v}</v></c>`;
-    used++; return `<c r="${at}" s="${S[['int', 'rs', 'one', 'pct', 'date'].includes(t) ? 's' : t] ?? S.s}" t="s"><v>${str(v)}</v></c>`;
+    used++; return `<c r="${at}" s="${S[['int', 'rs', 'one', 'two', 'pct', 'date'].includes(t) ? 's' : t] ?? S.s}" t="s"><v>${str(v)}</v></c>`;
   };
   const xml = sheets.map((s, n) => {
     const head = s.title ? 4 : 1, L = [], first = head + 1, last = head + s.rows.length, W = s.cols.length, merge = [];
@@ -54,13 +55,20 @@ export function csvRows(text) {
   out[out.length - 1].push(v.trim()); return out.filter(r => r.some(Boolean));
 }
 const tableRows = d => [...d.querySelectorAll('table')].map(t => [...t.rows].map(r => [...r.cells].map(c => c.textContent.trim())));
+// A big sheet, as text: the browser's own reader needs several seconds and a lot of memory for thousands of rows. Gives null when the file is written in another way.
+export function quickRows(xml, S0) {
+  if (!/<row[\s>]/.test(xml)) return null; const un = s => s.replace(/&(?:lt|gt|quot|apos|amp|#(\d+)|#x([\da-f]+));/gi, (m, d, h) => (d ? String.fromCodePoint(Number(d)) : h ? String.fromCodePoint(parseInt(h, 16)) : { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' }[m.toLowerCase()])), out = [], at = new Map();
+  const place = s => { let i = at.get(s); if (i === undefined) at.set(s, i = [...s].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1); return i; }, R = /<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g, Q = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let r;
+  while ((r = R.exec(xml)) && out.length < 60000) { const o = []; let c; Q.lastIndex = 0; if (r[1]) while ((c = Q.exec(r[1]))) { const ref = c[1].match(/\br="([A-Z]+)\d/i), i = ref ? place(ref[1].toUpperCase()) : o.length, ty = (c[1].match(/\bt="(\w+)"/) || [])[1], v = ((c[2] || '').match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [])[1]; if (i > 200) continue; o[i] = ty === 'inlineStr' ? un([...(c[2] || '').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join('')) : ty === 's' ? S0[Number(v)] ?? '' : v === undefined ? '' : ty === 'str' || ty === 'e' ? un(v) : ty === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : Number(v); } out.push(Array.from(o, v => v ?? '')); }
+  return out;
+}
 async function xlsxRows(buf) {
   const { unzipSync, strFromU8 } = await import('../vendor/fflate.js'); let z;
   try { z = unzipSync(buf, { filter: f => /^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/i.test(f.name) && f.originalSize < 4e7 }); } catch { throw E('open'); }
-  const all = (n, t) => [...n.getElementsByTagNameNS('*', t)], doc = p => { const f = z[p] || z[Object.keys(z).find(k => k.toLowerCase() === p.toLowerCase())]; return f ? new DOMParser().parseFromString(strFromU8(f), 'application/xml') : null; };
+  const all = (n, t) => [...n.getElementsByTagNameNS('*', t)], part = p => z[p] || z[Object.keys(z).find(k => k.toLowerCase() === p.toLowerCase())], doc = p => { const f = part(p); return f ? new DOMParser().parseFromString(strFromU8(f), 'application/xml') : null; };
   const wb = doc('xl/workbook.xml'), rel = doc('xl/_rels/workbook.xml.rels'), sst = doc('xl/sharedStrings.xml'); if (!wb) throw E('open');
   const S0 = sst ? all(sst, 'si').map(si => all(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [], to = rel ? Object.fromEntries(all(rel, 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')])) : {};
-  return all(wb, 'sheet').filter(s => !/hidden/i.test(s.getAttribute('state') || '')).slice(0, 12).map(s => { const t = to[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id')] || '', d = doc(t.startsWith('/') ? t.slice(1) : 'xl/' + t); if (!d) return [];
+  return all(wb, 'sheet').filter(s => !/hidden/i.test(s.getAttribute('state') || '')).slice(0, 12).map(s => { const t = to[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id')] || '', p = t.startsWith('/') ? t.slice(1) : 'xl/' + t, big = part(p), fast = big && big.length > 1e6 ? quickRows(strFromU8(big), S0) : null; if (fast) return fast; const d = doc(p); if (!d) return [];
     return all(d, 'row').slice(0, 20000).map(r => { const o = []; for (const c of all(r, 'c')) { const ref = (c.getAttribute('r') || '').match(/^[A-Z]+/i), i = ref ? [...ref[0].toUpperCase()].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : o.length, ty = c.getAttribute('t'), v = all(c, 'v')[0]; if (i > 200) continue; o[i] = ty === 's' ? S0[Number(v && v.textContent)] ?? '' : ty === 'inlineStr' ? all(c, 't').map(t => t.textContent).join('') : !v ? '' : ty === 'str' || ty === 'e' ? v.textContent : ty === 'b' ? (v.textContent === '1' ? 'TRUE' : 'FALSE') : Number(v.textContent); } return Array.from(o, v => v ?? ''); }); });
 }
 // Every table found in the file, as rows of cells.
@@ -75,7 +83,6 @@ export const isPhoto = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$
 
 /* ---------- a photo or screenshot, read on this phone ----------
    The picture is never sent or kept anywhere. */
-let worker = null;
 const drawn = async file => { const url = URL.createObjectURL(file), img = new Image(); img.src = url; try { await img.decode(); } catch { throw E('image'); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); } return img; };
 // digits: only numbers are looked for. plain: the picture as it is, best for a screenshot. Without it the light is levelled first, best for a photo with shadows.
 // `src` is a photo file or a drawn page. part: [left, top, right, bottom] from 0 to 1, to read only that much of it. turn: 0, 90, 180 or 270. mode: '6' for a table or form, '11' for words spread over a card.
@@ -97,13 +104,10 @@ export async function photoWords(src, onStep = () => {}, { turn = 0, mode = '6',
   const lit = (x, y) => { const X = Math.min(gw - 1, Math.max(0, x / B - 0.5)), Y = Math.min(gh - 1, Math.max(0, y / B - 0.5)), a = Math.floor(X), b = Math.floor(Y), c = Math.min(gw - 1, a + 1), e = Math.min(gh - 1, b + 1), u = X - a, v = Y - b; return (light[b * gw + a] * (1 - u) + light[b * gw + c] * u) * (1 - v) + (light[e * gw + a] * (1 - u) + light[e * gw + c] * u) * v; };
   if (plain) for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const v = light ? Math.min(255, (grey[i] * 245) / Math.max(60, lit(xx, y))) : grey[i]; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
   else for (let i = 0, y = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) { const q = Math.floor(y / B) * gw + Math.floor(xx / B), span = Math.max(60, Math.max(hi[q] - bg[q], bg[q] - lo[q])), v = 255 - Math.min(255, (Math.abs(grey[i] - bg[q]) / span) * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
-  g.putImageData(px, 0, 0); return readAt(c, onStep, mode, digits ? '0123456789 ' : '');
+  g.putImageData(px, 0, 0); const out = await readAt(c, onStep, mode, digits ? '0123456789 ' : ''); c.width = c.height = 0; return out;
 }
 async function readAt(c, onStep, mode, letters) {
-  onStep(0);
-  if (!worker) { const at = new URL('../vendor/ocr/', import.meta.url).href; const T = await import('../vendor/ocr/tesseract.esm.min.js'), mk = T.createWorker || T.default.createWorker; worker = await mk('eng', 1, { workerPath: at + 'worker.min.js', corePath: at, langPath: at, workerBlobURL: false, logger: m => m.status === 'recognizing text' && worker && worker.step && worker.step(m.progress) }).catch(e => { console.warn(e); throw E('net'); }); worker.mode = ''; }
-  const now = mode + letters; if (worker.mode !== now) { await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '200', preserve_interword_spaces: '1', tessedit_char_whitelist: letters }); worker.mode = now; }
-  worker.step = onStep; const { data } = await worker.recognize(c, {}, { text: true, blocks: true }), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
+  onStep(0); const data = await read(c, { mode, letters }, onStep), lines = []; for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) lines.push(l.words.map(x => ({ t: x.text, c: x.confidence, ...x.bbox })));
   return { text: data.text || '', lines, w: c.width, h: c.height };
 }
 // For table.js and readgrid.js: a picture that is already black on white. digits: numbers with commas and points only. letters: only these are looked for.
@@ -136,4 +140,3 @@ export async function pdfWords(bytes) {
 async function pdfTables(bytes) { const { photoRows } = await import('./core.js'), out = []; for (const p of await pdfPages(bytes)) { const rows = p.rows || await photoWords(p.canvas, () => {}, { plain: true }).then(x => photoRows(x.lines, x.text)); if (rows.length) out.push(rows); } if (!out.length) throw E('empty'); return out.length > 1 ? [out.flat()] : out; }
 // The three ways a report photo is read. A number that is not the same in all three is marked.
 export const LOOKS = [{ wide: 1200, plain: true }, { wide: 1500, plain: true }, { wide: 1600 }];
-export const freePhoto = () => { if (worker) { worker.terminate(); worker = null; } };

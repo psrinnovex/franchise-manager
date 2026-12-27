@@ -39,7 +39,7 @@ function pickList(el) {
 
 function pickDate(el) {
   const now = iso(new Date()), min = el.min || '', max = el.max || '', ok = d => (!min || d >= min) && (!max || d <= max), days = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
-  let at = el.value || (ok(now) ? now : max || min), y = +at.slice(0, 4), m = +at.slice(5, 7) - 1, years = false, way = '';
+  let at = el.value || el.dataset.at || (ok(now) ? now : max || min), y = +at.slice(0, 4), m = +at.slice(5, 7) - 1, years = !el.value && !!el.dataset.at, way = '';
   const chips = [[now, W.today], max && max <= now ? [days(-1), W.yest] : [days(1), W.tom]].filter(c => ok(c[0])), wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(W.loc, { weekday: 'narrow' }));
   show(nameOf(el), `<div class="kmon"><button type="button" data-go="-1" aria-label="${esc(W.prev)}">${svg('left')}</button><button type="button" data-yr></button><button type="button" data-go="1" aria-label="${esc(W.next)}">${svg('right')}</button></div><div class="kday"></div><div class="kchips">${chips.map(c => `<button type="button" data-d="${c[0]}">${esc(c[1])}</button>`).join('')}${el.dataset.clear !== undefined && el.value ? `<button type="button" data-d="">${esc(W.clear)}</button>` : ''}</div>`, 'kdate');
   const box = sheet.querySelector('.kday'), head = sheet.querySelector('[data-yr]'), can = (yy, mm) => ok(`${yy}-${pad(mm + 1)}-01`) || ok(iso(new Date(yy, mm + 1, 0))) || (min && max && min >= `${yy}-${pad(mm + 1)}-01` && min <= iso(new Date(yy, mm + 1, 0)));
@@ -87,7 +87,7 @@ new MutationObserver(L => { for (const x of L) for (const n of x.addedNodes) if 
 
 /* ---------- hints ---------- */
 // A small ? beside a heading or a field. Tapping it opens a bright note next to it; tapping anywhere closes it.
-export const hint = (t, cls = '') => (t ? `<button type="button" class="hq ${cls}" data-hint="${esc(t)}" aria-expanded="false" aria-label="${esc(W.help)}">?</button>` : '');
+export const hint = (t, cls = '') => (t ? `<button type="button" class="hq ${cls}" data-hint="${esc(t)}" aria-expanded="false" aria-label="${esc(W.help)}"></button>` : '');
 let bub = null, from = null, since = 0;
 export function hideHint() { if (bub) { bub.remove(); bub = null; } if (from) { from.setAttribute('aria-expanded', 'false'); from = null; } }
 function showHint(b) {
@@ -115,21 +115,54 @@ export const tabs = (id, names, L, label = '') => (L.length < 2 ? L.join('') : `
 export const setPlace = (id, i) => place.set(id, i);
 const at = t => { const w = t.firstElementChild ? t.firstElementChild.offsetWidth + (parseFloat(getComputedStyle(t).columnGap) || 0) : 1; return Math.max(0, Math.min(t.children.length - 1, Math.round(t.scrollLeft / (w || 1)))); };
 const moveTo = (t, i, smooth = true) => { const c = t.children[i]; if (c) t.scrollTo({ left: c.offsetLeft - t.children[0].offsetLeft, behavior: smooth ? 'smooth' : 'instant' }); };
-const fit = new ResizeObserver(L => { for (const x of L) { const t = x.target.parentNode, s = t && t.closest('.fit'); if (s && [...t.children].indexOf(x.target) === (place.get(s.dataset.swp) || 0)) t.style.height = `${x.target.offsetHeight}px`; } });
+// The row is exactly as high as the open card, so nothing in it can be pushed up or down.
+const tall = (t, c) => { const q = getComputedStyle(t); t.style.height = `${c.offsetHeight + parseFloat(q.paddingTop) + parseFloat(q.paddingBottom)}px`; t.style.setProperty('--h', `${c.offsetHeight}px`); };
+const fit = new ResizeObserver(L => { for (const x of L) { const t = x.target.parentNode, s = t && t.closest('.fit'); if (s && [...t.children].indexOf(x.target) === (place.get(s.dataset.swp) || 0)) tall(t, x.target); } });
 function mark(s, i) {
-  const t = s.querySelector('.swt'), n = t.children.length; place.set(s.dataset.swp, i); s.querySelectorAll('.swd i').forEach((d, j) => d.classList.toggle('on', j === i)); const b = s.querySelector('.swd b'); if (b) { b.textContent = `${i + 1} / ${n}`; s.querySelector('[data-sw="-1"]').disabled = !i; s.querySelector('[data-sw="1"]').disabled = i === n - 1; }
+  const t = s.querySelector('.swt'), n = t.children.length, was = place.get(s.dataset.swp) || 0; place.set(s.dataset.swp, i); s.querySelectorAll('.swd i').forEach((d, j) => d.classList.toggle('on', j === i)); const b = s.querySelector('.swd b'); if (b) { b.textContent = `${i + 1} / ${n}`; s.querySelector('[data-sw="-1"]').disabled = !i; s.querySelector('[data-sw="1"]').disabled = i === n - 1; }
   [...s.querySelectorAll('.swn [data-to]')].forEach((b, j) => { const on = j === i; if ((b.getAttribute('aria-selected') === 'true') !== on && on) { const h = b.parentNode; h.scrollTo({ left: b.offsetLeft - h.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }); } b.setAttribute('aria-selected', on); });
-  if (s.classList.contains('fit')) t.style.height = `${t.children[i].offsetHeight}px`;
+  if (s.classList.contains('fit')) { [...t.children].forEach((c, j) => c.classList.toggle('off', j !== i)); tall(t, t.children[i]); }
+  // The names of the two long lists stay on top. The other list opens at its first line, not in its middle.
+  const p = was !== i && s.parentNode; if (p && p.classList.contains('wlt') && p.getBoundingClientRect().top < 0) scrollBy({ top: p.getBoundingClientRect().top, behavior: 'instant' });
+}
+// A box in a card that is not the open one: that card opens first, at once.
+export function reveal(el) {
+  const c = el.closest('.swi'), s = c && c.closest('.swp'); if (!s) return; const t = c.parentNode, i = [...t.children].indexOf(c); if (i === (place.get(s.dataset.swp) || 0)) return;
+  t.style.transition = 'none'; mark(s, i); moveTo(t, i, false); void t.offsetHeight; t.style.transition = '';
 }
 function startSwipe(s) {
   s.dataset.on = 1; const t = s.querySelector('.swt'), i = Math.min(place.get(s.dataset.swp) || 0, t.children.length - 1); if (i) moveTo(t, i, false); mark(s, i);
   if (s.classList.contains('fit')) [...t.children].forEach(c => fit.observe(c));
   // A tapped card counts at once, so a live update in the middle of the slide does not take the person back.
-  let aim = null, late; const free = () => { aim = null; };
-  t.addEventListener('scroll', () => { const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
+  let aim = null, late, wide = t.clientWidth; const free = () => { aim = null; };
+  // A phone that is turned changes the width of the cards: the same card stays open.
+  const still = () => { if (!t.clientWidth || t.clientWidth === wide) return true; wide = t.clientWidth; moveTo(t, place.get(s.dataset.swp) || 0, false); return false; }; new ResizeObserver(still).observe(t);
+  t.addEventListener('scroll', () => { if (t.scrollTop && s.classList.contains('fit')) t.scrollTop = 0; if (!still()) return; const j = at(t); if (aim !== null) { if (j === aim) free(); return; } if (j !== place.get(s.dataset.swp)) mark(s, j); }, { passive: true });
   t.addEventListener('pointerdown', free, { passive: true });
   s.addEventListener('click', e => { const b = e.target.closest('[data-sw],[data-to]'); if (!b || b.closest('.swp') !== s) return; e.stopPropagation(); const j = Math.max(0, Math.min(t.children.length - 1, b.dataset.to !== undefined ? +b.dataset.to : (place.get(s.dataset.swp) || 0) + +b.dataset.sw)); aim = j; clearTimeout(late); late = setTimeout(() => { free(); if (t.isConnected && at(t) !== j) mark(s, at(t)); }, 1200); mark(s, j); moveTo(t, j); });
 }
+
+/* ---------- swiping from one part of a page to the next ----------
+   part(el): the element that moves when a finger on `el` goes sideways, or nothing where swiping does not count. go(step, look): opens the part on the left (-1) or the right (1). With look it only says whether there is one.
+   A finger on something that moves sideways itself, in a box that is being typed in, or at the very edge, where the phone has its own back gesture, is left alone. */
+export function sideways(part, go) {
+  let s = null; const stop = () => { if (s && s.on) { const e = s.e; e.style.transition = 'transform .2s'; e.style.transform = ''; setTimeout(() => { e.style.transition = ''; }, 220); } s = null; };
+  const own = (n, e) => { for (; n && n !== e; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };
+  document.addEventListener('touchstart', ev => {
+    stop(); const p = ev.touches[0], e = ev.touches.length === 1 && !document.querySelector('dialog[open]') && ev.target.closest && part(ev.target); if (!e || p.clientX < 24 || p.clientX > innerWidth - 24 || ev.target === document.activeElement || own(ev.target, e.parentElement)) return;
+    s = { e, x: p.clientX, y: p.clientY, t: Date.now(), dx: 0, on: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    if (!s) return; if (ev.touches.length > 1 || !s.e.isConnected) return stop(); const p = ev.touches[0], dx = p.clientX - s.x, dy = p.clientY - s.y; if (!s.on) { if (Math.hypot(dx, dy) < 10) return; if (Math.abs(dx) < 1.6 * Math.abs(dy)) { s = null; return; } s.on = true; }
+    s.dx = dx; if (moves()) s.e.style.transform = `translateX(${Math.round(dx * (go(dx < 0 ? 1 : -1, true) ? 0.45 : 0.12))}px)`;
+  }, { passive: true });
+  document.addEventListener('touchend', () => { if (!s) return; const { dx, t, on, e } = s, step = dx < 0 ? 1 : -1, far = on && (Math.abs(dx) > 90 || (Math.abs(dx) > 45 && Date.now() - t < 350)) && !String(getSelection() || ''); if (!far || !go(step, true)) return stop(); e.style.transform = ''; s = null; try { localStorage.setItem('fm-swiped', '1'); } catch {} go(step); }, { passive: true });
+  document.addEventListener('touchcancel', stop, { passive: true });
+}
+// A row that slides, such as the days: pulled past its first or last item, the browser would go back a page. At each end only the way that is left can be pulled.
+document.addEventListener('scroll', ev => { const e = ev.target; if (e.classList && e.classList.contains('odays')) e.style.touchAction = `pan-y pinch-zoom ${e.scrollLeft < 2 ? 'pan-right' : e.scrollLeft > e.scrollWidth - e.clientWidth - 2 ? 'pan-left' : 'pan-x'}`; }, { capture: true, passive: true });
+// One line that tells of it, on a phone, until the first swipe.
+export const swipeTip = text => { try { if (localStorage.getItem('fm-swiped')) return ''; } catch {} return `<p class="swh">${svg('left')}<span>${esc(text)}</span>${svg('right')}</p>`; };
 
 /* ---------- movement ---------- */
 // A new page slides in from the side it was opened to. Redrawing the same page never moves anything.

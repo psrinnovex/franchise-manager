@@ -58,17 +58,11 @@ public class Main extends Activity {
         if (saved != null && saved.getBoolean("opened")) { finish(); return; }   // the site was closed while the phone had put us away
         if (moveToOwnTask()) { finish(); return; }
         Uri u = getIntent().getData();
-        page = number(u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + getString(R.string.start)));
+        page = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + getString(R.string.start) + "?v=2");   // tells the site that this app can show alerts
         showLogo();
         String browser = pickFullScreen();
         if (browser == null) { openPlain(); return; }
         connect(browser);
-    }
-
-    /** Tells the site this app's number, so it knows that alerts can work here. */
-    private Uri number(Uri u) {
-        try { return u.getQueryParameter("apk") != null ? u : u.buildUpon().appendQueryParameter("apk", String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionCode)).build(); }
-        catch (Exception e) { Log.w(TAG, "number", e); return u; }
     }
 
     /** A link opened from another app must not live inside that app's own window. */

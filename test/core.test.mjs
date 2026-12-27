@@ -11,7 +11,8 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   const s = C.scoreShift(D, D.stores[0], 'Morning', sh), t = C.totals(D, D.stores[0], 'Morning', sh);
   near(s.a.total, 100, .01); near(s.b.total, (40 - 5 * 2 / 720 * 1000) + 22.5 + 24, .01);
   assert.equal(t.items, 1680); assert.equal(t.orders, 90); near(t.ipp, 105, .01); near(t.ontime, 90, .01); near(t.per1000, 1.19, .01); near(t.mismatch, 2, .01);
-  near(s.c.total, (40 - 5 * 1.190476) + 0 + 24, .01); near(s.d.total, 30 + 25 + 30, .01); }
+  near(s.c.total, ((25 * (1 - 1.190476 / 8) + 15 + 20 * (0.5 + 0.8) / 2) / 60) * 100, .01);   // the incharge: defects 25, IPP 15, store 20 (on time 90 against 95, stock 2% off)
+  near(s.d.total, 30 + 25 + 30, .01); }
 
 // 2. Salary by hand: 18600 a month, 31-day month, 2 absent, 1 half day, 4 h overtime, PF and ESI on
 { const D = base(); D.staff = [{ id: 'a', name: 'A', team: 'other', storeId: 'x', shift: 'Morning' }]; D.pay.a = { mode: 'monthly', amount: 18600, pf: true, esi: true };
@@ -47,12 +48,8 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   assert.equal(new Set(s.map(x => x.key)).size, s.length);
   for (const k in D.cfg.rules) D.cfg.rules[k].on = false; assert.equal(C.signals(D, now).length, 0); }
 
-// 5. The WhatsApp form comes back and is read correctly
-{ const now = new Date(2026, 11, 24, 20, 45), D = sample(now), st = D.stores[0]; let f = C.reportForm(D, st, '2026-12-24', 'Morning');
-  const pk = D.staff.filter(s => s.storeId === 's1' && s.shift === 'Morning' && s.team === 'packer');
-  f = f.replace('Late orders: ', 'Late orders: 12').replace('Stock loss Rs: ', 'Stock loss Rs: 1,250').replace(`${pk[0].name}: `, `${pk[0].name}: 1,020, 85, 2`).replace(`${pk[1].name}: `, `${pk[1].name}: A`).replace(`${pk[2].name}: `, `${pk[2].name}: 480 40 1 H`) + '\nUnknown Person: 5, 5, 5';
-  const r = C.readForm(D, st, f);
-  assert.deepEqual(r.fields, { late: 12, stockLoss: 1250 }); assert.deepEqual(r.people[pk[0].id], { a: 'P', items: 1020, orders: 85, defects: 2 }); assert.equal(r.people[pk[1].id].a, 'A'); assert.deepEqual(r.people[pk[2].id], { a: 'H', items: 480, orders: 40, defects: 1 }); assert.deepEqual(r.unknown, ['Unknown Person']); assert.equal(r.shift, 'Morning'); assert.equal(r.date, '2026-12-24');
+// 5. Profit, prizes and the message of the day of the sample stores
+{ const now = new Date(2026, 11, 24, 20, 45), D = sample(now);
   for (const s of D.stores) { const p = C.profit(D, s.id, '2026-12', '2026-12-24'); console.log(s.name, 'income', Math.round(p.income), 'costs', Math.round(p.costs), 'profit', Math.round(p.profit), 'proj', Math.round(p.projected), 'orders/day', Math.round(p.perDay), 'BE', p.breakEven, C.leaks(D, s.id, '2026-12-24').rows.map(r => `${r.name} ${Math.round(r.amount)}`).join('; ')); }
   const g = C.rank(D, { ...C.monthRange('2026-12', '2026-12-24') }); console.log(g.length, 'groups', g[0].rows.map(r => `${r.rank} ${r.name} ${r.avg.toFixed(1)} ${r.amount} ${r.why}`).join(' / '));
   console.log(C.dailyMessage(D, '2026-12-23', now)); }

@@ -2,19 +2,14 @@
 <resources>
     <string name="app_name">Store Owner</string>
     <string name="start" translatable="false">/owner</string>
-    <string name="alerts">Alerts</string>
     <string name="need">This app needs Google Chrome. Tap here to get Chrome, then open this app again.</string>
+    <string name="ring">Alerts</string>
+    <string name="calm">Alerts without sound</string>
     <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://pshr-franchise-manager.netlify.app\"}}]</string>
     <color name="brand">#4A16A5</color>
     <style name="Launch" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/brand</item>
         <item name="android:statusBarColor">@color/brand</item>
         <item name="android:navigationBarColor">@color/brand</item>
-    </style>
-    <style name="Clear" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">false</item>
-        <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

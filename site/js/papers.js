@@ -3,7 +3,8 @@
 import * as C from './core.js';
 import { box, put } from './data.js';
 import { V, A, ui, esc, ic, stores, scope, open, close, form, render, save, toast, today, plural, opt, $, hint } from './ui.js';
-import { photoText, photoWords, pdfPages, isPhoto, freePhoto, drawnPicture } from './sheet.js';
+import { photoText, photoWords, pdfPages, isPhoto, drawnPicture } from './sheet.js';
+import { readerNews, readerAhead, stopReading, looksDone, hands, mb } from './reader.js';
 import { readDoc, found, mix, sameName, years, gather, showsAadhaar } from './readid.js';
 import { upright, plenty, bankPhoto, homePhoto } from './readphoto.js';
 import { findQr } from './qr.js';
@@ -14,7 +15,7 @@ import { dress } from './kit.js';
 
 export const KIND = [['pan', 'PAN card'], ['aadhaar', 'Aadhaar'], ['bank', 'Passbook, cheque or bank details'], ['uan', 'UAN or ESI'], ['photos', 'Passport photo'], ['address', 'Address proof'], ['education', 'Education certificate'], ['relieving', 'Relieving letter or payslip'], ['police', 'Police verification'], ['resign', 'Resignation letter']];
 const LAB = { pan: 'PAN', aadhaar: 'Aadhaar, last 4 digits', holder: 'Name on the bank account', acct: 'Account number', ifsc: 'IFSC', bank: 'Bank and branch', upi: 'UPI ID', uan: 'UAN', esi: 'ESI number', parent: 'Father’s, mother’s or spouse’s name', address: 'Home address' }, first = s => s.name.split(' ')[0];
-const WHY = { lock: 'This PDF has a password. Open it, take a screenshot, and add the screenshot.', image: 'This photo could not be opened.', net: 'The reader did not load. Check your internet and try again.', big: 'This file is too big.', type: 'Use a photo or a PDF.' };
+const WHY = { lock: 'This PDF has a password. Open it, take a screenshot, and add the screenshot.', image: 'This photo could not be opened.', net: 'The internet is too slow, so the photo reader could not come. What has come is kept. Try again where the internet is better.', slow: 'The photo reader stopped. Check the internet, close the other apps on the phone and try again.', big: 'This file is too big.', type: 'Use a photo or a PDF.' };
 
 /* ---------- reading ---------- */
 // Tries the photo as it is, then in another way, then turned on its side, until everything on that kind of paper is found.
@@ -25,34 +26,38 @@ const big = s => String(s).toLowerCase().replace(/(^|[ .'])([a-z])/g, (_, a, b) 
 const fromQr = q => ({ kind: 'aadhaar', got: q.got, unsure: [], name: q.name, birth: q.birth, ...(q.gender ? { gender: q.gender } : {}), qr: true, closed: true });
 const BK = ['acct', 'ifsc', 'holder', 'bank', 'upi'], UID = /uidai|unique identif|mera aadhaar/i;
 // The address as it is printed on the card: the square code spells it, and the print decides about the post office and taluk, which not every card shows.
-const asPrinted = async (q, pic, step) => { const r = fromQr(q); if (q.extra) try { const U = await upright(pic, step), h = U && (await homePhoto(U.canvas, U.words, step)); if (h && h.pin && r.got.address.endsWith(h.pin)) r.got.address = q.home(h.text) || r.got.address; } catch (e) { if (e && e.kind) throw e; console.warn('home', e); } return r; };
-export async function readPhoto(src, step) {
-  let pic = await shrunk(src), n = 0, best = null, all = '', at = {}, from = src; const go = p => step(n, p);
-  // A square code that can be seen is opened first, also when it needs patience: it is quicker and surer than reading the words.
-  const code = codeIn(pic), sees = !!code && code.even > 0.7; try { const q = await findQr(pic, sees); if (q && q.got.address) return asPrinted(q, pic, go); } catch (e) { if (e && e.kind) throw e; console.warn('qr', e); }
-  const take = (t, o) => { const r = readDoc(t); if (r.kind || Object.keys(r.got).length) at = o; all += '\n' + t; best = mix(best, r); return r; }, look = async o => { const w = await photoWords(from, go, o); n++; take(w.text, o); return w; }, done = () => found(best) >= 1 || (best.kind && !best.weak && !CARD.includes(best.kind)), bankish = () => !best.card && (best.kind === 'bank' || best.signs >= 5);
+// seen: what homePhoto gave for this picture already.
+const asPrinted = async (q, pic, step, seen) => { const r = fromQr(q); if (q.extra) try { let h = seen; if (h === undefined) { const U = await upright(pic, step); h = U && (await homePhoto(U.canvas, U.words, step)); } if (h && h.pin && r.got.address.endsWith(h.pin)) r.got.address = q.home(h.text) || r.got.address; } catch (e) { if (e && e.kind) throw e; console.warn('home', e); } return r; };
+export async function readPhoto(src, step) { const end = { over: false }; try { return await readIt(src, step, end); } finally { end.over = true; } }
+async function readIt(src, step, end) {
+  const pic = await shrunk(src); let best = null, all = '', at = {}, from = pic, say = ''; const go = () => step(say), rest = async () => { await new Promise(k => setTimeout(k)); if (end.over) throw { kind: 'stop' }; go(); }, START = { mode: '6', wide: 1200 }, TWICE = { mode: '11', wide: 1500, plain: true };
+  // A square code that can be seen is opened first, also when it needs patience: it is quicker and surer than reading the words. When it takes long, the words are read meanwhile.
+  const code = codeIn(pic), sees = !!code && code.even > 0.7, find = slow => { const p = findQr(pic, slow, rest).catch(e => { if (e && e.kind) throw e; console.warn('qr', e); return null; }); p.catch(() => {}); return p; }, hunt = find(sees); let late = null; const seek = () => (late ||= sees ? hunt : find(true));
+  { const q = await Promise.race([hunt, new Promise(k => setTimeout(k, 2500))]); if (q && q.got.address) return asPrinted(q, pic, go); }
+  const take = (t, o) => { const r = readDoc(t); if (r.kind || Object.keys(r.got).length) at = o; all += '\n' + t; best = mix(best, r); return r; }, look = async o => { const w = await photoWords(from, go, o); say ||= 'Looking more closely'; take(w.text, o); return w; }, done = () => found(best) >= 1 || (best.kind && !best.weak && !CARD.includes(best.kind)), bankish = () => !best.card && (best.kind === 'bank' || best.signs >= 5);
   // An Aadhaar card has no account number: a number on it that looks like one is dropped.
   const whole = r => { if (r.kind === 'aadhaar') for (const k of BK) { delete r.got[k]; r.unsure = r.unsure.filter(u => u !== k); } return { ...r, closed: r.kind === 'aadhaar' || UID.test(all) || showsAadhaar(all) || !!r.got.aadhaar || !!r.card }; };
-  const w = await look({ mode: '6', wide: 1200 }); let U = null, up = plenty(w) >= 10; if (!done() && !bankish()) await look({ mode: '11', wide: 1900 });
+  // Where two readers can work, the second reading of the numbers starts together with the first one.
+  const early = hands() > 1 ? photoText(from, go, TWICE) : null; if (early) early.catch(() => {}); const w = await look(START); if (best.kind === 'aadhaar') seek(); let U = null, up = plenty(w) >= 10; if (!done() && !bankish()) await look({ mode: '11', wide: 1900 });
   // Nothing known yet, or only a part of it: the paper is turned upright first.
-  if (!bankish() && !best.card && !done()) { if (!best.kind) up = false; U = await upright(pic, go, up); n++; if (U) { from = U.canvas; if (U.words) take(U.words.text, { mode: '11', wide: 1300 }); if (!bankish() && !best.card) for (const o of [{ mode: '6', wide: 1300 }, { mode: '11', wide: 1900 }, { mode: '6', wide: 2600 }]) if (!done() && !bankish()) await look(o); } }
+  if (!bankish() && !best.card && !done()) { if (!best.kind) up = false; U = await upright(pic, go, up); if (U) { from = U.canvas; if (U.words) take(U.words.text, { mode: '11', wide: 1300 }); if (!bankish() && !best.card) for (const o of [{ mode: '6', wide: 1300 }, { mode: '11', wide: 1900 }, { mode: '6', wide: 2600 }]) if (!done() && !bankish()) await look(o); } }
   if (best.card) return whole({ ...best, kind: '', got: {}, unsure: [] });
   // A passbook, cheque, statement or bank app screen: its numbers are looked at closely.
   if (bankish()) {
-    if (!U) { U = await upright(pic, go, up); n++; } const r = U ? await bankPhoto(U.canvas, U.words, go) : null; n++;
+    say = 'Reading the account number and IFSC'; if (!U) U = await upright(pic, go, up); const r = U ? await bankPhoto(U.canvas, U.words, go) : null;
     if (r && r.card) return whole({ kind: '', got: {}, unsure: [], name: '', birth: '', card: true }); if (r && (r.got.acct || r.got.ifsc || r.signs >= 3)) { all += '\n' + (r.text || ''); const got = { ...best.got }, un = best.unsure.filter(k => !BK.includes(k)); for (const k of BK) delete got[k]; Object.assign(got, r.got); const kind = best.kind === 'relieving' ? best.kind : 'bank'; if (kind === 'bank') for (const k of ['parent', 'parentOf', 'address', 'careOf', ...(UID.test(all) ? [] : ['aadhaar', 'uan', 'esi'])]) delete got[k]; return whole({ kind, got, unsure: [...new Set([...un.filter(k => got[k]), ...r.unsure])], name: kind === 'bank' ? r.got.holder || '' : best.name, birth: kind === 'bank' ? '' : best.birth, names: r.names, ...(r.old ? { old: r.old } : {}), ...(r.worked ? { worked: true } : {}), ...(r.masked ? { masked: r.masked } : {}) }); }
   }
-  // An Aadhaar card: its square code is looked for more slowly, because it is always spelled right. Without it the printed address is read by itself, away from everything beside it.
-  if (best.kind === 'aadhaar' || /\baddress\b|\b[SDWC]\s*\/\s*O\b/i.test(all)) {
-    step(n, 0.5); const q = sees ? null : await findQr(pic, true).catch(e => (console.warn('qr', e), null)); if (q) { const r = await asPrinted(q, pic, go); return whole({ ...r, got: { ...best.got, ...r.got } }); }
-    if (best.kind === 'aadhaar' && !best.got.address && /\baddress\b/i.test(all)) best.back = true;
-    if (best.kind === 'aadhaar' && (best.got.address || /address|\b[SDWC]\s*\/\s*O\b|unique identif/i.test(all))) { if (!U) U = await upright(pic, go, up); n++; const h = U && (await homePhoto(U.canvas, U.words, go).catch(e => { if (e && e.kind) throw e; console.warn('home', e); return null; })); for (const k of ['address', 'parent', 'parentOf', 'careOf']) if (h || k === 'address') delete best.got[k]; if (h) { if (h.address) { best.got.address = h.address; delete best.back; if (!h.sure) best.unsure.push('address'); } if (h.who) h.side === 'C' ? (best.got.careOf = big(h.who)) : Object.assign(best.got, { parent: big(h.who), parentOf: h.side }); } }
-  }
   // The numbers are read once more in another size. If the two readings differ, a third one decides and the box is marked.
-  const nums = NUM.filter(k => best.got[k] && !best.unsure.includes(k)); if (nums.length) {
-    const again = readDoc(await photoText(from, go, { mode: at.mode === '6' ? '11' : '6', wide: at.wide === 1200 ? 1500 : 1300, plain: true })), odd = nums.filter(k => again.got[k] && again.got[k] !== best.got[k]);
-    if (odd.length) { const third = readDoc(await photoText(from, go, { mode: '6', wide: 1000 })); for (const k of odd) { if (third.got[k] === again.got[k]) best.got[k] = again.got[k]; best.unsure.push(k); } }
+  const nums = NUM.filter(k => best.got[k] && !best.unsure.includes(k)), twice = () => (early && from === pic && at === START ? early : photoText(from, go, { mode: at.mode === '6' ? '11' : '6', wide: at.wide === 1200 ? 1500 : 1300, plain: true })); let again = null; const check = () => { if (nums.length && !again) { again = twice(); again.catch(() => {}); } };
+  // An Aadhaar card: its square code is looked for more slowly, because it is always spelled right. Without it the printed address is read by itself, away from everything beside it. All of this goes on at the same time.
+  if (best.kind === 'aadhaar' || /\baddress\b|\b[SDWC]\s*\/\s*O\b/i.test(all)) {
+    if (best.kind === 'aadhaar' && !best.got.address && /\baddress\b/i.test(all)) best.back = true; say = 'Reading the address'; go();
+    const home = best.kind === 'aadhaar' && (best.got.address || /address|\b[SDWC]\s*\/\s*O\b|unique identif/i.test(all)) ? (async () => { if (!U) U = await upright(pic, go, up); return U && homePhoto(U.canvas, U.words, go); })().catch(e => { if (e && e.kind) return Promise.reject(e); console.warn('home', e); return null; }) : null; if (home) home.catch(() => {}); check();
+    // The search for a code ends when the words were surely enough: a card without a code would only cost time.
+    const h = home ? await home : undefined, enough = home ? h && h.sure : best.got.aadhaar && best.name && best.birth, q = await (enough ? Promise.race([seek(), new Promise(k => setTimeout(k, 0, null))]) : seek()); if (q && (!sees || q.got.address)) { const r = await asPrinted(q, pic, go, h); return whole({ ...r, got: { ...best.got, ...r.got } }); }
+    if (home) { for (const k of ['address', 'parent', 'parentOf', 'careOf']) if (h || k === 'address') delete best.got[k]; if (h) { if (h.address) { best.got.address = h.address; delete best.back; if (!h.sure) best.unsure.push('address'); } if (h.who) h.side === 'C' ? (best.got.careOf = big(h.who)) : Object.assign(best.got, { parent: big(h.who), parentOf: h.side }); } }
   }
+  check(); if (again) { say = 'Checking the numbers once more'; go(); const r = readDoc(await again), odd = nums.filter(k => r.got[k] && r.got[k] !== best.got[k]); if (odd.length) { const third = readDoc(await photoText(from, go, { mode: '6', wide: 1000 })); for (const k of odd) { if (third.got[k] === r.got[k]) best.got[k] = r.got[k]; best.unsure.push(k); } } }
   return whole(best);
 }
 async function readFile(file, step) {
@@ -61,16 +66,18 @@ async function readFile(file, step) {
   let best = null, closed = false; for (const p of await pdfPages(new Uint8Array(await file.arrayBuffer()), 4)) { let r; if (p.rows) { const t = p.rows.map(x => x.join('   ')).join('\n'); const d = readDoc(t); r = { ...d, closed: d.kind === 'aadhaar' || UID.test(t) || showsAadhaar(t) }; if (!r.kind && p.canvas) r = await readPhoto(p.canvas, step); } else r = await readPhoto(p.canvas, step); closed ||= !!r.closed || !!r.got.aadhaar; best = mix(best, r); if (found(best) >= 1) break; }
   return { ...(best || readDoc('')), closed };
 }
-let stop = false;
+// How far one paper is after n looks, 0 to 1. Nobody knows before how many it needs, so each look moves the bar a little less.
+const along = n => n / (n + 2);
+/* Reads the papers and shows how far it is. The bar moves with every look, so it never stands still while something is read. While the reader's files come, it shows how much has come. */
 export async function readAll(files, most = 8) {
-  const L = [...files].slice(0, most), out = []; stop = false;
-  open(`<div class="in2 rdg"><h2 id="dlgt">Reading ${L.length === 1 ? 'the paper' : plural(L.length, 'paper')}</h2><p class="mut" id="rdt">This happens on your phone. It can take a few seconds for each photo.</p><div class="bar" style="height:12px;border-radius:6px;overflow:hidden"><i id="rdb" style="width:3%"></i></div><div class="foot"><button class="btn line" data-do="rdstop">Stop</button></div></div>`);
-  A.rdstop = () => { stop = true; close(); }; const over = () => { stop = true; }; $('#dlg').addEventListener('close', over, { once: true });
-  for (const [i, f] of L.entries()) {
-    if (stop) break; const step = (n, p) => { const b = $('#rdb'), t = $('#rdt'); if (!b) return; b.style.width = `${Math.max(3, ((i + Math.min(0.95, (n + p) / 3)) / L.length) * 100)}%`; t.textContent = `${L.length > 1 ? `${i + 1} of ${L.length}. ` : ''}${n ? 'Looking more closely' : 'Reading the words'}`; };
-    try { out.push({ file: f, ...(await readFile(f, step)) }); } catch (e) { console.warn('paper', e); out.push({ file: f, kind: '', got: {}, unsure: [], name: '', birth: '', error: WHY[e && e.kind] || 'This file could not be read.' }); }
-  }
-  $('#dlg').removeEventListener('close', over); freePhoto(); return stop ? null : out;
+  const L = [...files].slice(0, most), out = [], me = { stop: false }; let i = 0, was = looksDone(), load = null, say = '';
+  open(`<div class="in2 rdg"><h2 id="dlgt">Reading ${L.length === 1 ? 'the paper' : plural(L.length, 'paper')}</h2><p class="mut" id="rdt" role="status">This happens on your phone. It can take a few seconds for each photo.</p><div class="bar" style="height:12px;border-radius:6px;overflow:hidden"><i id="rdb" style="width:3%"></i></div><div class="foot"><button class="btn line" data-do="rdstop">Stop</button></div></div>`);
+  const over = () => { if (!me.stop) { me.stop = true; stopReading(); } }, shut = () => { if (!$('#dlg').open) over(); }, mine = $('#rdt'); A.rdstop = () => { over(); close(); }; $('#dlg').addEventListener('close', shut);
+  const show = () => { const b = $('#rdb'), t = $('#rdt'); if (!b || t !== mine) return; const wait = load && load.got < load.all, p = wait ? load.got / load.all : (i + along(looksDone() - was)) / L.length; b.style.width = `${Math.max(3, Math.min(98, p * 100))}%`; const x = wait ? `Getting the photo reader. This is needed only once on this phone: ${mb(load.got)} of ${mb(load.all)} MB.` : `${L.length > 1 ? `${i + 1} of ${L.length}. ` : ''}${say || 'Reading the words'}`; if (t.textContent !== x) t.textContent = x; };
+  const step = s => { if (me.stop) throw { kind: 'stop' }; say = s; show(); }; readerNews(x => { load = x; show(); }); readerAhead();
+  try { for (; i < L.length && !me.stop; i++) { was = looksDone(); say = ''; const f = L[i]; try { out.push({ file: f, ...(await readFile(f, step)) }); } catch (e) { if (me.stop) break; console.warn('paper', e); out.push({ file: f, kind: '', got: {}, unsure: [], name: '', birth: '', error: WHY[e && e.kind] || 'This file could not be read.' }); if (e && e.kind === 'net') { for (const g of L.slice(i + 1)) out.push({ ...out[out.length - 1], file: g }); break; } } } }
+  finally { $('#dlg').removeEventListener('close', shut); if (!me.stop) readerNews(null); }
+  return me.stop ? null : out;
 }
 const pics = L => `<div class="pcs">${L.map((d, i) => `<figure>${isPhoto(d.file) ? `<button type="button" data-do="pczoom" data-i="${i}" aria-label="Make it larger"><img src="${URL.createObjectURL(d.file)}" alt=""></button>` : `<span class="pdfx">${ic('report')}PDF</span>`}<figcaption><select class="in" data-pk="${i}" aria-label="What is this paper">${opt('', 'What is it?', d.kind)}${KIND.map(([k, l]) => opt(k, l, d.kind)).join('')}</select></figcaption></figure>`).join('')}</div>`;
 A.pczoom = el => el.closest('figure').classList.toggle('zoom');
@@ -126,13 +133,14 @@ function review(s, L) {
 /* In any open form with these boxes: a button that fills them from photos of the Aadhaar, PAN or passbook. The form stays as it was typed.
    What has no box in the form, such as the PAN, is given back in `more`, to be saved with the person. */
 export function fillFrom(s, more = {}) {
-  const g = $('#dlg .g2'); if (!g) return more; g.insertAdjacentHTML('beforebegin', `<div class="fillp"><label class="btn" tabindex="0">${ic('photo')}Fill from Aadhaar, PAN or passbook<input type="file" accept="image/*,.pdf" multiple hidden></label><p class="mut sm" role="status">Aadhaar front and back, PAN card, passbook. Choose them together.</p></div>`);
+  const g = $('#dlg .g2'); if (!g) return more; readerAhead(); g.insertAdjacentHTML('beforebegin', `<div class="fillp"><label class="btn" tabindex="0">${ic('photo')}Fill from Aadhaar, PAN or passbook<input type="file" accept="image/*,.pdf" multiple hidden></label><p class="mut sm" role="status">Aadhaar front and back, PAN card, passbook. Choose them together.</p></div>`);
   // The bank details have no box in this form, so their own boxes come up here: what was read is seen, compared and put right before it is saved.
   const bank = (G, who) => { const has = more.L.some(d => d.kind === 'bank' || d.card) || G.got.acct || G.got.ifsc; let e = $('#dlg .fillb'); if (!has) return; const hold = holderFor(more.L, G, who) || (G.got.acct ? who : ''); if (hold) more.ids.holder = hold; const sure = hold && who && sameName(hold, who) >= 0.99, B = [['holder', 1], ['acct', 1], ['ifsc'], ['bank']], says = bankSays(more.L, G.got); if (!e) { $('#dlg .fillp').insertAdjacentHTML('beforeend', '<div class="fillb"></div>'); e = $('#dlg .fillb'); }
     e.innerHTML = `<h3>Bank details</h3>${says.map(x => `<p class="note">${x}</p>`).join('')}<div class="g2">${B.map(([k, w]) => `<label class="f${w ? ' w' : ''}"><span class="fl">${LAB[k]}${more.ids[k] && k !== 'bank' && G.odd.has(k) && !(k === 'holder' && sure) ? '<small class="watch b">Not clear in the photo. Check every letter.</small>' : ''}</span><input class="in${more.ids[k] ? ' read' : ''}" data-fb="${k}" value="${esc(more.ids[k] || '')}" autocomplete="off"${k === 'acct' ? ' inputmode="numeric"' : k === 'ifsc' ? ' autocapitalize="characters"' : ''}></label>`).join('')}</div>`; e.querySelectorAll('[data-fb]').forEach(i => i.addEventListener('input', () => { const x = i.value.trim(); x ? (more.ids[i.dataset.fb] = x) : delete more.ids[i.dataset.fb]; })); };
   const inp = $('#dlg .fillp input'), say = (t, c) => { const e = $('#dlg .fillp p'); if (e) { e.textContent = t; e.className = `sm ${c || 'mut'}`; } };
   inp.addEventListener('change', async () => {
-    const F = [...inp.files].slice(0, 8), out = []; inp.value = ''; if (!F.length) return; const lab = $('#dlg .fillp label'); lab.classList.add('off'); try { for (const [i, f] of F.entries()) { say(`Reading ${i + 1} of ${F.length}. This happens on your phone.`); try { out.push({ file: f, ...(await readFile(f, () => {})) }); } catch (e) { console.warn('paper', e); say(WHY[e && e.kind] || 'One photo could not be read.', 'fix b'); } } } finally { lab.classList.remove('off'); freePhoto(); }
+    const F = [...inp.files].slice(0, 8), out = []; inp.value = ''; if (!F.length) return; const lab = $('#dlg .fillp label'); lab.classList.add('off'); let load = null, was = 0, no = 0; const told = () => { if (!inp.isConnected) throw { kind: 'stop' }; say(load && load.got < load.all ? `Getting the photo reader. This is needed only once on this phone: ${mb(load.got)} of ${mb(load.all)} MB.` : `Reading ${no} of ${F.length}: ${Math.round(along(looksDone() - was) * 100)}%. This happens on your phone.`); }; readerNews(x => { load = x; told(); });
+    try { for (const f of F) { no++; was = looksDone(); say(`Reading ${no} of ${F.length}. This happens on your phone.`); try { out.push({ file: f, ...(await readFile(f, told)) }); } catch (e) { if (!inp.isConnected) return; console.warn('paper', e); say(WHY[e && e.kind] || 'One photo could not be read.', 'fix b'); if (e && e.kind === 'net') return; } } } finally { lab.classList.remove('off'); readerNews(null); }
     if (!inp.isConnected || !out.length) return; more.L = [...(more.L || []), ...out]; const G = gather(more.L), put1 = (k, x) => { const e = document.getElementById(`f-${k}`); if (!e || !x) return 0; e.value = x; e.classList.add('read'); e.dispatchEvent(new Event('change', { bubbles: true })); return 1; };
     let n = 0; const nm = document.getElementById('f-name'); if (nm && !nm.value.trim() && G.name) n += put1('name', G.name); n += put1('parent', G.got.parent); if (G.got.parent) put1('parentOf', G.got.parentOf); n += put1('address', G.got.address) + put1('born', G.born) + put1('gender', G.gender); if (G.gender) put1('title', G.gender === 'F' ? (G.got.parentOf === 'W' ? 'Mrs.' : 'Ms.') : 'Mr.'); dress($('#dlg'));
     more.ids = Object.fromEntries(C.IDS.filter(k => G.got[k]).map(k => [k, G.got[k]])); more.odd = [...G.odd]; const who = (nm && nm.value) || (s && s.name) || ''; bank(G, who); dress($('#dlg')); const I = Object.keys(more.ids).filter(k => LAB[k]), wrong = more.L.find(d => d.name && who && !sameName(d.name, who) && !(d.names || []).some(n => sameName(n, who) >= 0.99)), adr = more.L.some(d => d.back) && !G.got.address;
@@ -154,7 +162,7 @@ async function keep(s, L) {
 }
 // The copies kept for one person, on their page.
 export function copies(s, can) {
-  const L = ((box.D.papers || {})[s.id] || {}).list || []; return `${L.length ? `<div class="cps">${strip(L, { area: 'paper', person: s.id }, 'data-do')}<p class="mut sm">${esc([...new Set(L.map(x => PAPER[x.k] || 'Paper'))].join(', '))}</p></div>` : ''}${can ? `<div class="acts"><label class="btn main" tabindex="0">${ic('photo')}Add photo or file<input type="file" accept="image/*,.pdf" multiple data-ch="paperfile" data-id="${esc(s.id)}" hidden></label></div>` : ''}`;
+  if (can) readerAhead(); const L = ((box.D.papers || {})[s.id] || {}).list || []; return `${L.length ? `<div class="cps">${strip(L, { area: 'paper', person: s.id }, 'data-do')}<p class="mut sm">${esc([...new Set(L.map(x => PAPER[x.k] || 'Paper'))].join(', '))}</p></div>` : ''}${can ? `<div class="acts"><label class="btn main" tabindex="0">${ic('photo')}Add photo or file<input type="file" accept="image/*,.pdf" multiple data-ch="paperfile" data-id="${esc(s.id)}" hidden></label></div>` : ''}`;
 }
 
 /* ---------- papers of many people at once ---------- */

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Used for both apps: build.sh fills in the two @ marks. Shows the live Franchise Manager site full screen, using the phone's own Chrome. Its only permission is to show alerts, and Android asks the person first. -->
+<!-- Used for both apps: build.sh fills in the two @ marks. Shows the live Franchise Manager site full screen, using the phone's own Chrome. Its only permission is showing alerts, asked for when the person turns them on. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@PKG@">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <queries>
@@ -28,14 +28,15 @@
                 @PATHS@
             </intent-filter>
         </activity>
-        <!-- Chrome hands the site's alerts to this, so they show under this app's name. It answers only the browser that this app opened. -->
+        <!-- Chrome gives the site's alerts to this service, so they show with the name and icon of this app. It answers only the browser that this app opened. -->
         <service android:name="com.pshrinnovex.franchisemanager.Alerts" android:exported="true">
+            <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/ic_alert" />
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/bell" />
         </service>
-        <activity android:name="com.pshrinnovex.franchisemanager.Allow" android:exported="false" android:theme="@style/Clear" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+        <!-- The phone's own question: allow alerts? -->
+        <activity android:name="com.pshrinnovex.franchisemanager.AskAlerts" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>
