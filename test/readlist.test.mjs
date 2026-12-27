@@ -1,5 +1,5 @@
 // The rules for the boxes of a photographed staff list, without a photo: what a reading can stand for, and when readings count.   node readlist.test.mjs
-import { valueOf, sureOf, signed, columnKind } from '../app/js/readlist.js';
+import { valueOf, sureOf, signed, columnKind, isPeople } from '../app/js/readlist.js'; import { headKind, moreKind } from '../app/js/readpeople.js';
 let n = 0, bad = 0; const eq = (say, a, b) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; console.log('FAIL', say, JSON.stringify(a), 'not', JSON.stringify(b)); } };
 // Mobile numbers
 eq('a mobile number', valueOf('98450 00001', 'phone'), '9845000001'); eq('with 91 in front', valueOf('+91 9845000001', 'phone'), '9845000001'); eq('with 0 in front', valueOf('09845000001', 'phone'), '9845000001');
@@ -18,4 +18,13 @@ eq('₹ in front of 9,500 cannot be told from 39,500', signed(['39,500', '39,500
 eq('four that are the same', sureOf(['1', '1', '1', '1']), '1'); eq('three are too few', sureOf(['1', '1', '1']), null); eq('one other among six', sureOf(['1', '1', '1', '1', '1', '2']), '1'); eq('one other among five', sureOf(['1', '1', '1', '1', '2']), null); eq('two others', sureOf(['1', '1', '1', '1', '1', '2', '3']), null); eq('an empty reading is another one', sureOf(['1', '1', '1', '1', ''], 4, 0), null);
 // Columns
 eq('by the heading', ['Mobile No', 'Salary', 'DOJ', 'IFSC Code', 'Emp Code', 'Employee Name', 'Account Number', 'Designation', 'PAN', 'Aadhaar'].map(h => columnKind(h, [])), ['phone', 'pay', 'date', 'ifsc', 'code', 'word', 'num', 'word', 'pan', 'aadhaar']); eq('the name of a contact is a word', columnKind('Contact person name', []), 'word'); eq('by what stands in it', [columnKind('??', ['12/05/2026', '01/02/2026']), columnKind('', ['9845000001', '9845000002']), columnKind('', ['EMP1816121', 'EMP1816122']), columnKind('', ['Packer', 'Putaway'])], ['date', 'phone', 'code', 'word']);
+// A paper about one person is no list: nobody is made out of its lines
+const means = t => (headKind(t) && headKind(t) !== 'skip' ? 2 : moreKind(t) ? 2 : 0), P = (T, hr = 0) => isPeople(T, hr, means);
+eq('a passbook', P([['customer Name', 'Mr. KIRAN HEGDE', ''], ['S/D/W/H/0', 'RAMESH HEGDE', ''], ['Address H', '14 2ND CROSS', ''], ['', 'HULIMAVU BENGALURU', ''], ['IFSC', 'SBIN0001234', '']]), false);
+eq('a passbook with its number first', P([['Account', 'No.', '', '04122010056329'], ['', '', '', 'UMESH KULLU'], ['', '', '', 'HULIMAVU'], ['', '', '', 'SYNB0000412']]), false);
+eq('a form with two columns of labels', P([['Name', 'Umesh Kullu', 'Mobile', '9876543210'], ['Address', 'Hulimavu', 'PAN', 'ABCDE1234F'], ['Bank', 'SBI', 'IFSC', 'SBIN0001234'], ['Branch', 'BTM', 'Account No', '123456789']]), false);
+eq('rubbish', P([['', 'i', '1'], ['Fn Lo', 'a', 'I TE'], ['r [S', 'A', 'k']]), false);
+eq('a staff list', P([['Name', 'Mobile', 'Role'], ['Umesh Kullu', '9876543210', 'Packer'], ['Asha Rao', '9876543211', 'Putaway'], ['Ravi Das', '9876543212', 'Packer']]), true);
+eq('a list of banks', P([['Employee Name', 'Bank', 'Account Number', 'IFSC'], ['Umesh Kullu', 'SBI', '20456789012', 'SBIN0001234'], ['Asha Rao', 'Axis', '9180100456', 'UTIB0000123'], ['Ravi Das', 'SBI', '20456789013', 'SBIN0001234']]), true);
+eq('a list with one heading that can be read', P([['Name', '~'], ['Umesh Kullu', '9876543210'], ['Asha Rao', '9876543211'], ['Ravi Das', '9876543212']]), true);
 console.log(bad ? `${bad} of ${n} FAILED` : `${n} checks, ALL PASS`); process.exit(bad ? 1 : 0);

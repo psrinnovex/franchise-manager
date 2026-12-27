@@ -52,7 +52,8 @@ export function straighten(px, dark = false) {
   const q = { w, h, d: o }; return { px: q, g: grey(q), turned: off };
 }
 // The straight picture and its table. A sheet in dark mode has light lines on a dark page, so that is tried too. Null when there is no table.
-export function findTable(img) { const px = pixels(img); let best = null; for (const dark of [false, true]) { const S = straighten(px, dark), g = S && findGrid(S); if (g && g.cols.length > 3 && g.rows.length > 4 && (!best || g.cols.length * g.rows.length > best.g.cols.length * best.g.rows.length * 1.5)) best = { S, g }; if (best && !dark && best.g.cols.length > 4) break; } return best; }
+// least: how many lines down the table there must be.
+export function findTable(img, least = 4) { const px = pixels(img); let best = null; for (const dark of [false, true]) { const S = straighten(px, dark), g = S && (findGrid(S) || (least < 4 && findGrid(S, true))); if (g && g.cols.length >= least && g.rows.length > 4 && (!best || g.cols.length * g.rows.length > best.g.cols.length * best.g.rows.length * 1.5)) best = { S, g }; if (best && !dark && best.g.cols.length > 4) break; } return best; }
 
 /* ---------- rows and columns ---------- */
 // Peaks of a profile that are lines: [place, strength].

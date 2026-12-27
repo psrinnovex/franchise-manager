@@ -114,6 +114,14 @@ def three(r):   # name, shift, weekly off, and an empty box for those without on
 @made
 def nooff(r):   # name and shift timing, nobody has a weekly off
     P=[(a,b,[one(c)]*len(c)) for a,b,c in same(crowd(12,25,leave=0))]; R=[['S.No','Employee Name','Shift Timing']]+[[i+1,p[0],TIME[one(p[2])][i%3]] for i,p in enumerate(P)]; return P,draw(R,[50,200,150],bold=(0,),left=(1,),font='ari',size=13)
+@made
+def under(r):   # the shifts side by side, the names of their people below
+    P=[(a,b,[one(c)]*len(c)) for a,b,c in same(crowd(15,26,leave=0))]; C=[[p[0] for p in P if one(p[2])==k] for k in 'MEN']; n=max(map(len,C)); R=[['Morning','Evening','Night']]+[[c[i] if i<len(c) else '' for c in C] for i in range(n)]; return P,draw(R,[210]*3,fills={(0,j):TINT['MEN'[j]] for j in range(3)},bold=(0,),left=(0,1,2))
+@made
+def titles(r):   # one shift below the other, only its name and hours above the people
+    P=[(a,b,[one(c)]*len(c)) for a,b,c in same(crowd(13,27,leave=0))]; P.sort(key=lambda p:'MEN'.index(one(p[2]))); R=[]; B=[]
+    for k,w in zip('MEN',['Morning Shift (6AM - 3PM)','Evening Shift (2PM - 11PM)','Night Shift (10PM - 7AM)']): B.append(len(R)); R.append(['',w]); R+=[[i+1,p[0]] for i,p in enumerate([p for p in P if one(p[2])==k])]
+    return P,draw(R,[50,280],bold=tuple(B),fills={(b,j):HEAD for b in B for j in (0,1)},left=(1,))
 if __name__=='__main__':
     out=sys.argv[1]; os.makedirs(out,exist_ok=True); key={}
     for k in sys.argv[2:] or MADE:

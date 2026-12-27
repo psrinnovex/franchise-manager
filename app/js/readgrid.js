@@ -135,7 +135,7 @@ export async function readGrid(img, opt, read, step = () => {}) {
 }
 const cleanName = t => String(t).replace(/[^\p{L}\p{M}. ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 // How much of a box is covered by words.
-function ink({ w, h, d }, [x0, y0, x1, y1]) { x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(w, Math.round(x1)); y1 = Math.min(h, Math.round(y1)); if (x1 - x0 < 3 || y1 - y0 < 3) return 0; const c = ground(d, w, x0, y0, x1, y1).c, Y = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; if (Math.abs(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 - Y) > 38) n++; } return n / ((x1 - x0) * (y1 - y0)); }
+export function ink({ w, h, d }, [x0, y0, x1, y1]) { x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(w, Math.round(x1)); y1 = Math.min(h, Math.round(y1)); if (x1 - x0 < 3 || y1 - y0 < 3) return 0; const c = ground(d, w, x0, y0, x1, y1).c, Y = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; if (Math.abs(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 - Y) > 38) n++; } return n / ((x1 - x0) * (y1 - y0)); }
 
 /* Fills p.marks: [{v, sure, text}] for each day. v is null when a word is there that the app does not know. */
 async function readMarks(px, rows, D, box, lines, text, dull, sf) {

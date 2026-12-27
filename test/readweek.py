@@ -56,4 +56,4 @@ if __name__=='__main__':
     if not os.path.exists(OUT+'/week.json'): subprocess.run([sys.executable,HERE+'/mkweek.py',OUT],check=True)
     K=json.load(open(OUT+'/week.json')); HOW=['clean','small','blur','shake','dark','photo','softphoto','tilted'] if al else ['clean','blur','photo']; F=[a for a in A if '_' in a] or [f'{k}_{h}' for k in (A or K) for h in HOW]; n=int(os.environ.get('N') or 3)
     with ProcessPoolExecutor(n) as ex: R=[x for L in ex.map(work,[(i,F[i::n],js) for i in range(n)]) for x in L]
-    a,b,c=(sum(x[1] for x in R),sum(x[2] for x in R),sum(len(x[3]) for x in R)); print(f'{a} right, {b} asked, {c} WRONG: {100*a/(a+b+c):.1f}% right'); print('ALL PASS' if not c and a>.93*(a+b) else 'FAILED')
+    a,b,c=(sum(x[1] for x in R),sum(x[2] for x in R),sum(len(x[3]) for x in R)); print(f'{a} right, {b} asked, {c} WRONG: {100*a/(a+b+c):.1f}% right'); print('ALL PASS' if not c and a>(.85 if al else .93)*(a+b) else 'FAILED')   # all: also very small, shaken and dark pictures, of which more is asked
