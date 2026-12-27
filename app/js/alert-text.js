@@ -27,6 +27,7 @@ const S = {
   shift: [['Your shift has changed', 'Your usual shift is now {s}.'], ['आपकी शिफ्ट बदल गई है', 'अब आपकी शिफ्ट {s} है।'], ['ನಿಮ್ಮ ಶಿಫ್ಟ್ ಬದಲಾಗಿದೆ', 'ಈಗ ನಿಮ್ಮ ಶಿಫ್ಟ್ {s}.'], ['మీ షిఫ్ట్ మారింది', 'ఇప్పుడు మీ షిఫ్ట్ {s}.']],
   start: [['Your shift starts at {at}', '{s}. Please come on time.'], ['आपकी शिफ्ट शुरू: {at}', '{s}। कृपया समय पर आएँ।'], ['ನಿಮ್ಮ ಶಿಫ್ಟ್ ಶುರು: {at}', '{s}. ದಯವಿಟ್ಟು ಸಮಯಕ್ಕೆ ಬನ್ನಿ.'], ['మీ షిఫ్ట్ మొదలు: {at}', '{s}. దయచేసి సమయానికి రండి.']],
   repdue: [['Send the {s} report', '{date}. It has not come yet.'], ['{s} की रिपोर्ट भेजें', '{date}। अभी तक नहीं आई है।'], ['{s} ವರದಿ ಕಳುಹಿಸಿ', '{date}. ಇನ್ನೂ ಬಂದಿಲ್ಲ.'], ['{s} రిపోర్ట్ పంపండి', '{date}. ఇంకా రాలేదు.']],
+  repday: [['Send the store report', '{date}. It has not come yet.'], ['स्टोर रिपोर्ट भेजें', '{date}। अभी तक नहीं आई है।'], ['ಅಂಗಡಿ ವರದಿ ಕಳುಹಿಸಿ', '{date}. ಇನ್ನೂ ಬಂದಿಲ್ಲ.'], ['స్టోర్ రిపోర్ట్ పంపండి', '{date}. ఇంకా రాలేదు.']],
   repok: [['Your report was checked', '{s}, {date}.'], ['आपकी रिपोर्ट जाँच ली गई है', '{s}, {date}।'], ['ನಿಮ್ಮ ವರದಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ', '{s}, {date}.'], ['మీ రిపోర్ట్ పరిశీలించబడింది', '{s}, {date}.']],
   rosdue: [['Upload next week’s roster', '{w}. It is not there yet.'], ['अगले हफ्ते का रोस्टर अपलोड करें', '{w}। अभी तक नहीं डाला गया है।'], ['ಮುಂದಿನ ವಾರದ ರೋಸ್ಟರ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ', '{w}. ಇನ್ನೂ ಹಾಕಿಲ್ಲ.'], ['వచ్చే వారం రోస్టర్ అప్‌లోడ్ చేయండి', '{w}. ఇంకా పెట్టలేదు.']],
   hans: [['{n} answered you', '{x}'], ['{n} ने आपको जवाब दिया', '{x}'], ['{n} ನಿಮಗೆ ಉತ್ತರಿಸಿದ್ದಾರೆ', '{x}'], ['{n} మీకు జవాబిచ్చారు', '{x}']],
@@ -41,7 +42,7 @@ const O = {
   req: d => [`${d.n} asks for ${REQ[d.t] || 'help'}`, dots(span(0, d), d.st, 'Tap to answer')],
   rep: d => [`${repOf(d.s)} has come`, dots(day(0, d.date), d.o ? `${n0(d.o)} orders` : '', `From ${d.n}`, d.st)], repchg: d => [`${repOf(d.s)} was changed`, dots(day(0, d.date), d.o ? `${n0(d.o)} orders` : '', `By ${d.n}`, d.st)],
   replate: d => [`${repOf(d.s)} is missing`, dots(day(0, d.date), d.st, 'Nobody has sent it yet')], letok: d => [`${d.n} accepted the offer letter`, dots(d.st)],
-  bank: d => [`Check ${d.n}’s bank details`, dots(`${d.by || 'The manager'} changed them`, 'Confirm with the person before you pay')], stadded: d => ['New staff added', dots(`${d.by} added ${d.n}`, d.st)], stleft: d => [`${d.n} has left`, dots(`Marked by ${d.by}`, d.st)], stnotice: d => [`${d.n} is leaving`, dots(`Noted by ${d.by}`, d.st)],
+  bank: d => [`Check ${d.n}’s bank details`, dots(d.by && d.by === d.n ? 'They added them in the staff app' : `${d.by || 'The manager'} changed them`, 'Confirm with the person before you pay')], stadded: d => ['New staff added', dots(`${d.by} added ${d.n}`, d.st)], stleft: d => [`${d.n} has left`, dots(`Marked by ${d.by}`, d.st)], stnotice: d => [`${d.n} is leaving`, dots(`Noted by ${d.by}`, d.st)],
   rosin: d => ['Roster uploaded', dots(week(0, d.w), `By ${d.n || 'the store'}`, d.st)], attin: d => ['Attendance uploaded', dots(`By ${d.n || 'the store'}`, d.st)], rosmiss: d => ['Next week has no roster yet', dots(week(0, d.w), d.st)],
   lic: d => [`${d.t} ${late(d.days)}`, dots(d.st)], task: d => ['Task due today', dots(d.t, d.st)], salday: d => [`Salary day is ${d.days ? 'tomorrow' : 'today'}`, dots(`${mon(0, d.m)} salary`, 'Check that everyone is paid')],
   morning: d => ['Waiting for you', dots([d.r && many(d.r, 'request'), d.p && many(d.p, 'report') + ' to check', d.h && many(d.h, 'question')].filter(Boolean).join(', '))],
@@ -49,7 +50,7 @@ const O = {
 };
 export function say(lang, kind, d = {}) {
   const l = S.letter[lang] ? lang : 0; if (kind === 'note') return [d.t || '', d.b || ''];
-  if (O[kind]) return O[kind](d); const w = S[kind]; if (!w) return ['Store', SEE[l]];
+  if (O[kind]) return O[kind](d); const w = S[kind === 'repdue' && d.s === '*' ? 'repday' : kind]; if (!w) return ['Store', SEE[l]];
   const v = { m: mon(l, d.m), w: week(l, d.w), s: d.s === '*' ? STORE_REP[l] : l ? d.s : kind === 'start' ? shift(d.s) : d.s, at: hour(l, d.at), date: day(l, d.date), n: d.side === 'o' ? OWNER[l] : d.n, x: d.x || SEE[l], r: span(l, d) || ANSWER[l] };
   return w[l].map(x => fill(x, v));
 }

@@ -4,7 +4,7 @@ import * as C from './core.js';
 import { nameLike, proper, sameName, aadhaarOk } from './readid.js';
 import { readPeople as readList } from './readpeople.js';
 const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-const phoneOf = t => { const d = String(t ?? '').replace(/\D/g, ''), n = d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d[0] === '0' ? d.slice(1) : d; return /^[6-9]\d{9}$/.test(n) ? n : ''; };
+const phoneOf = C.phoneOf;
 const dateOf = t => { const s = String(t ?? '').trim(), M = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' '); if (/^\d{5}(\.\d+)?$/.test(s) && +s > 18000 && +s < 60000) return C.iso(new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5 + 432e5)); let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return ok(m[1], m[2], m[3]); m = s.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2,4})$/); if (m) return ok(yr(m[3]), m[2], m[1]); m = s.match(/^(\d{1,2})[-/. ]*([a-z]{3})[a-z]*[-/., ]*(\d{2,4})$/i); if (m) { const i = M.indexOf(m[2].toLowerCase()); return i < 0 ? '' : ok(yr(m[3]), i + 1, m[1]); } return ''; };
 const yr = y => (String(y).length === 2 ? (+y > 40 ? `19${y}` : `20${y}`) : y), ok = (y, m, d) => (+m >= 1 && +m <= 12 && +d >= 1 && +d <= C.daysIn(`${y}-${String(m).padStart(2, '0')}`) ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '');
 const payOf = t => { const s = String(t ?? '').replace(/[₹,\s]|rs\.?|inr|\/-|per month|pm$/gi, ''), k = s.match(/^(\d+(?:\.\d+)?)k$/i), n = k ? Number(k[1]) * 1000 : Number(s); return Number.isFinite(n) && n >= 100 && n <= 500000 ? Math.round(n) : null; };

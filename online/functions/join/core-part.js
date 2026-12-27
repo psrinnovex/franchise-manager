@@ -1,2 +1,2 @@
 // The calculations that the service shares with the app. make.sh puts them inside the published file, so publish the service again after changing core.js.
-export { RANKED, addDays, addMonths, buildFeeds, checkSheet, cleanCheck, cleanDay, cleanOwn, cleanReport, cleanRoster, dayReady, daySheet, daysFrom, iso, leaveFrom, mergeCfg, monthOf, ownSeen, reportDays, rosterMoves, rosterSheet, shiftOn, shiftSheet, shiftsOf, weekStart } from '../../../app/js/core.js';
+export { RANKED, TEAMS, addDays, addMonths, buildFeeds, checkSheet, cleanCheck, cleanDay, cleanOwn, cleanRoster, cleanSelf, dayReady, daySheet, daysFrom, iso, isSupport, leaveFrom, mergeCfg, monthOf, ownSeen, reportDays, rosterMoves, rosterSheet, selfBlank, shiftsOf, weekStart } from '../../../app/js/core.js';
