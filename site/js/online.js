@@ -116,7 +116,7 @@ async function enter() {
 /* ---------- one person's app: it can only ever fetch their own record ---------- */
 async function staff(id, who) {
   staffMode(true); seen(fresh1 ? 'in' : 'open');
-  const { me, openMe, refreshMe, openAlert, wantsDetails } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
+  const { me, openMe, refreshMe, openAlert, wantsDetails, oldFeed, tidyFeed } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
   const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
   me.logout = logout; me.manage = () => turn('desk'); me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
@@ -125,9 +125,9 @@ async function staff(id, who) {
   alerts = me.alerts = phoneAlerts({ sb, call, app: 'staff', uid, lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }); alerts.open = g => (g && g.m ? turn('desk', g) : openAlert(g)); alerts.start();
   const update = me.update = appUpdate({ app: 'staff', lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }), byAlert = !!later;
   // At the start of a new week or month, or after an update of the app, the record is worked out again.
-  let asked = 0; const stale = f => { return !f || !f.rules || !f.rules.prizes || f.pm !== C.payMonth(f.rules, C.iso(new Date())) || (f.week[0] || {}).from !== C.weekStart(C.iso(new Date())); };
+  let asked = 0, before = false; const stale = f => { return before || !f || !f.rules || !f.rules.prizes || f.pm !== C.payMonth(f.rules, C.iso(new Date())) || (f.week[0] || {}).from !== C.weekStart(C.iso(new Date())); };
   const renew = () => { if (stale(me.feed) && Date.now() - asked > 6e5) { asked = Date.now(); call({ do: 'refresh' }); } };
-  db.doc(`feed/${id}`).onSnapshot(s => { me.feed = s.exists ? s.data() : null; paint('feed'); renew(); });
+  db.doc(`feed/${id}`).onSnapshot(s => { const f = s.exists ? s.data() : null; before = oldFeed(f); me.feed = tidyFeed(f); paint('feed'); renew(); });
   db.doc(`ids/${id}`).onSnapshot(s => { me.ids = s.exists ? s.data() : null; paint('ids'); }); db.doc(`managers/${id}`).onSnapshot(s => { me.boss = s.exists; paint('boss'); });
   db.collection('notices').onSnapshot(s => { me.notices = s.docs.map(d => ({ ...d.data(), id: d.id })); paint('notices'); });
   db.doc('policy/rules').onSnapshot(s => { const p = s.exists ? s.data() : null; me.policy = p && p.v ? p : null; paint('policy'); });
