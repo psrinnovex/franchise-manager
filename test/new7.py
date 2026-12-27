@@ -18,10 +18,10 @@ def person(p,i): p.evaluate("async i=>{const m=await import('./js/ui.js');m.go('
 def clip(p,sel): p.click(sel); p.wait_for_timeout(200); return p.evaluate('navigator.clipboard.readText()')
 def wa(p,sel='#view [data-wa]'): h=p.get_attribute(sel,'href'); u=urllib.parse.urlparse(h); return u.netloc,u.path.strip('/'),urllib.parse.parse_qs(u.query)['text'][0]
 def fits(p,sel='#view .acts .btn'): return p.evaluate('s=>[...document.querySelectorAll(s)].filter(e=>e.offsetParent&&e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)',sel)
-def again(p): p.reload(); p.wait_for_selector('#nav:not([hidden])',timeout=20000); p.wait_for_timeout(1300)
+def again(p): p.reload(); shot.inside(p); p.wait_for_timeout(1300)
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    def login(mail,pw_,dark=False): shot.URL=U+'owner'; o=page(b,dark=dark); o.context.route('https://wa.me/**',lambda r:r.fulfill(body='whatsapp')); o.wait_for_selector('#o-mail'); o.fill('#o-mail',mail); o.fill('#o-pass',pw_); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(1200); return o
+    def login(mail,pw_,dark=False): shot.URL=U+'owner'; o=page(b,dark=dark); o.context.route('https://wa.me/**',lambda r:r.fulfill(body='whatsapp')); o.wait_for_selector('#o-mail'); o.fill('#o-mail',mail); o.fill('#o-pass',pw_); o.click('.mbtn'); shot.inside(o); o.wait_for_timeout(1200); return o
     conf(True)
     o=login('owner@test.in','a-long-password-1',dark=True); P,Q=psql("select string_agg(id,',') from (select d.id from docs d left join members m on m.staff_id=d.id where d.coll='staff' and not d.gone and d.data->>'storeId'='x1' and d.data->>'team'='packer' and m.staff_id is null order by d.id limit 2) x").split(',')
     psql(f"update docs set data=data-'phone' where coll='staff' and id in ('{P}','{Q}')"); again(o); person(o,P); nm=psql(f"select data->>'name' from docs where coll='staff' and id='{P}'"); snap(o,'a_none')

@@ -10,7 +10,7 @@ def go(p,h): p.evaluate(f"location.hash='{h}'"); p.wait_for_timeout(250)
 S=json.load(open('/tmp/copy.json'))['staff']; X=lambda t,s:[x for x in S if x['storeId']=='x1' and x['team']==t and x['shift']==s]
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    shot.URL=U+'owner'; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(800); o.select_option('#pickstore','x1')
+    shot.URL=U+'owner'; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); shot.inside(o); o.wait_for_timeout(800); o.select_option('#pickstore','x1')
     # winners of last week: confirm, message, paid in cash
     go(o,'staff'); w=o.evaluate("document.querySelector('#week').options[1].value"); o.select_option('#week',w); o.wait_for_timeout(300); snap(o,'w1'); n=int(re.search(r'(\d+) winners',o.inner_text('#view'))[1]); o.click('[data-do=winok]'); o.click('#dlg .main'); o.wait_for_selector('text=Confirmed.',timeout=15000); snap(o,'w2'); ok('winners confirmed and each one told',int(psql("select count(*) from shared where coll='notices' and data->>'title' like 'You won%'"))==n,n)
     si=[r for r in json.loads(psql(f"select data->'rows' from docs where coll='wins'")) if r['team']=='si']; ok('one best shift incharge, ₹600',len(si)==1 and si[0]['amount']==600,si)

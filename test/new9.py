@@ -7,12 +7,12 @@ def ok(n,v,x=''):
 def psql(q): return subprocess.run(['psql','-h','/tmp','-p','5544','-U','postgres','-Atc',q],capture_output=True,text=True,cwd='/tmp').stdout.strip()
 def snap(p,n,full=True): p.wait_for_timeout(420); p.screenshot(path=f'{OUT}/{n}.png',full_page=full)
 def go(p,h,ms=400): p.evaluate(f"location.hash='{h}'"); p.wait_for_timeout(ms)
-def again(p): p.reload(); p.wait_for_selector('#nav:not([hidden])',timeout=20000); p.wait_for_timeout(1500)
+def again(p): p.reload(); shot.inside(p); p.wait_for_timeout(1500)
 T=datetime.date.today(); MON=f'{T:%Y-%m}'
 ROW="async i=>{const c=await import('./js/core.js'),d=await import('./js/data.js'),s=c.staffOf(d.box.D,i);return c.payrollRow(d.box.D,s,'%s',null,0)}"%MON
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    shot.URL=U+'owner'; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(1200)
+    shot.URL=U+'owner'; o=page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); shot.inside(o); o.wait_for_timeout(1200)
     # a well paid person with everything switched on from before, and a cut already typed for this month
     psql(f"update docs set data=data||'{{\"mode\":\"monthly\",\"amount\":30000,\"att\":1000,\"pf\":true,\"esi\":true,\"less\":900,\"lessName\":\"Room rent\",\"extra\":0,\"hist\":[],\"from\":\"\"}}'::jsonb where coll='pay' and id='{A}'")
     psql(f"delete from docs where coll='advances' and data->>'staffId'='{A}'"); psql(f"update docs set data=jsonb_set(data,'{{shifts}}',(select coalesce(jsonb_object_agg(k,case when v->'people' ? '{A}' then jsonb_set(v,'{{people,{A},a}}','\"P\"') else v end),'{{}}') from jsonb_each(data->'shifts') e(k,v))) where coll='days' and data->>'date' like '{MON}%' and not gone")

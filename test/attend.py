@@ -26,7 +26,7 @@ for n in range(30):
 psql("update docs set data=data||'{\"joined\":\"\"}' where coll='staff' and id='p1'"); psql("delete from docs where coll='closed'"); A=ids['p']['id']; K=psql("select id from docs where data->>'name'='Kiran New'")
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    def owner(mail,pw_,dark=False): shot.URL=U+'owner'; o=page(b,dark=dark); o.wait_for_selector('#o-mail'); o.fill('#o-mail',mail); o.fill('#o-pass',pw_); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(900); return o
+    def owner(mail,pw_,dark=False): shot.URL=U+'owner'; o=page(b,dark=dark); o.wait_for_selector('#o-mail'); o.fill('#o-mail',mail); o.fill('#o-pass',pw_); o.click('.mbtn'); shot.inside(o); o.wait_for_timeout(900); return o
     def staff(sid,pw_): shot.URL=U+'staff'; s=page(b); s.wait_for_selector('#o-id'); s.fill('#o-id',sid); s.fill('#o-pass',pw_); s.click('.mbtn'); s.wait_for_selector('.mhero',timeout=20000); s.wait_for_timeout(700); return s
     att=lambda sid,n: json.loads(psql(f"select data->'att'->'{sid}' from docs where coll='days' and id='x1_{iso(day(n))}'") or 'null')
     o=owner('owner@test.in','a-long-password-1'); o.evaluate("async()=>{const u=await import('./js/ui.js');u.ui.store='x1'}"); go(o,'today'); t=o.inner_text('#view'); snap(o,'a_today',True)

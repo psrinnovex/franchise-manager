@@ -15,7 +15,7 @@ def phone(b,url,w=360,h=740):
     c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=1.5,has_touch=True,is_mobile=True,timezone_id='Asia/Kolkata'); p=c.new_page(); p.errs=[]; p.on('pageerror',lambda e:p.errs.append(str(e))); p.on('console',lambda m:p.errs.append(m.text) if m.type=='error' else None)
     c.route('https://fonts.googleapis.com/**',lambda r:r.fulfill(body='',content_type='text/css')); p.goto(url); return p
 def owner(b,p=None):
-    o=p or page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); o.wait_for_selector('#nav:not([hidden])',timeout=20000); o.wait_for_timeout(600); return o
+    o=p or page(b); o.wait_for_selector('#o-mail'); o.fill('#o-mail','owner@test.in'); o.fill('#o-pass','a-long-password-1'); o.click('.mbtn'); shot.inside(o); o.wait_for_timeout(600); return o
 def incharge(b,p=None):
     s=p or page(b); s.wait_for_selector('#o-id'); s.fill('#o-id',psql(f"select login_id from members where staff_id='{SI['id']}'")); s.fill('#o-pass','incharge-pass-1'); s.click('.mbtn'); s.wait_for_selector('.mact',timeout=15000); s.wait_for_timeout(500); return s
 def yes(p,sel='#dlg .main'):
