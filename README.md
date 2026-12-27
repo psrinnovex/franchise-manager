@@ -127,6 +127,13 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - Payments are in `wages/<store>_<month>`: amount, date, way and reference for each person. A month can be paid in parts. The person sees each payment in the Staff app.
 - The payslip follows Form V, and the Excel registers follow Forms I, IV and IX, of the Code on Wages (Central) Rules, 2026. Karnataka's own rules were still a draft in December 2026: check them again when they are final.
 
+## How the Excel files look
+
+- `sheet.js` writes every Excel file, and `fit.js` measures the words first, in the letters of Excel: a column is as wide as what is in it, and long text goes on in a second line. The width in `T(name, width, kind)` is only a wish, kept by columns that are empty.
+- The files are mostly opened on a phone, which shows about 56 units of width. So at most 46 stand still at the left, and the heading and the notes stay above those columns, never across the line beside them. Row 4 always has the names of the columns.
+- Put first what a person needs first. Bank transfers starts with name, account number, IFSC and amount.
+- `test/fit.test.mjs` checks this.
+
 ## Adding people
 
 - `people.js` reads a list from Excel, CSV, PDF, a photo or pasted text. What is missing stays blank, what is not clear is said, and nothing is guessed. `addmany.js` is the screen.
