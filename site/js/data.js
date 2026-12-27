@@ -71,6 +71,8 @@ export function hasDays(from, to = from) {
   for (let m = monthOf(from); m <= monthOf(to) && begins(m) < box.from; m = addMonths(m, 1)) { if (asked[m] === 'in') continue; if (!asked[m] && Date.now() - (lost[m] || 0) < 8000) return null; needMonth(m); all = false; }
   return all;
 }
+// Are all days here that count for a month: from the first day of its salary list to its last day? The same three answers as `hasDays`.
+export function hasMonth(m) { if (box.mode !== 'live' || !box.from || begins(m) >= box.from || asked[m] === 'in') return true; if (!asked[m] && Date.now() - (lost[m] || 0) < 8000) return null; needMonth(m); return false; }
 export const askAgain = () => { for (const m in lost) delete lost[m]; };
 // Paid leave that was not used is kept, so it is counted from the first salary month that is not closed. When that is further back than the days that are here, those months are fetched too. True once they are all here.
 function leaveDays() {

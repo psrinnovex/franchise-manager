@@ -1,9 +1,10 @@
 // Money: profit, salary, checking what Zepto paid, and costs.
 import * as C from './core.js';
-import { box, put, patch, remove, newId } from './data.js';
+import { box, put, patch, remove, newId, hasMonth } from './data.js';
+import { pathCard, monthList, salarySay, partsBox } from './bank.js';
 import { sheetOf } from './files.js';
 import { billTab } from './billing.js';
-import { V, A, ui, esc, inr, n0, n1, short, day, ic, stores, scope, oneStore, empty, message, form, open, close, confirm, go, render, save, toast, today, profitOf, seg, team, monthSelect, payMonthSelect, spanText, monthName, plural, opt, hint, paged, search, payDaysText, leaveText, noPayText } from './ui.js';
+import { V, A, ui, esc, inr, n0, n1, short, day, ic, stores, scope, oneStore, empty, message, form, open, close, confirm, go, render, save, toast, today, profitOf, seg, team, monthSelect, payMonthSelect, spanText, monthName, plural, opt, hint, paged, search, payDaysText, leaveText, noPayText, notHere } from './ui.js';
 
 const TABS = [['profit', 'Profit'], ['salary', 'Salary'], ['payout', 'Zepto bill'], ['costs', 'Costs']];
 V.money = () => (box.admin ? `<div class="wrap"><div class="tabs">${seg('moneytab', TABS, ui.moneyTab)}</div>${{ profit, salary, payout: () => billTab() + payout(), costs }[ui.moneyTab]()}</div>` : `<div class="wrap"><section class="sec">${empty('Money is private', 'Only the owner and Editors can see profit and salary.')}</section></div>`);
@@ -11,15 +12,19 @@ A.moneytab = el => { ui.moneyTab = el.dataset.v; render(true); };
 
 /* ---------- profit ---------- */
 function profit() {
-  const sel = monthSelect(), ps = scope().map(s => profitOf(s, ui.month)), ok = ps.filter(p => p.ready), cur = ui.month === C.monthOf(today()), T = C.sum(ok.map(p => p.profit)), PJ = C.sum(ok.map(p => p.projected));
+  const sel = monthSelect(), got = hasMonth(ui.month); if (got !== true) return `<section class="sec"><h1>Profit</h1><div class="pickm">${sel}</div>${notHere(got)}</section>`;
+  const ps = scope().map(s => profitOf(s, ui.month)), ok = ps.filter(p => p.ready), cur = ui.month === C.monthOf(today()), T = C.sum(ok.map(p => p.profit)), PJ = C.sum(ok.map(p => p.projected));
   return `<section class="sec">${ok.length ? `<span class="big ${T < 0 ? 'fix' : ''}">${short(T)}</span><p class="lead">${T < 0 ? 'Loss' : 'Profit'} ${cur ? 'so far this month' : `in ${monthName(ui.month)}`}, before tax and GST.${cur && ok.some(p => p.days >= 3) ? ` A full month at this pace gives <b class="${PJ < 0 ? 'fix' : 'good'}">${short(PJ)}</b>.` : ''}</p>` : '<h1>Profit</h1>'}<div class="pickm">${sel}</div></section>
-  <div class="half">${ps.map(p => {
+  ${ps.map(p => `<div class="half">${card(p)}<section class="sec">${pathCard(p.st, ui.month, p.bill ? `<div class="acts"><button class="btn line" data-do="billopen" data-m="${ui.month}">Open the bill</button><button class="btn line" data-do="billsal" data-s="${esc(p.st.id)}" data-m="${ui.month}">Open salaries</button></div>` : '', p)}</section></div>`).join('')}
+  <section class="sec">${monthList(scope())}</section>`;
+  function card(p) {
     if (p.noSal) return `<section class="sec"><div class="card"><h2 style="margin-bottom:10px">${esc(p.st.name)}</h2><div class="flow"><div><b>From Zepto, on the bill</b><b>${inr(p.income)}</b></div>${[...p.fixed, ...p.extra].map(c => `<div><span>${esc(c.name)}</span><span>${inr(c.amount)}</span></div>`).join('')}</div><p class="note"><b class="watch">The salaries of ${monthName(ui.month)} are not in the app.</b> Write what you paid all staff together for ${spanText(ui.month)}, and the profit is worked out.</p><div class="acts"><button class="btn main" data-do="handform" data-s="${esc(p.st.id)}" data-m="${ui.month}">Type the salaries</button><button class="btn line" data-do="moneytab" data-v="payout">Open the bill</button></div></div></section>`;
     if (!p.ready) return `<section class="sec"><h2>${esc(p.st.name)}</h2>${empty('Add the Zepto bill', 'Add the screenshots of your monthly payout bill, and the profit works itself out.', `<button class="btn main" data-do="moneytab" data-v="payout">Add the bill</button><button class="btn line" data-do="contract" data-s="${esc(p.st.id)}">Type payment terms</button>`)}</section>`;
-    const rows = [[box.D.cfg.cuts ? 'Salary, with PF and ESI share' : 'Salary', p.salary], ...p.fixed.map(c => [c.name, c.amount]), ...p.extra.map(c => [c.name, c.amount]), ['Stock loss you pay', p.loss], ['Penalties', p.penalty]].filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]), mx = Math.max(p.income, p.costs, 1);
+    const rows = [[salarySay(p), p.salary, partsBox(p)], ...p.fixed.map(c => [c.name, c.amount]), ...p.extra.map(c => [c.name, c.amount]), ['Stock loss you pay', p.loss], ['Penalties', p.penalty]].filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]), mx = Math.max(p.income, p.costs, 1);
     return `<section class="sec"><div class="card"><div class="head" style="margin-bottom:4px"><h2>${esc(p.st.name)}</h2><b class="${p.profit < 0 ? 'fix' : 'good'}" style="font-size:25px">${inr(p.profit)}</b></div>
     <p class="mut sm" style="margin-bottom:14px">${n0(p.perDay)} orders a day.${p.breakEven ? ` ${p.perDay >= p.breakEven ? `Break-even is ${n0(p.breakEven)}.` : p.atFloor ? `On orders alone it needs ${n0(p.breakEven)}. The minimum guarantee is covering the gap.` : `It needs ${n0(p.breakEven)} to break even.`}` : ''}${p.perOrder != null ? ` You ${p.perOrder < 0 ? 'lose' : 'keep'} ₹${n1(Math.abs(p.perOrder))} on each order.` : ''}</p>
-    <div class="flow"><div><b>From Zepto${p.bill ? ', on the bill' : p.was ? `, estimate from the ${monthName(p.was.month)} bill` : p.atFloor ? ' (minimum guarantee)' : ''}</b><b>${inr(p.income)}</b><div class="bar"><i class="good" style="width:${(p.income / mx) * 100}%"></i></div></div>${rows.map(r => `<div><span>${esc(r[0])}</span><span>${inr(r[1])}</span><div class="bar"><i style="width:${(r[1] / mx) * 100}%"></i></div></div>`).join('')}</div>${p.cash ? `<div class="flow bankf"><div><span>Zepto pays, with 18% GST</span><span>${inr(p.cash.total)}</span></div><div><span>Salaries</span><span>−${inr(p.cash.wages)}</span></div><div class="tot"><b>Left after salaries</b><b>${inr(p.cash.after)}</b></div><div class="mut"><span>GST of it goes to the government</span><span>${inr(p.cash.gst)}</span></div></div><button class="link" data-do="moneytab" data-v="payout">Open the bill</button>` : ''}${cur && p.frac ? `<p class="mut sm" style="margin-top:12px">Counted from ${day(p.begin)} to ${day(p.asOf)}. Monthly costs are shared out by day.</p>` : ''}</div></section>`; }).join('')}</div>`;
+    <div class="flow"><div><b>From Zepto${p.bill ? ', on the bill' : p.was ? `, estimate from the ${monthName(p.was.month)} bill` : p.atFloor ? ' (minimum guarantee)' : ''}</b><b>${inr(p.income)}</b><div class="bar"><i class="good" style="width:${(p.income / mx) * 100}%"></i></div></div>${rows.map(r => `<div><span>${esc(r[0])}</span><span>${inr(r[1])}</span><div class="bar"><i style="width:${(r[1] / mx) * 100}%"></i></div>${r[2] || ''}</div>`).join('')}</div>${cur && p.frac ? `<p class="mut sm" style="margin-top:12px">Counted from ${day(p.begin)} to ${day(p.asOf)}. Monthly costs are shared out by day.</p>` : ''}</div></section>`;
+  }
 }
 
 /* ---------- salary ---------- */

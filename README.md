@@ -74,7 +74,12 @@ At the first login the staff app of a packer, a putaway person or a shift inchar
 - A month that is closed counts the leave that was paid in it. The days of older months that are not closed are loaded too (`leaveFrom`, `leaveDays` in `data.js`, `load` in the service), because the leave left depends on them.
 - The store report has no attendance of its own. Attendance comes from Zepto's report, the roster and marks set by hand.
 - `paySpan`, `payMonth` and `payDate` in `core.js` are the only places that know the dates. Salary, payslips, registers, weekly incentives (by their Sunday), final pay, housekeeping and the staff app all use them. Every day is in one salary month only.
-- Zepto's bill, GST, the profit and the monthly store report stay on the calendar month. The salary list of the same name is taken off a bill. While a month runs, the profit counts salaries for the days so far.
+- Zepto's bill, GST, the profit and the monthly store report stay on the calendar month. The two calendars meet in `app/js/books.js`, and `bank.js` shows it in both apps:
+  - **Profit of November** = what Zepto pays for 1 to 30 November, less the salary for work on those same days, less the other costs. That salary has two parts: 1 to 20 November is in the list paid on 6 December, and 21 to 30 November waits for the list paid on 6 January.
+  - A rupee of a salary list is counted in one month only. The days after the 20th count in the month they were worked, the rest of the list in the month it is named after.
+  - **The money, by date**: Zepto's money by the 5th (`zeptoDay` in the salary rules), the salaries by the 6th, GST, other costs, what is left in the bank, what to keep for the next salaries, and what is yours. After the bill is in, what is yours is the profit, less income tax cut by Zepto.
+  - **Month by month** and **Next dates** use the same numbers. Use `profitOf(store, month)` on a screen, never `C.profit`: that one still takes the whole salary list off the bill of the same name.
+  - `core.js` was not changed for this. The alert about a month heading for a loss still uses its own estimate, so it can differ a little from the Profit page.
 
 ## Zepto's attendance report
 - Staff, Attendance, Upload Zepto's report (`attup.js`, read by `readatt.js`): one row for each person and day, headings in any order. Owners with full control and store managers can upload. The same days can be uploaded again.
