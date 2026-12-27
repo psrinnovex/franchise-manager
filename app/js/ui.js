@@ -1,6 +1,7 @@
 // Shared pieces: state, escaping, dialogs, forms, saving, copying.
 import * as C from './core.js';
 import { box, askAgain } from './data.js';
+import { profit } from './books.js';
 import * as nav from './nav.js';
 import { dress, enter, hint, picking, pressing, pager, PAGE, clock12 } from './kit.js';
 export { hint, flip, swipe, tabs, cheer, setPlace, clock12 } from './kit.js';
@@ -24,9 +25,8 @@ export const short = n => { const a = Math.abs(n), s = n < 0 ? '−₹' : '₹';
 export const day = (s, o = { day: 'numeric', month: 'short' }) => C.toDate(s).toLocaleDateString('en-IN', o);
 export const dayName = s => (s === today() ? 'Today' : s === C.addDays(today(), -1) ? 'Yesterday' : day(s, { weekday: 'short', day: 'numeric', month: 'short' }));
 export const monthName = m => C.toDate(m + '-01').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-// The profit of a store in a month, for every screen. Zepto's bill can be there while the salaries of that month are not in the app: what it pays is then not called profit (`noSal`).
-// An estimate from an older bill counts more days than there are store reports, so "on each order" is one day's profit by one day's orders.
-export const profitOf = (s, m) => { const p = C.profit(box.D, s.id, m, today()); return p.bill && !C.has(p.bill.hand) && !(p.salary > 0) ? { ...p, ready: false, noSal: true } : p.was && p.frac && p.perDay ? { ...p, perOrder: p.profit / (p.frac * C.daysIn(m)) / p.perDay } : p; };
+// The profit of a store in a month, for every screen. How it is worked out is in books.js.
+export const profitOf = (s, m) => profit(box.D, s.id, m, today());
 export const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? '' : 's'}`;
 
 const P = {
