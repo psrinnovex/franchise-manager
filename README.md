@@ -69,6 +69,8 @@ A shift incharge can be on Zepto's payroll. Zepto then pays the salary, and the 
 ## Zepto's bill, the invoice and the bank
 
 - `table.js` reads the coloured bill in a screenshot cell by cell. `bill.js` finds each line by its name and checks two sums, so a wrong reading is noticed. `billing.js` is the screen.
+- When the bill does not add up yet, the picture is drawn straight and read once more (`joinRows`). Where the readings of a number differ, the two sums say which one is right (`settleBill`): up to two numbers, only when a single way fits, and they stay marked to be looked at. A total that could not be read is asked, since without it nothing checks the rest.
+- `test/readbill.py` reads made-up bills as clear, small, blurred, shaken, dark and tilted pictures and as photos of a screen. A wrong number while the bill "adds up" must be 0.
 - Profit of a month comes from the bill once it is there. GST is added on top and shown apart, because it goes to the government.
 - A bill can be there for a month whose salaries are not in the app. No screen then says profit: `profitOf` in `ui.js` marks it (`noSal`), and the owner types what was paid in total. The month lists offer every month that has a bill.
 - `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled or deleted.
