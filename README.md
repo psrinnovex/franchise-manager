@@ -253,13 +253,13 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 ## Alerts on the phone
 
 - No Firebase and nothing to pay. The service sends with the open Web Push standard (`online/functions/alerts/push.js`). The phone's own browser maker carries the message (Google for Chrome, Apple for iPhone), locked so that only that phone can read it.
-- `012-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN.
+- `012-alerts.sql` decides who is told. It follows the activity log, messages, rosters and the help desk, writes `public.alerts`, and calls the service at once with `pg_net`. Nobody is told about something they did themself. An alert never holds a salary, an account number or a PAN. When someone types one into a message, a question or a task, `mask` in `alert-text.js` puts ••• in its place in the alert. The message itself stays as it was written.
 - `private.remind()` runs every 10 minutes with `pg_cron`: a shift that starts in an hour, yesterday's store report or a roster that is missing, licences, tasks, salary day, and one line in the morning. It works inside the database, so it uses none of the free calls. It also sends again what did not reach a phone, and removes alerts after 60 days.
 - The words are in `app/js/alert-text.js`, in four languages. After a change there, run `online/functions/alerts/make.sh` and put `publish/index.ts` into the `alerts` function in Supabase. It is apart from `join`, so publishing one never changes the other.
 - The service makes its own pair of sending keys the first time, and the database keeps them. If they are lost, everyone has to turn alerts on again.
 - `online/web/alerts.js` is the phone's side, and `sw.js` shows the alert and opens the right screen. Each app has its own scope (`/owner`, `/staff`), because Android uses it to find the app that shows the alert.
 - Android 13 and newer: Chrome asks the installed app for the permission, so the APK needs `Alerts.java`. Older APKs are told to update. The site offers `/store-staff.apk` and `/store-owner.apk` only when they are the new kind. iPhones need iOS 16.4 or newer and the app on the Home Screen.
-- `test/push.test.mjs` checks the locking with the numbers of the standard, `test/attack9.mjs` who gets what and the clock, `test/alerts.py` the screens and taps.
+- `test/alert-text.test.mjs` checks that numbers are hidden and ordinary words, dates and times are not. `test/push.test.mjs` checks the locking with the numbers of the standard, `test/attack9.mjs` who gets what and the clock, `test/alerts.py` the screens and taps.
 
 ## Prizes and minimum targets
 
