@@ -21,12 +21,16 @@ function together(L) {
     const o = top(S.map(x => (x.odd || !x.off ? null : JSON.stringify(x.off)))), h = top(S.map(x => x.shift || null)); if (S.some(x => x.off || x.odd)) { r.off = o && o.ok ? JSON.parse(o.v) : null; r.odd = !(o && o.ok); } r.shift = h && (h.ok || Object.keys(marks).length) ? h.v : '';
   } const W = top(L.map(t => t.week || null)); return { ...base, rows, week: W ? W.v : '', codes: [...new Set(L.flatMap(t => t.codes || []))] };
 }
+// Whether a photo has a column for each day in it, or people with a weekly off.
+const hasDays = R => R.some(r => r.cells.map(c => headKind(c.t)).filter(k => k === 'day').length >= 4) || R.filter(r => r.cells.some(c => /^(w[\s./]?[o0]|(week(ly)?[\s-]?)?off)$/i.test(c.t.trim()))).length > 2;
 const settled = r => r.rows.filter(p => p.id).every(p => !p.odd && Object.values(p.marks || {}).every(m => m.sure) && (p.shift || Object.keys(p.marks || {}).length));
 /* img: the drawn picture. io.read: readCanvas, io.words: photoWords of this picture. Gives {rows, says, week, dates, gaps, plan, free, codes, how}. */
 export async function rosterPhoto(img, opt, io, step = () => {}) {
   const net = e => { if (e && e.kind) throw e; console.warn(e); return null; }; let r = await photoRoster(img, opt, io.read, step).catch(net); if (r) return { ...r, how: 'grid' };
-  const L = []; for (const o of [{ wide: 1700, plain: true }, { wide: 2100 }, { wide: 2100, plain: true }, { wide: 1500 }]) { const T = wordTable(cellsOfPhoto(await io.words(o, step))), t = T && await Promise.resolve(fileTable(T.rows, opt)).catch(net); if (t && t.rows.some(p => p.id)) L.push(t); if (L.length > 1 && settled(together(L.map(x => structuredClone(x))))) break; } if (L.length > 1) { const t = together(L); if (t.rows.filter(p => p.id).length > 1) return { ...t, how: 'columns' }; }
-  r = await shiftPhoto(io.words, opt, step); return r && { codes: [], gaps: [], dates: [], ...r, how: 'words' };
+  const L = []; let week = false; for (const o of [{ wide: 1700, plain: true }, { wide: 2100 }, { wide: 2100, plain: true }, { wide: 1500 }]) { const R = cellsOfPhoto(await io.words(o, step)), T = wordTable(R), t = T && await Promise.resolve(fileTable(T.rows, opt)).catch(net); week ||= hasDays(R); if (t && t.rows.some(p => p.id)) L.push(t); if (L.length > 1 && settled(together(L.map(x => structuredClone(x))))) break; } if (L.length > 1) { const t = together(L); if (t.rows.filter(p => p.id).length > 1) return { ...t, how: 'columns' }; }
+  r = await shiftPhoto(io.words, opt, step); if (!r) return null;
+  // The sheet has days or weekly offs, but they could not be put to a person. So nothing is taken from a line of it but the names.
+  if (week) for (const p of r.rows) if (!p.marks || !Object.keys(p.marks).length) { p.odd = !p.off; if (!r.says) { p.shift = ''; p.lost = true; } } return { codes: [], gaps: [], dates: [], ...r, how: 'words' };
 }
 // Excel, CSV and PDF: every table of the file. The words are exact, so nothing has to be guessed.
 export function rosterTables(tables, opt) {

@@ -6,7 +6,7 @@
 import { addDays, diffDays, weekStart } from './core.js';
 import { findTable, softness, sheetOf, ground, cutOut } from './grid.js';
 import { nearName, codeOf, shiftSaid, near, flat } from './readshift.js';
-import { headKind, headRow, countUp, dayRow, dateRow, dayParts, cellSays, offSays, offDates, offDays, asMark, finish, tableRoster } from './readsheet.js';
+import { headKind, headRow, countUp, dayRow, dateRow, dayParts, cellSays, offSays, offDates, offDays, asMark, weekOf, twoRows, finish, tableRoster } from './readsheet.js';
 import { headOf } from './readroster.js';
 import { alike, solo } from './alike.js';
 export { dateRow };
@@ -64,7 +64,7 @@ export async function readGrid(img, opt, read, step = () => {}) {
   const kind = headKind, rowT = Array.from({ length: top }, () => Array(nc).fill('')); H.forEach(([r, c], i) => { rowT[r][c] = ht[i]; }); const KR = rowT.map(r => { const k = r.map(kind); for (const c of countUp(r)) if (!k[c] || k[c] === 'no') k[c] = 'day'; return k; });
   const sc = KR.map(k => k.reduce((a, x) => a + (!x || x === '-' ? 0 : x === 'timing' ? 0.6 : 1), 0)); let hr = sc.indexOf(Math.max(...sc)); if (sc[hr] < 2) hr = -1;
   // The headings can stand in two rows: the dates, and below them the days of the week.
-  const HR = hr < 0 ? [] : [hr]; if (hr >= 0) for (const r of [hr - 1, hr + 1]) if (KR[r]) { const n = rowT[r].filter(Boolean).length; if (n > 1 && KR[r].filter(Boolean).length >= Math.max(2, n * 0.6) && headRow(rowT[r].filter((_, c) => KR[r][c] === 'day'))) HR.push(r); }
+  const HR = hr < 0 ? [] : [hr]; if (hr >= 0) for (const r of [hr - 1, hr + 1]) if (KR[r]) { const n = rowT[r].filter(Boolean).length; if (n > 1 && KR[r].filter(Boolean).length >= Math.max(2, n * 0.6) && twoRows(KR[hr], KR[r]) && headRow(rowT[r].filter((_, c) => KR[r][c] === 'day'))) HR.push(r); }
   const role = {}, dayCols = new Set(); for (const r of HR) KR[r].forEach((k, c) => { if (k === 'day') dayCols.add(c); else if (k && k !== '-' && role[k] === undefined) role[k] = c; }); for (const k in role) if (dayCols.has(role[k])) delete role[k]; if (dayCols.size) role.day = [...dayCols].sort((a, b) => a - b);
   const body = Array.from({ length: nr }, (_, i) => i).slice(hr >= 0 ? Math.max(...HR) + 1 : g.head).filter(r => g.rows[r + 1] - g.rows[r] > g.pitch * 0.45);
   // Codes tell by themselves where they are, also when the headings were not read.
@@ -96,11 +96,15 @@ export async function readGrid(img, opt, read, step = () => {}) {
   // A row that is only the name of a shift: everyone below it has that shift. It has no upright lines in it, or nothing but its first box.
   const dx = Math.max(3, Math.round(g.pitch * 0.09)), reach = Math.max(1, Math.round(g.pitch * 0.28)), line = (r, x0) => { const y0 = g.rows[r], y1 = g.rows[r + 1], a = Math.round(y0 + (y1 - y0) * 0.22), b = Math.round(y0 + (y1 - y0) * 0.78); let m = 0; for (let e = -reach; e <= reach; e++) { const x = Math.round(x0) + e; if (x < dx || x >= px.w - dx) continue; let s = 0; for (let y = a; y < b; y++) { const i = y * px.w + x; s += (S.g[i - dx] + S.g[i + dx]) / 2 - S.g[i]; } m = Math.max(m, Math.abs(s) / Math.max(1, b - a)); } return m; }, inner = g.cols.slice(1, -1), LN = new Map(body.map(r => [r, inner.map(x => line(r, x))])), usualL = inner.map((_, c) => mid([...LN.values()].map(L => L[c]))), upright = r => LN.get(r).filter((v, c) => v > usualL[c] * 0.5).length / Math.max(1, inner.length);
   const part = body.map(() => ''), cand = role.timing !== undefined ? [] : body.map((r, i) => i).filter(i => { const w = who(i); return !(w.sure && w.id) && !voteCode(at(i)[1])[0]; }).filter(i => { const r = body[i]; return upright(r) < 0.75 || Array.from({ length: nc }, (_, c) => c).filter(c => c !== role.no && inkOf(box(r, c)) > 0.012).length < 2; }).slice(0, 24);
-  if (cand.length) { const t = text(await lines(cand.map(i => [g.cols[0] + 4, g.rows[body[i]] + 2, g.cols[nc] - 4, g.rows[body[i] + 1] - 2]), { tall: 48, sharp: 0.6, ...(dull ? { blur: sf, turns: 25 } : {}) })); cand.forEach((i, j) => { const m = cellSays(t[j].replace(/[(:].*$/, ''), opt.shifts) || cellSays(t[j], opt.shifts); if (m && m.startsWith('s:')) part[i] = m.slice(2); }); }
-  const under = i => { for (; i >= 0; i--) if (part[i]) return part[i]; return ''; };
+  // Only the part with words in it is shown to the reader, in up to four ways. What is behind the words is the usual brightness of each column of points.
+  const wordsAt = r => { const y0 = Math.round(g.rows[r] + 2), y1 = Math.round(g.rows[r + 1] - 2), x0 = Math.max(0, Math.round(g.cols[0] + 4)), x1 = Math.min(px.w, Math.round(g.cols[nc] - 4)), V = []; for (let x = x0; x < x1; x++) { const L = []; for (let y = y0; y < y1; y++) L.push(S.g[y * px.w + x]); const m = mid(L); let t = 0; for (const v of L) t = Math.max(t, m - v); V.push(t); } const top = [...V].sort((a, b) => b - a)[Math.floor(V.length * 0.02)] || 0, on = V.map((v, i) => i).filter(i => V[i] > Math.max(18, top * 0.45)); if (on.length < 6) return null; const q = (y1 - y0) * 0.5; return [Math.max(x0, x0 + on[0] - q), y0, Math.min(x1, x0 + on[on.length - 1] + q), y1]; };
+  const heads = cand.map(i => ({ i, b: wordsAt(body[i]), t: [] })).filter(x => x.b); for (const w of [{ tall: 48, sharp: 0.6, ...(dull ? { blur: sf, turns: 25 } : {}) }, WAYS[0], WAYS[1], { tall: 40, sharp: 0.3 }]) { const L = heads.filter(x => !part[x.i]); if (!L.length) break; const t = text(await lines(L.map(x => x.b), w)); L.forEach((x, j) => { x.t.push(t[j]); const m = cellSays(t[j].replace(/[(:].*$/, ''), opt.shifts) || cellSays(t[j], opt.shifts); if (m && m.startsWith('s:')) part[x.i] = m.slice(2); }); }
+  // A title that could not be read may be the name of another shift. Then the people below it are asked. Words that were read the same twice and name no shift change nothing.
+  for (const x of heads) if (!part[x.i]) { const T = x.t.map(abc).filter(v => v.length > 3); if (T.some(v => /sh[il1]ft/.test(v)) || !T.some((v, k) => T.some((u, z) => z > k && near(u, v) > 0.8))) part[x.i] = '?'; }
+  const under = i => { for (; i >= 0; i--) if (part[i]) return part[i] === '?' ? '' : part[i]; return ''; }, unsaid = i => { for (; i >= 0; i--) if (part[i]) return part[i] === '?'; return false; };
 
   /* Rows that are people: a code, or a name with something else beside it. */
-  const rows = []; body.forEach((r, i) => { if (part[i]) return; const [n, c] = at(i), [name, ns] = vote(n), [code, cs] = voteCode(c); if (!code && (abc(name).length < 3 || /^(total|grand|present|absent|count)/.test(low(name)))) return; const w = who(i); rows.push({ r, name, nameSure: ns, code, codeSure: cs, role: roles[i], timing: times[i].text, shift: times[i].m && times[i].sure ? times[i].m.slice(2) : under(i), at: i, id: w.sure && w.id ? w.id : '', skip: !!w.skip, guess: w.guess || '', other: w.other || '', k: w.k || 0, names: n, codes: c }); });
+  const rows = []; body.forEach((r, i) => { if (part[i]) return; const [n, c] = at(i), [name, ns] = vote(n), [code, cs] = voteCode(c); if (!code && (abc(name).length < 3 || /^(total|grand|present|absent|count)/.test(low(name)))) return; const w = who(i); rows.push({ r, name, nameSure: ns, code, codeSure: cs, role: roles[i], timing: times[i].text, shift: times[i].m && times[i].sure ? times[i].m.slice(2) : under(i), at: i, lost: unsaid(i), id: w.sure && w.id ? w.id : '', skip: !!w.skip, guess: w.guess || '', other: w.other || '', k: w.k || 0, names: n, codes: c }); });
   if (!rows.length || (role.code !== undefined && rows.filter(p => p.code).length < rows.length * 0.3 && !rows.some(p => p.id))) return null;
   // One person cannot stand in two rows. The better one keeps the name, the other is asked.
   const seen = new Map(); for (const p of [...rows].sort((a, b) => b.k - a.k)) if (p.id) { if (seen.has(p.id)) { p.guess = p.id; p.id = ''; p.twice = true; } else seen.set(p.id, p); }
@@ -124,7 +128,7 @@ export async function readGrid(img, opt, read, step = () => {}) {
   times.forEach(t => { if (t.word) odd.add(t.word); });
 
   /* Which shift: the title above the table, else what most rows say. */
-  const V = most(rows.map(p => p.shift).filter(Boolean)), says1 = title || (V[1] >= rows.length * 0.5 && new Set(rows.map(p => p.shift).filter(Boolean)).size < 2 ? V[0] : '');
+  const V = most(rows.map(p => p.shift).filter(Boolean)), says1 = rows.some(p => p.lost) ? '' : title || (V[1] >= rows.length * 0.5 && new Set(rows.map(p => p.shift).filter(Boolean)).size < 2 ? V[0] : '');
   for (const p of rows) { const y0 = g.rows[p.r], y1 = g.rows[p.r + 1], a = Math.min(role.name, role.code ?? role.name), b = Math.max(role.name, role.code ?? role.name); p.pic = () => cutOut(px, [g.cols[a], y0, g.cols[b + 1], y1]).toDataURL('image/jpeg', 0.82); p.line = () => cutOut(px, [g.cols[a], y0, g.cols[nc], y1], 1400).toDataURL('image/jpeg', 0.82); if (D.length) p.from = (g.cols[D[0]] - g.cols[a]) / (g.cols[nc] - g.cols[a]); if (p.marks) p.marks.forEach((m, i) => { m.pic = () => cutOut(px, [g.cols[D[i]], y0, g.cols[D[i] + 1], y1], 300).toDataURL('image/jpeg', 0.85); }); }
   step(1); return { rows, days, free, says: says1, codes: [...odd], title: TT.filter(Boolean).join(' '), soft, turned: S.turned, unsure: rows.filter(p => !p.id && !p.skip).length };
 }
@@ -173,15 +177,15 @@ async function readMarks(px, rows, D, box, lines, text, dull, sf) {
 
 /* ---------- in the form that roster.js uses ----------
    {rows: [{name, code, role, id, skip, guess, shift, marks: {date: {v, sure, pic}}, pic, line, codeSure}], says, week, dates, gaps, soft, exact}. */
-const shape = (r, exact) => {
-  const D = r.days.map(d => d.date), rows = r.rows.map(p => { const marks = Object.fromEntries((p.marks || []).map((m, i) => [D[i], m]).filter(([d]) => d)); for (const d of p.on || []) if (!marks[d] || !marks[d].v) marks[d] = { v: 'O', sure: true, text: '' }; const S = Object.values(marks).filter(m => m.s && m.sure).map(m => m.s); return { name: p.name, code: p.code, codeSure: !!p.codeSure && (r.soft || 0) < 0.9, role: p.role || '', id: p.id, skip: p.skip, guess: p.guess, shift: (S.length && most(S)[0]) || p.shift, off: p.off || null, odd: !!p.odd, days: {}, pic: p.pic, line: p.line, from: p.from, clear: !!p.nameSure && (r.soft || 0) < 0.7, marks }; });
-  const on = D.length ? D : rows.flatMap(p => Object.keys(p.marks)), plan = rows.some(p => Object.values(p.marks).some(m => m.s)), W = on.length && !r.free ? most(on.map(weekStart))[0] : '', V = most(rows.map(p => p.shift).filter(Boolean));
+const shape = (r, exact, opt = {}) => {
+  const D = r.days.map(d => d.date), rows = r.rows.map(p => { const marks = Object.fromEntries((p.marks || []).map((m, i) => [D[i], m]).filter(([d]) => d)); for (const d of p.on || []) if (!marks[d] || !marks[d].v) marks[d] = { v: 'O', sure: true, text: '' }; const S = Object.values(marks).filter(m => m.s && m.sure).map(m => m.s); return { name: p.name, code: p.code, codeSure: !!p.codeSure && (r.soft || 0) < 0.9, role: p.role || '', id: p.id, skip: p.skip, guess: p.guess, lost: !!p.lost, shift: (S.length && most(S)[0]) || p.shift, off: p.off || null, odd: !!p.odd, days: {}, pic: p.pic, line: p.line, from: p.from, clear: !!p.nameSure && (r.soft || 0) < 0.7, marks }; });
+  const on = D.length ? D : rows.flatMap(p => Object.keys(p.marks)), plan = rows.some(p => Object.values(p.marks).some(m => m.s)), W = on.length && !r.free ? weekOf(on, opt) : '', V = most(rows.map(p => p.shift).filter(Boolean));
   return { says: r.says || (plan && V[1] === rows.length ? V[0] : ''), week: W, dates: r.days, gaps: r.days.filter((d, i) => i && d.gap).map(d => ({ date: d.date, before: addDays(d.date, -d.gap - 1), miss: d.gap })), soft: r.soft || 0, exact, plan, free: !!r.free, codes: r.codes || [], rows };
 };
 // A photo. When it was taken sideways it is turned. Null when it is no such table.
 export async function photoRoster(img, opt, read, step) {
-  const r = await readGrid(img, opt, read, step); if (r) return shape(r, false); const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height; if (h < w * 1.15) return null;
-  for (const a of [90, -90]) { const c = document.createElement('canvas'), k = Math.min(1, 2600 / h); c.width = Math.round(h * k); c.height = Math.round(w * k); const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate((a * Math.PI) / 180); g.drawImage(img, (-w * k) / 2, (-h * k) / 2, w * k, h * k); const q = await readGrid(c, opt, read, step); if (q) return shape(q, false); } return null;
+  const r = await readGrid(img, opt, read, step); if (r) return shape(r, false, opt); const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height; if (h < w * 1.15) return null;
+  for (const a of [90, -90]) { const c = document.createElement('canvas'), k = Math.min(1, 2600 / h); c.width = Math.round(h * k); c.height = Math.round(w * k); const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate((a * Math.PI) / 180); g.drawImage(img, (-w * k) / 2, (-h * k) / 2, w * k, h * k); const q = await readGrid(c, opt, read, step); if (q) return shape(q, false, opt); } return null;
 }
 /* An Excel, CSV or PDF file of the same sheet. Nothing has to be guessed here: the words are exact. rows: from fileTables. */
 export function fileRoster(rows, opt) {
