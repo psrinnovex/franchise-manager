@@ -36,18 +36,17 @@ export const showZero = el => { if (DASH.test(el.value.trim())) { el.value = '0'
 export const readNums = (n, cfg, some) => C.cleanNums(cfg, plain(n), some);
 
 /* ---------- the two lists of the whole store ----------
-   As they are in Zepto: the packers with IPP and orders, then putaway with the quantity. ppl: {id: {ipp, orders, defPct, units}}, rest: people who are not in the staff list,
-   staff: [{id, name}], read and odd: boxes that came from the photo, and those that were not clear, as 'id.key'. edit: false only shows them, lock: ['packer', 'putaway'] only shows those.
-   Zepto's whole list has no Defect %. Its column is there only when someone has one. rates: {id: {defPct}} from older reports of single shifts of the day, shown without a box. */
-const LISTS = [['packer', ['ipp', 'orders', 'defPct']], ['putaway', ['units']]], PARTS = [['packer', ['ipp', 'orders']], ['putaway', ['units']]], there = (m, K) => K.some(k => m[k] !== undefined && m[k] !== null);
-const LABEL = { ipp: 'c_ipp', orders: 'c_orders', defPct: 'c_defPct', units: 'c_put' }, isRate = k => C.RATES.includes(k);
+   As they are in Zepto: the packers with IPP and orders, then putaway with the quantity. ppl: {id: {ipp, orders, units}}, rest: people who are not in the staff list,
+   staff: [{id, name}], read and odd: boxes that came from the photo, and those that were not clear, as 'id.key'. edit: false only shows them, lock: ['packer', 'putaway'] only shows those. */
+const LISTS = [['packer', ['ipp', 'orders']], ['putaway', ['units']]], there = (m, K) => K.some(k => m[k] !== undefined && m[k] !== null);
+const LABEL = { ipp: 'c_ipp', orders: 'c_orders', units: 'c_put' };
 export const wholeLabel = (k, t) => t(LABEL[k]);
-export function wholeLists({ ppl, rest, staff, t, rates = {}, read = [], odd = [], edit = true, lock = [] }) {
-  const nm = id => (staff.find(s => s.id === id) || {}).name || '', nf = v => (C.has(v) ? C.num(v).toLocaleString('en-IN') : '–'), fromShift = (id, m, k) => isRate(k) && !C.has(m[k]) && C.has((rates[id] || {})[k]);
-  return LISTS.map(([team, all]) => {
-    const can = edit && !lock.includes(team), L = [...Object.entries(ppl).filter(([id, m]) => m && nm(id) && there(m, all)).map(([id, m]) => [id, nm(id), m]), ...rest.filter(m => there(m, all)).map(m => ['', m.name, m])].sort((a, b) => C.num(b[2][all[0]]) - C.num(a[2][all[0]]) || C.num(b[2].orders) - C.num(a[2].orders)), K = all.filter(k => !isRate(k) || L.some(([id, , m]) => C.has(m[k]) || fromShift(id, m, k))), left = can ? staff.filter(s => ['packer', 'putaway'].includes(s.team) && !there(ppl[s.id] || {}, all)).sort((a, b) => a.name.localeCompare(b.name)) : [], sum = team === 'packer' ? 'orders' : 'units';
+export function wholeLists({ ppl, rest, staff, t, read = [], odd = [], edit = true, lock = [] }) {
+  const nm = id => (staff.find(s => s.id === id) || {}).name || '', nf = v => (C.has(v) ? C.num(v).toLocaleString('en-IN') : '–');
+  return LISTS.map(([team, K]) => {
+    const can = edit && !lock.includes(team), L = [...Object.entries(ppl).filter(([id, m]) => m && nm(id) && there(m, K)).map(([id, m]) => [id, nm(id), m]), ...rest.filter(m => there(m, K)).map(m => ['', m.name, m])].sort((a, b) => C.num(b[2][K[0]]) - C.num(a[2][K[0]]) || C.num(b[2].orders) - C.num(a[2].orders)), left = can ? staff.filter(s => ['packer', 'putaway'].includes(s.team) && !there(ppl[s.id] || {}, K)).sort((a, b) => a.name.localeCompare(b.name)) : [], sum = team === 'packer' ? 'orders' : 'units';
     if (!L.length && !can) return ''; const add = left.length ? `<label class="f wadd">${t('wadd')}<select class="in" data-ch="wadd" data-wadd="${team}"><option value="">${t('choose')}</option>${left.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>` : ''; if (!L.length) return `<details class="dcard wl" data-k="w${team}"><summary><h3>${t(team)}</h3></summary><p class="mut sm">${t('znot')}</p>${add}</details>`;
-    const cell = (id, name, m, k) => (fromShift(id, m, k) ? `<span class="ws1">${nf(rates[id][k])}%</span>` : id && can ? `<input inputmode="decimal" autocomplete="off" id="w-${esc(id)}-${k}" data-wk="${k}" value="${esc(val(m[k]))}" aria-label="${esc(`${name}, ${wholeLabel(k, t)}`)}"${odd.includes(`${id}.${k}`) ? ' class="read odd"' : read.includes(`${id}.${k}`) ? ' class="read"' : ''}>` : `<span>${nf(m[k])}${isRate(k) && C.has(m[k]) ? '%' : ''}</span>`);
+    const cell = (id, name, m, k) => (id && can ? `<input inputmode="decimal" autocomplete="off" id="w-${esc(id)}-${k}" data-wk="${k}" value="${esc(val(m[k]))}" aria-label="${esc(`${name}, ${wholeLabel(k, t)}`)}"${odd.includes(`${id}.${k}`) ? ' class="read odd"' : read.includes(`${id}.${k}`) ? ' class="read"' : ''}>` : `<span>${nf(m[k])}</span>`);
     const row = ([id, name, m]) => `<div class="wr${id ? '' : ' wo'}"${id ? ` data-wp="${esc(id)}"` : ''}><b>${esc(name)}${id ? '' : `<small>${t('wnot')}</small>`}</b>${K.map(k => cell(id, name, m, k)).join('')}</div>`;
     return `<div class="dcard wl" data-l="${team}"><h3>${t(team)} <span class="mut" style="font-weight:400">${L.length}</span>${edit && !can ? `<span class="lkd">${LOCK}${t('lksaved')}</span>` : ''}</h3><div class="wt n${K.length}"><div class="wr wh"><span>${t('c_name')}</span>${K.map(k => `<span>${wholeLabel(k, t)}</span>`).join('')}</div>${L.map(row).join('')}<div class="wr ws"><b>${t('wtot')}</b>${K.map(k => (k === sum ? `<span data-ws="${k}">${nf(C.sum(L.map(x => (C.has(x[2][k]) ? x[2][k] : 0))))}</span>` : '<span></span>')).join('')}</div></div>${add}</div>`;
   }).join('') + (edit && rest.length ? `<p class="mut sm">${t('wrest')}</p>` : '');
@@ -58,15 +57,13 @@ export function wholeParts(ppl, rest, t, ic) {
   return `<ul class="zst">${one(s.packers, 'zpk', t('wpkx', { n: s.packers, x: nf(s.orders) }))}${one(s.putters, 'zpt', t('zptx', { n: s.putters, x: nf(s.units) }))}</ul>`;
 }
 /* What was read goes into the lists. A new photo of the same list takes the place of the old one; the second half of a long list is added to the first.
-   old and x: {people, rest, side}, kinds: what x has. side: [{id or name, ipp, defPct}] from the packer report of one shift: it gives the Defect %, and the IPP only where the whole list has none.
-   Gives {people, rest}. */
+   old and x: {people, rest}, kinds: what x has. Gives {people, rest}. */
 export function joinWhole(old, x, kinds) {
   const ppl = Object.fromEntries(Object.entries(old.people).map(([id, m]) => [id, { ...m }])), rest = old.rest.map(m => ({ ...m })), same = n => String(n).toLowerCase().replace(/\s+/g, ' ').trim();
-  for (const [part, K] of PARTS) {
+  for (const [part, K] of LISTS) {
     if (!kinds[part]) continue; const has2 = Object.entries(x.people).filter(([, m]) => there(m, K)).map(q => q[0]), seen = has2.filter(id => ppl[id] && there(ppl[id], K)).length + x.rest.filter(m => there(m, K) && rest.some(o => same(o.name) === same(m.name) && there(o, K))).length, n = has2.length + x.rest.filter(m => there(m, K)).length;
     if (seen * 2 >= n) for (const m of [...Object.values(ppl), ...rest]) for (const k of K) delete m[k];
   }
   for (const [id, { a, ...m }] of Object.entries(x.people)) ppl[id] = { ...(ppl[id] || {}), ...m }; for (const m of x.rest) { const o = rest.find(q => same(q.name) === same(m.name)); o ? Object.assign(o, m, { name: o.name }) : rest.push({ ...m }); }
-  for (const { id, name, ipp, defPct } of x.side || []) { const m = id ? (ppl[id] ??= {}) : rest.find(q => same(q.name) === same(name)) || rest[rest.push({ name }) - 1]; if (C.has(defPct)) m.defPct = defPct; if (!C.has(m.ipp) && C.has(ipp)) m.ipp = ipp; }
   return { people: Object.fromEntries(Object.entries(ppl).filter(([, m]) => Object.keys(m).length)), rest: rest.filter(m => LISTS.some(([, K]) => there(m, K))) };
 }

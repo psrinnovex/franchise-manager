@@ -7,6 +7,9 @@ import { readerNews, mb } from './reader.js';
 import { tr, LOCALE } from './lang.js';
 import { esc, $ } from './ui.js';
 import { dress } from './kit.js';
+import { WHOLE } from './core.js';
+// Only the numbers of the two lists that count.
+const only = m => Object.fromEntries(Object.entries(m).filter(([k]) => WHOLE.includes(k)));
 
 export const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || '{}'); const e = Object.entries(v).slice(-300); localStorage.setItem(k, JSON.stringify(Object.fromEntries(e))); } catch {} return {}; };
 // What is said while the reader's files come: how much of them is here.
@@ -24,14 +27,14 @@ export function ask(title, intro, rows, ok, no) {
    What it knows: the two lists of the whole store (Packer, IPP, Orders and the putaway list with the quantity), photos of the Outbound screen, and Zepto's shrinkage and DQ loss files. All of them can be added together, or one after the other.
    Gives {people, rest, said, odd, kinds, warn, days} or {error}. people: {id: numbers}, rest: the people of the lists who are not in the staff list, kinds: which lists were read, warn: what a person has to know before saving,
    days: the numbers of each day from the Outbound screen and the loss files. store: {mine: names of this store, others: [[name, names], ...]}, to notice a file of another store.
-   A packer report of one shift can come with them: {side} has the Defect % and IPP of each person in it. Zepto's list of the whole store has no Defect %.
+   A packer report of one shift, with Shift % and Defect %, is not used any more: the person is told so, and nothing is taken from it.
    Nothing is sent anywhere: files and photos are read on this phone. */
 // The boxes that an upload filled, as 'id.key'.
-export const readKeys = x => [...Object.entries(x.people), ...(x.side || []).filter(m => m.id).map(({ id, ipp, ...m }) => [id, m])].flatMap(([id, m]) => Object.keys(m).filter(k => k !== 'a').map(k => `${id}.${k}`));
+export const readKeys = x => Object.entries(x.people).flatMap(([id, m]) => Object.keys(m).filter(k => k !== 'a').map(k => `${id}.${k}`));
 // Reading several photos takes a while. The phone must not switch its screen off meanwhile.
 export async function intake(files, o) { let on = null; try { if ([...files].some(isPhoto) && navigator.wakeLock) on = await navigator.wakeLock.request('screen').catch(() => null); return await readAll(files, o); } finally { if (on) on.release().catch(() => {}); } }
 async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own = [], store = {} }) {
-  const t = (k, v) => tr(lang, k, v), out = { people: {}, kinds: {}, warn: [], rest: [], side: [], days: [], bad: [] }, Z = [], most = 10; let odd = new Set(), any = false, error = '', none = 0;
+  const t = (k, v) => tr(lang, k, v), out = { people: {}, kinds: {}, warn: [], rest: [], days: [], bad: [] }, Z = [], most = 10; let odd = new Set(), any = false, error = '', none = 0;
   for (const [i, f] of [...files].slice(0, most).entries()) {
     const many = files.length > 1 ? ` (${i + 1}/${Math.min(most, files.length)})` : '';
     try {
@@ -45,25 +48,22 @@ async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own =
       const z = await zeptoPhoto(pic, (c, s, o) => readCanvas(c, s, o), pct); if (!z) throw { kind: 'wnone' }; Z.push(z);
     } catch (e) { console.warn(e); if (e && e.kind === 'wnone') none++; else error = t({ old: 'uold', lock: 'ulock', big: 'ubig', empty: 'unone', image: 'uimg', net: 'jnet', mdates: 'mdates', mweeks: 'mweeks', mnames: 'mnames', lempty: 'lempty', lstore: 'lstore' }[e && e.kind] || 'uopen', { x: (e && e.x) || '' }); }
   }
+  const one1 = T => T.kind === 'packer' && !T.whole && !T.rows.some(p => p.v.orders !== undefined), L1 = Z.filter(T => !one1(T)); if (L1.length < Z.length) { Z.splice(0, Z.length, ...L1); if (L1.length || out.days.length) out.warn.push(t('zpacks')); else error = t('zpacks'); }
   if (Z.length) {
-    const shifts = T => T.kind === 'packer' && !T.whole && !T.rows.some(p => p.v.orders !== undefined), both1 = new Map();
     // Two putaway lists (or two packer lists) that say different things are from two shifts. Nothing is mixed up: the person is told.
-    for (const [i, a] of Z.entries()) for (const b of Z.slice(i + 1)) if (!shifts(a) && !shifts(b) && twoReports(a, b)) return { error: t('w2') };
+    for (const [i, a] of Z.entries()) for (const b of Z.slice(i + 1)) if (twoReports(a, b)) return { error: t('w2') };
     const who = keep('sheet-who'); let R = Z.map(T => [T, zeptoPeople(T, list, who)]); const ask1 = [...new Set(R.flatMap(x => x[1].unknown))];
     if (ask1.length && ask1.length <= 40) {
       const G = Object.assign({}, ...R.map(x => x[1].guess)), o = [['', t('uskip')], ['-', t('unever')], ...[...list].sort((a, b) => a.name.localeCompare(b.name)).map(s => [s.id, s.name])], a = await ask(t('uwho'), t('uwhoz'), ask1.map(n => ({ k: n, l: n, o, v: G[n] || '' })), t('uuse'), t('uskipall'));
       if (a && Object.values(a).some(Boolean)) { for (const n in a) if (a[n]) who[nameKey(n)] = a[n]; keep('sheet-who', who); R = Z.map(T => [T, zeptoPeople(T, list, who)]); }
     }
     for (const [T, x] of R) {
-      // Someone who is in the packer reports of two shifts gets the average of both.
-      if (shifts(T)) { any = true; const put = (key, who1, v) => { const o = both1.get(key) || [who1, []]; o[1].push(v); both1.set(key, o); }; for (const id in x.people) put(id, { id }, x.people[id]); for (const { name, ...v } of x.rest) put(`-${nameKey(name)}`, { name }, v); x.odd.filter(k => /\.defPct$/.test(k)).forEach(k => odd.add(k)); (out.kinds.packs ??= { n: 0 }).n += T.rows.length; continue; }
-      any = true; for (const { name, ...v } of x.rest) { const o = out.rest.find(q => nameKey(q.name) === nameKey(name)); o ? Object.assign(o, v) : out.rest.push({ name, ...v }); }
-      for (const id in x.people) out.people[id] = { ...(out.people[id] || {}), a: 'P', ...x.people[id] }; x.odd.forEach(k => odd.add(k));
+      any = true; for (const { name, ...m } of x.rest) { const v = only(m); const o = out.rest.find(q => nameKey(q.name) === nameKey(name)); o ? Object.assign(o, v) : out.rest.push({ name, ...v }); }
+      for (const id in x.people) out.people[id] = { ...(out.people[id] || {}), a: 'P', ...only(x.people[id]) }; x.odd.filter(k => WHOLE.includes(k.split('.').pop())).forEach(k => odd.add(k));
       const k = (out.kinds[T.kind] ??= { n: 0, sum: 0, total: null, skip: 0 }); k.n += T.rows.length; k.skip += x.skip.length; if (T.kind === 'putaway') { k.sum += T.sum || 0; if (T.total != null) k.total = T.total; }
     }
-    for (const [who1, L] of both1.values()) out.side.push({ ...who1, ...Object.fromEntries(['ipp', 'defPct'].map(k => [k, L.map(v => v[k]).filter(v => v !== undefined)]).filter(x => x[1].length).map(([k, V]) => [k, Math.round((V.reduce((a, b) => a + b, 0) / V.length) * (k === 'ipp' ? 1 : 100)) / (k === 'ipp' ? 1 : 100)])) });
     const p = out.kinds.packer, q = out.kinds.putaway, nf = v => Number(v).toLocaleString('en-IN'); if (q && q.total != null && q.sum !== q.total) out.warn.push(t('zsum', { a: nf(q.sum), b: nf(q.total) })); else if (q && q.total == null) out.warn.push(t('znosum')); if (Z.some(T => T.kind === 'packer' && T.short)) out.warn.push(t('wshort'));
-    out.said = [p && t('zpack', { n: p.n }), out.kinds.packs && t('zpacks', { n: out.kinds.packs.n }), q && t(q.total != null && q.sum === q.total ? 'zputok' : 'zput', { n: q.n, x: nf(q.sum) }), !p && !got.packer && t('zneedpack'), !q && !got.putaway && got.wantPut !== false && t('zneedput')].filter(Boolean).join(' ');
+    out.said = [p && t('zpack', { n: p.n }), q && t(q.total != null && q.sum === q.total ? 'zputok' : 'zput', { n: q.n, x: nf(q.sum) }), !p && !got.packer && t('zneedpack'), !q && !got.putaway && got.wantPut !== false && t('zneedput')].filter(Boolean).join(' ');
   }
   if (!any) return { bad: out.bad, error: error || t(none ? 'wnone' : files.length === 1 && isPhoto(files[0]) ? 'uphotono' : 'unone') };
   // Which days the photos of the Outbound screen have.

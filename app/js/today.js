@@ -40,7 +40,7 @@ function shelf(sts) {
 export const daySum = (sts, d, to = d) => {
   const W = sts.flatMap(st => C.storeDays(box.D, st.id, d, to).map(x => ({ ...x, came: Object.values(C.cameTo(box.D, st, x.date)) }))); if (!W.length) return null;
   const has = k => W.filter(x => x[k] != null), add = k => { const L = has(k); return L.length ? C.sum(L.map(x => x[k])) : null; }, avg = k => { const L = has(k), w = C.sum(L.map(x => x.orders || 1)); return L.length ? C.sum(L.map(x => x[k] * (x.orders || 1))) / w : null; }, M = W.flatMap(x => x.came);
-  return { n: W.length, orders: add('orders'), units: add('units'), rto: add('rto'), loss: add('loss'), sales: add('sales'), ipp: avg('ipp'), def: avg('def'), on: avg('ontime'), upo: avg('upo'), here: C.sum(M.map(c => c.here)), of: C.sum(M.map(c => c.of)) };
+  return { n: W.length, orders: add('orders'), units: add('units'), rto: add('rto'), loss: add('loss'), sales: add('sales'), ipp: avg('ipp'), on: avg('ontime'), upo: avg('upo'), here: C.sum(M.map(c => c.here)), of: C.sum(M.map(c => c.of)) };
 };
 // The numbers of a day. Turn a card to see the target and the day before.
 function figures(sts, d) {
@@ -49,7 +49,6 @@ function figures(sts, d) {
   if (a.orders != null) L.push(card('o', n0(a.orders), 'orders', target ? `Target ${n0(target)}` : 'No target set', `${a.upo != null ? `${C.r2(a.upo)} items an order. ` : ''}${was(b && b.orders != null ? n0(b.orders) : null)}`, target && a.orders < target * 0.9 ? 'watch' : ''));
   if (a.ipp != null) L.push(card('i', Math.round(a.ipp), 'IPP', g ? `Target ${g.ipp}` : 'All stores', was(b && b.ipp != null ? Math.round(b.ipp) : null), g && a.ipp < g.ipp * 0.98 ? 'fix' : ''));
   if (a.units != null) L.push(card('u', n0(a.units), 'put away', 'Sum of transactionQty', was(b && b.units != null ? n0(b.units) : null)));
-  if (a.def != null) L.push(card('d', `${C.r2(a.def)}%`, 'defects', g && C.has(g.def) ? `Limit ${C.r2(g.def)}%` : 'No limit set', was(b && b.def != null ? `${C.r2(b.def)}%` : null), g && C.has(g.def) && a.def > C.num(g.def) ? 'fix' : ''));
   if (a.on != null) L.push(card('t', `${n1(a.on)}%`, 'sent on time', g ? `Target ${g.ontime}%` : 'All stores', was(b && b.on != null ? `${n1(b.on)}%` : null), g && a.on < g.ontime ? 'fix' : ''));
   if (a.rto != null) L.push(card('r', n0(a.rto), 'RTO', a.orders ? `${C.r2((a.rto / a.orders) * 100)}% of the orders` : 'Orders that came back', was(b && b.rto != null ? n0(b.rto) : null)));
   if (a.loss != null) L.push(card('l', inr(Math.abs(a.loss)), a.loss < 0 ? 'more found' : 'lost', lim ? `Limit ${inr(lim)}` : 'No limit set', was(b && b.loss != null ? lostText(b.loss) : null), lim && a.loss > lim ? 'fix' : ''));
@@ -76,7 +75,7 @@ V.today = () => {
 /* ---------- one store ---------- */
 // The last days of the store report, side by side. Only the columns that have a number.
 function storeTable(sd, id) {
-  const D = sd.filter(x => x.done).slice(-14).reverse(); if (!D.length) return ''; const cols = [['orders', 'Orders', n0], ['ipp', 'IPP', n0], ['units', 'Put away', n0], ['def', 'Defects', v => `${C.r2(v)}%`], ['upo', 'Items an order', C.r2], ['items', 'Items sold', n0], ['rto', 'RTO', n0], ['sales', 'Sales', inr], ['ontime', 'On time', v => `${n1(v)}%`], ['late', 'Late', n0], ['cancelled', 'Cancelled', n0], ['loss', 'Lost', inr]].filter(([k]) => D.some(x => x[k] != null));
+  const D = sd.filter(x => x.done).slice(-14).reverse(); if (!D.length) return ''; const cols = [['orders', 'Orders', n0], ['ipp', 'IPP', n0], ['units', 'Put away', n0], ['upo', 'Items an order', C.r2], ['items', 'Items sold', n0], ['rto', 'RTO', n0], ['sales', 'Sales', inr], ['ontime', 'On time', v => `${n1(v)}%`], ['late', 'Late', n0], ['cancelled', 'Cancelled', n0], ['loss', 'Lost', inr]].filter(([k]) => D.some(x => x[k] != null));
   return `<section class="sec"><h2>Whole store, day by day${hint('From the report of each day. Tap a day to open it.')}</h2><div class="cwrap"><table class="ctab ppl days"><thead><tr><th>Day</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${D.map(x => `<tr><th scope="row"><button class="link nm2" data-do="openday" data-s="${esc(id)}" data-d="${x.date}" data-n="*">${day(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</button></th>${cols.map(([k, , f]) => `<td>${x[k] == null ? '–' : f(x[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 let pts = [], ptw = 'orders';

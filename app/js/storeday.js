@@ -38,7 +38,7 @@ const theDays = () => outDays(R().outb, d => d <= lastDay() && hasDays(d) === tr
 const lost = () => R().listDirty || (R().dayDirty && !R().outOnly);
 export const unsaved = () => !!(R().dayDirty || R().listDirty || (R().outb && st() && others().length));
 // The people of the store who can be in the lists, and anyone who is in them already.
-const crew = () => box.D.staff.filter(p => p.storeId === R().storeId && !C.isSupport(p) && (p.active !== false || R().ppl[p.id])), lists = () => ({ people: R().ppl, rest: R().rest }), rates = () => C.shiftRates(box.D, st(), R().date);
+const crew = () => box.D.staff.filter(p => p.storeId === R().storeId && !C.isSupport(p) && (p.active !== false || R().ppl[p.id])), lists = () => ({ people: R().ppl, rest: R().rest });
 
 /* ---------- the two parts of the report ---------- */
 const KINDS = [['1', 'dwhole'], ['m', 'dmet']], part = () => (R().met ? 'm' : '1');
@@ -75,7 +75,7 @@ function listView() {
   <div class="card" style="margin-top:16px"><h2 class="h2s">${T('wtitle')}${hint(T('wwhy'))}</h2><div id="wparts">${wholeParts(r.ppl, r.rest, T, ic)}</div>
   <div class="up2"><label tabindex="0"><span class="ic1 g">${ic('list')}</span><b>Excel or CSV</b><input type="file" id="wfile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple data-ch="wholeup" hidden></label><label tabindex="0"><span class="ic1 b">${ic('photo')}</span><b>Photo or screenshot</b><input type="file" id="wphoto" accept="image/*" multiple data-ch="wholeup" hidden></label></div>
   <p class="mut sm" id="reading" role="status">${esc(r.wsaid || T('whint'))}</p>${(r.wwarn || []).map(w => `<p class="note bad"><b class="fix">Look here:</b> ${esc(w)}</p>`).join('')}<div id="wodd">${oddOnes()}</div></div>
-  <div class="dgrid">${wholeLists({ ...lists(), ppl: r.ppl, staff: crew(), rates: rates(), t: T, read: r.wread, odd: r.wodd })}</div>
+  <div class="dgrid">${wholeLists({ ...lists(), ppl: r.ppl, staff: crew(), t: T, read: r.wread, odd: r.wodd })}</div>
   <button class="nextp" id="tomet" data-do="repkind" data-v="m"><span class="ic1 v">${ic('gauge')}</span><span><b>${T('dmet')}</b><br><span class="mut sm">${r.outb && n ? `${plural(n, 'day')} from the photos ${n === 1 ? 'waits' : 'wait'} there` : numsIn(s) ? 'Saved for this day' : `${T('dmetx')}. Not added yet`}</span></span>${ic('next')}</button>
   ${proofCard()}${s && s.done && box.admin && !box.view && (listsIn(s) || !numsIn(s)) ? `<button class="link fix" data-do="daydel" style="margin-top:14px">${numsIn(s) ? 'Remove the lists of this day' : 'Remove this report'}</button>` : ''}${foot()}`;
 }

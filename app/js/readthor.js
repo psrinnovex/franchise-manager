@@ -2,7 +2,8 @@
 // The labels are found first. Then every number is cut out below its label, made black on white and read again three ways.
 // One plain look is not enough: it can take a 90 for a 20 and be sure of it. So each reading must also fit the shapes that are there: how many digits, where the point is, and the holes in them (a 9 has one, a 2 has none).
 // A number that is not clear is marked for the person to look at. Nothing is guessed.
-export const THOR = ['orders', 'ipp', 'defects', 'defPct'];
+// The app uses Orders and IPP. The two defect labels only show that this is the right screen; the functions below could read their numbers too.
+const OWN = ['orders', 'ipp'];
 const WIDE = 1080, LOOK = [[WIDE, '11'], [1500, '11'], [WIDE, '6'], [760, '11']], mid = w => (w.y0 + w.y1) / 2, tall = w => w.y1 - w.y0, plain = t => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
 // One letter may be wrong in a longer word.
 const like = (t, want) => { const a = plain(t); if (a === want) return true; if (want.length < 5 || Math.abs(a.length - want.length) > 1) return false; let i = 0; while (i < a.length && a[i] === want[i]) i++; let j = 0; while (j < a.length - i && j < want.length - i && a[a.length - 1 - j] === want[want.length - 1 - j]) j++; return Math.max(a.length, want.length) - i - j <= 1; };
@@ -83,7 +84,7 @@ function closeUp(k, high, times = 1) {
 const thrice = t => { const s = t.replace(/\s/g, ''), n = s.length / 3; return s && Number.isInteger(n) && s === s.slice(0, n).repeat(3) ? s.slice(0, n) : s; };
 
 /* pic: the drawn picture. read(canvas, step, {mode, letters}): the text engine, gives lines of words.
-   Gives {v: {orders, ipp, defects, defPct}, odd: [keys to look at], rt: '16:37', part: [x, y, width, height] of the four numbers with their labels} or null when it is not this screen. */
+   Gives {v: {orders, ipp}, odd: [keys to look at], rt: '16:37', part: [x, y, width, height] of the two numbers with their labels} or null when it is not this screen. */
 export async function thorPhoto(pic, read, onStep = () => {}) {
   const iw = pic.naturalWidth || pic.width, ih = pic.naturalHeight || pic.height, text = L => L.map(l => l.map(w => w.t).join(' ')).join('\n'); let at = null, size = 1, seen = '', T = [];
   for (const [n, [wide, mode]] of LOOK.entries()) {
@@ -92,16 +93,14 @@ export async function thorPhoto(pic, read, onStep = () => {}) {
   }
   if (!at) return null;
   const v = {}; let done = 0;
-  const odd = (await Promise.all(THOR.map(async key => {
-    const k = ink(pic, size, at[key]), letters = key === 'defPct' ? '0123456789.%' : '0123456789.', look = async (high, times = 1) => { const L = (await read(closeUp(k, high, times), () => {}, { mode: '7', letters })).flat().map(w => w.t).join(''); return times > 1 ? thrice(L) : L; };
+  const odd = (await Promise.all(OWN.map(async key => {
+    const k = ink(pic, size, at[key]), letters = '0123456789.', look = async (high, times = 1) => { const L = (await read(closeUp(k, high, times), () => {}, { mode: '7', letters })).flat().map(w => w.t).join(''); return times > 1 ? thrice(L) : L; };
     const R = k ? await Promise.all([look(32), look(24), look(32, 3)]) : []; let x = thorValue(R, key, k && k.shape); if (k && !x.sure) { R.push(...(await Promise.all([look(44), look(28)]))); x = thorValue(R, key, k.shape); }
-    v[key] = x.v; onStep(0.4 + (++done / 4) * 0.5); return x.sure ? '' : key;
+    v[key] = x.v; onStep(0.4 + (++done / OWN.length) * 0.5); return x.sure ? '' : key;
   }))).filter(Boolean);
-  // No wrong order, but a rate above 0, cannot be: one of the two was read wrong.
-  if (v.defects === 0 && v.defPct > 0) for (const q of ['defects', 'defPct']) if (!odd.includes(q)) odd.push(q);
   // The time is small print, so its line is read again from close by. Only the same time twice is taken.
   let rt = thorTime(seen); const r = T.find(w => like(w.t, 'refreshed'));
   if (r) { const h = r.y1 - r.y0, b = [Math.max(0, r.x0 - h), Math.max(0, r.y0 - h * 0.6), Math.min(iw, r.x0 + (r.x1 - r.x0) * 2.7), Math.min(ih, r.y1 + h * 0.6)], again = []; for (const high of [34, 46]) { const z = high / h, [c, g] = sheet((b[2] - b[0]) * z, (b[3] - b[1]) * z); g.drawImage(pic, b[0], b[1], b[2] - b[0], b[3] - b[1], 0, 0, c.width, c.height); again.push(thorTime(text(await read(c, () => {}, { mode: '7' })))); } const all = [rt, ...again].filter(Boolean); rt = all.find(x => all.filter(q => q === x).length > 1) || ''; } else rt = '';
-  const B = Object.values(at), up = (at.defects.y0 - at.orders.y0) * 0.42, x0 = Math.max(0, Math.min(...B.map(b => b.x0)) * size), y0 = Math.max(0, (at.orders.y0 - up) * size), x1 = Math.min(iw, Math.max(...B.map(b => b.x1)) * size), y1 = Math.min(ih, Math.max(...B.map(b => b.y1)) * size);
+  const B = OWN.map(k => at[k]), up = (at.defects.y0 - at.orders.y0) * 0.42, x0 = Math.max(0, Math.min(...B.map(b => b.x0)) * size), y0 = Math.max(0, (at.orders.y0 - up) * size), x1 = Math.min(iw, Math.max(...B.map(b => b.x1)) * size), y1 = Math.min(ih, Math.max(...B.map(b => b.y1)) * size);
   onStep(1); return { v, odd, rt, part: [x0, y0, x1 - x0, y1 - y0].map(Math.round) };
 }

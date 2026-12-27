@@ -17,10 +17,10 @@ export function sample(now, old) {
   const last = 'Kumar,Sharma,Khan,Nair,Rao,Das,Singh,Joshi,Reddy,Babu,Patel,Shaik,Naidu,Verma,Gupta,Pillai,Yadav'.split(',');
   let k = 0;
   const name = () => { const n = `${first[k % first.length]} ${last[(k * 5 + Math.floor(k / first.length)) % last.length]}`; k++; return n; };
-  const D = { stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, policy: null, cfg: mergeCfg(old ? {} : { minUtil: 0 }) };
+  const D = { stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, policy: null, cfg: mergeCfg({}) };
   const start = daysFrom(today), skill = {};
   for (const s of S) {
-    D.stores.push({ id: s.id, name: s.name, active: true, since: start, shifts: DEFAULT_SHIFTS, targets: { orders: s.orders, ipp: s.ipp, ontime: 95, defects: 3, ...(old ? {} : { def: 3 }), stockLoss: 500, chillerMax: 5, freezerMax: -18 } });
+    D.stores.push({ id: s.id, name: s.name, active: true, since: start, shifts: DEFAULT_SHIFTS, targets: { orders: s.orders, ipp: s.ipp, ontime: 95, defects: 3, stockLoss: 500, chillerMax: 5, freezerMax: -18 } });
     D.money[s.id] = { perOrder: s.id === 's3' ? 26 : 24, pct: 0, fixed: 0, minimum: s.id === 's3' ? 710000 : 0, lossShare: 100, costs: [{ name: 'Rent', amount: s.id === 's1' ? 165000 : s.id === 's2' ? 140000 : 95000 }, { name: 'Electricity', amount: s.id === 's1' ? 88000 : s.id === 's2' ? 76000 : 52000 }, { name: 'Security', amount: 32000 }, { name: 'Packing and cleaning', amount: 18000 }] };
     DEFAULT_SHIFTS.forEach((sh, i) => {
       const put = (team, amount) => { const id = `p${D.staff.length + 1}`; D.staff.push({ id, name: name(), storeId: s.id, team, shift: sh.name, active: true, joined: start }); D.pay[id] = { mode: 'monthly', amount, pf: true, esi: amount <= 21000 }; skill[id] = 0.9 + r() * 0.2; };
