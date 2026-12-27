@@ -1,10 +1,10 @@
 // The day a store's salary counts from, leave in Zepto's report, and shift reports that take who came from Attendance. All names are made up.
 import * as C from '../app/js/core.js';
-import { readAtt, planAtt } from '../app/js/readatt.js';
+import { readAtt, planAtt } from '../app/js/readatt.js'; import { presentIn } from './present.mjs';
 let n = 0, bad = 0; const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), ok = (t, a, b = true) => { n++; if (eq(a, b)) return console.log('ok', t); bad++; console.log('FAIL', t, '\n   got ', JSON.stringify(a), '\n   want', JSON.stringify(b)); };
 const cfg = C.mergeCfg({ ptOn: false }), P = (id, name, team, x = {}) => ({ id, name, team, shift: '', storeId: 's1', active: true, joined: '2026-01-01', ...x });
 const D = (x = {}, s = {}) => ({ stores: [{ id: 's1', name: 'Test Store', active: true, since: '2026-12-25', shifts: C.DEFAULT_SHIFTS, ...s }], staff: [P('a', 'Asha Rao', 'packer'), P('b', 'Bala K', 'putaway'), P('c', 'Chitra', 'si'), P('g', 'Guru', 'guard'), P('e', 'Esha', 'packer')], days: [], pay: { a: { amount: 16000 }, x: { amount: 21000 }, g: { amount: 12000 } }, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, letters: {}, replies: [], wages: {}, final: {}, wins: {}, rosters: {}, bills: {}, invoices: {}, biz: {}, tickets: [], cfg, ...x });
-const day = (d, att, shifts) => ({ id: `s1_${d}`, storeId: 's1', date: d, ...(att ? { att } : {}), ...(shifts ? { shifts } : {}) }), net = (d, m, id = 'a') => (C.payroll(d, 's1', m, null).rows.find(r => r.id === id) || {}).net, F = { payFrom: '2026-11-21' };
+const day = (d, att, shifts) => ({ id: `s1_${d}`, storeId: 's1', date: d, ...(att ? { att } : {}), ...(shifts ? { shifts } : {}) }), net = (d, m, id = 'a') => (C.payroll(presentIn(d, m), 's1', m, null).rows.find(r => r.id === id) || {}).net, F = { payFrom: '2026-11-21' };
 
 // ---- nothing before the day the salary counts from
 ok('without the date every month counts', net(D(), '2026-11'), 16000); ok('with it, nobody is in the month before', C.payroll(D({}, F), 's1', '2026-11', null).rows.length, 0); ok('and the month that starts on it is whole', net(D({}, F), '2026-12'), 16000);
@@ -12,7 +12,7 @@ ok('a date inside a month pays the part after it', net(D({}, { payFrom: '2026-12
 ok('no missing days before it', C.daysMissing(D({ days: [day('2026-12-01', { a: { a: 'P', z: 'P' } })] }, { payFrom: '2026-11-29' }), 's1', { from: '2026-11-21', to: '2026-12-02' }), ['2026-11-29', '2026-11-30', '2026-12-02']); ok('final pay does not go back before it', Object.keys(C.finalPay(D({ days: [day('2026-11-15', { a: { a: 'P', z: 'P' } })] }, F), D().staff[0], '2026-12-10').rows), ['2026-12']);
 
 // ---- the same person added twice, one of them closed at once
-{ const twin = P('x', 'Asha Rao', 'packer', { active: false, left: '2026-12-24', joined: '' }), d = D({ days: [day('2026-12-01', { a: { a: 'P', z: 'P' } })] }, F); d.staff.push(twin); ok('left without one mark: not in the salary', net(d, '2026-12', 'x') === undefined); d.days[0].att.x = { a: 'P', z: 'P' }; ok('one mark and they are paid', net(d, '2026-12', 'x') > 0); const e = D({}, F); e.staff.push(twin); ok('a store without any attendance keeps them', net(e, '2026-12', 'x') > 0); }
+{ const twin = P('x', 'Asha Rao', 'packer', { active: false, left: '2026-12-24', joined: '' }), d = D({ days: [day('2026-12-01', { a: { a: 'P', z: 'P' } })] }, F); d.staff.push(twin); ok('left without one mark: not in the salary', C.payroll(d, 's1', '2026-12', null).rows.some(r => r.id === 'x'), false); d.days[0].att.x = { a: 'P', z: 'P' }; ok('one mark and they are paid', net(d, '2026-12', 'x') > 0); const e = D({}, F); e.staff.push(twin); ok('a store without any attendance keeps them, with nothing to pay', C.payroll(e, 's1', '2026-12', null).rows.find(r => r.id === 'x').net, 0); }
 
 // ---- leave in Zepto's report
 { const d = D({ days: [day('2026-12-09', { a: { a: 'A', z: 'L' }, e: { a: 'L', z: 'L' } }), day('2026-12-10', { a: { a: 'A', z: 'L' }, e: { a: 'L', z: 'L', p: 0 } })] }, F), at = C.attendance(d, 'a', '2026-12-01', '2026-12-20'); ok('the first one of the month is paid, the second is not', [at.days['2026-12-09'], at.days['2026-12-10'], at.U, at.A, at.L], ['L', 'U', 1, 1, 1]); ok('the same however it was saved', (x => [x.L, x.U])(C.attendance(d, 'e', '2026-12-01', '2026-12-20')), [1, 1]); ok('one day and the bonus', net(d, '2026-12'), 14500); d.days.pop(); ok('one leave alone costs nothing', net(d, '2026-12'), 16000);
@@ -26,6 +26,6 @@ ok('no missing days before it', C.daysMissing(D({ days: [day('2026-12-01', { a: 
   ok('Zepto’s report, the roster, a weekly off, nothing', ['2026-11-26', '2026-11-24', '2026-11-25', '2026-11-27'].map(x => C.knownMark(d, d.staff[0], x)), ['A', 'P', 'O', '']); ok('nothing known starts as present', C.firstMark(d, d.staff[0], '2026-11-27'), 'P'); }
 { ok('zero typed counts as a number', C.did({ a: 'P', items: 0 })); ok('a mark alone is no number', C.did({ a: 'P' }), false); }
 // ---- one day of salary is the base ÷ the real days from the 21st to the 20th
-{ const c = C.mergeCfg({ ptOn: false, divisor: 'month' }), one = m => { const s = C.paySpan(c, m), d = D({ cfg: c, days: [day(C.addDays(s.from, 4), { a: { a: 'A', z: 'A' } })] }, F), r = C.payroll(d, 's1', m, null).rows.find(x => x.id === 'a'); return [C.datesIn(s).length, r.cut, r.net]; };
+{ const c = C.mergeCfg({ ptOn: false, divisor: 'month' }), one = m => { const s = C.paySpan(c, m), d = D({ cfg: c, days: [day(C.addDays(s.from, 4), { a: { a: 'A', z: 'A' } })] }, F), r = C.payroll(presentIn(d, m), 's1', m, null).rows.find(x => x.id === 'a'); return [C.datesIn(s).length, r.cut, r.net]; };
   ok('30, 31, 28 and 29 days', ['2026-12', '2027-01', '2027-03', '2028-03'].map(one), [[30, 500, 14500], [31, 484, 14516], [28, 536, 14464], [29, 517, 14483]]); }
 console.log(`${n} checks, ${bad ? bad + ' FAILED' : 'ALL PASS'}`); process.exit(bad ? 1 : 0);

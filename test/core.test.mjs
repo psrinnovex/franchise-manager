@@ -1,6 +1,6 @@
 import * as C from '../app/js/core.js';
 import { sample } from '../app/js/sample.js';
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict'; import { present, presentIn } from './present.mjs';
 const near = (a, b, e = 0.51) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
 const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, letters: {}, replies: [], cfg: C.mergeCfg({ payEnd: 0, payDay: 7, cuts: true, divisor: 'month', attBonus: 0 }) });
 
@@ -26,9 +26,9 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   D.staff[0].joined = '2026-12-16'; D.pay.a = { mode: 'monthly', amount: 31000 }; assert.equal(C.payrollRow(D, D.staff[0], '2026-12', '2026-12-31', 0).base, 16000 - 0); }
 
 // 3. Profit by hand: 10 days, 100 orders a day at 20, rent 62000, stock loss 50 a day half ours, one 700 cost, today the 10th
-{ const D = base(); D.staff = [{ id: 'a', name: 'A', team: 'other', storeId: 'x' }]; D.pay.a = { mode: 'monthly', amount: 3100 }; D.money.x = { perOrder: 20, lossShare: 50, costs: [{ name: 'Rent', amount: 62000 }] };
+{ let D = base(); D.staff = [{ id: 'a', name: 'A', team: 'other', storeId: 'x' }]; D.pay.a = { mode: 'monthly', amount: 3100 }; D.money.x = { perOrder: 20, lossShare: 50, costs: [{ name: 'Rent', amount: 62000 }] };
   for (let i = 1; i <= 10; i++) D.days.push({ storeId: 'x', date: `2026-12-${String(i).padStart(2, '0')}`, shifts: { Morning: { done: 1, orders: 100, stockLoss: 50, people: {} } } });
-  D.costs = [{ storeId: 'x', name: 'Repair', amount: 700, date: '2026-12-04' }];
+  D.costs = [{ storeId: 'x', name: 'Repair', amount: 700, date: '2026-12-04' }]; D = present(D, '2026-12-01', '2026-12-10');
   const p = C.profit(D, 'x', '2026-12', '2026-12-10');
   near(p.income, 20000); near(p.salary, 1000); near(p.costs, 1000 + 20000 + 700 + 250); near(p.profit, -1950); near(p.projected, -1950 / 10 * 31);
   assert.equal(p.breakEven, Math.ceil((3100 + 62000 + 700) / (20 - .25) / 31));
@@ -36,8 +36,8 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   D.money.x.minimum = 0; const c = C.payoutCheck(D, { storeId: 'x', from: '2026-12-01', to: '2026-12-07', received: 13000, deducted: 400 }); near(c.expected, 14000); near(c.gap, 600); assert.equal(c.missing, 0); }
 
 // 3b. Same store, but it joins the app on the 6th: only 5 days of income and cost count
-{ const D = base(); D.stores[0].since = '2026-12-06'; D.staff = [{ id: 'a', name: 'A', team: 'other', storeId: 'x' }]; D.pay.a = { mode: 'monthly', amount: 3100 }; D.money.x = { perOrder: 20, costs: [{ name: 'Rent', amount: 62000 }] };
-  for (let i = 6; i <= 10; i++) D.days.push({ storeId: 'x', date: `2026-12-${String(i).padStart(2, '0')}`, shifts: { Morning: { done: 1, orders: 100, people: {} } } });
+{ let D = base(); D.stores[0].since = '2026-12-06'; D.staff = [{ id: 'a', name: 'A', team: 'other', storeId: 'x' }]; D.pay.a = { mode: 'monthly', amount: 3100 }; D.money.x = { perOrder: 20, costs: [{ name: 'Rent', amount: 62000 }] };
+  for (let i = 6; i <= 10; i++) D.days.push({ storeId: 'x', date: `2026-12-${String(i).padStart(2, '0')}`, shifts: { Morning: { done: 1, orders: 100, people: {} } } }); D = present(D, '2026-12-01', '2026-12-31');
   const p = C.profit(D, 'x', '2026-12', '2026-12-10'); near(p.income, 10000); near(p.salary, 500); near(p.costs, 500 + 10000); near(p.profit, -500); near(p.projected, -3100); near(C.payroll(D, 'x', '2026-12', '2026-12-31').net, 3100); }
 
 // 4. Rules fire, and stop when switched off
@@ -57,7 +57,7 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
 // 6. Rules from the offer letter: 9 h shift with a 1 h break is 8 working hours; professional tax from 25,000; paid leave and weekly off fill in
 { const D = base(); D.stores[0].shifts = C.DEFAULT_SHIFTS; assert.equal(C.hoursOf({ a: 'P' }, D.stores[0], 'Morning'), 8); assert.equal(C.hoursOf({ a: 'H' }, D.stores[0], 'Night'), 4);
   D.staff = [{ id: 'a', name: 'A', team: 'si', storeId: 'x', shift: 'Morning', off: 3, joined: '2026-09-24' }, { id: 'b', name: 'B', team: 'packer', storeId: 'x', shift: 'Morning' }]; D.pay.a = { mode: 'monthly', amount: 25000 }; D.pay.b = { mode: 'monthly', amount: 24999 };
-  assert.equal(C.payrollRow(D, D.staff[0], '2026-11', '2026-11-30', 0).pt, 200); assert.equal(C.payrollRow(D, D.staff[0], '2027-02', '2027-02-28', 0).pt, 300); assert.equal(C.payrollRow(D, D.staff[1], '2026-11', '2026-11-30', 0).pt, 0);
+  assert.equal(C.payrollRow(presentIn(D, '2026-11'), D.staff[0], '2026-11', '2026-11-30', 0).pt, 200); assert.equal(C.payrollRow(presentIn(D, '2027-02'), D.staff[0], '2027-02', '2027-02-28', 0).pt, 300); assert.equal(C.payrollRow(presentIn(D, '2026-11'), D.staff[1], '2026-11', '2026-11-30', 0).pt, 0);
   D.replies = [{ id: 'q', staffId: 'b', kind: 'request', status: 'yes', ts: 1, data: { type: 'leave', from: '2026-12-24', to: '2026-12-25' } }];
   assert.equal(C.firstMark(D, D.staff[0], '2026-12-23'), 'O'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-24'), 'L'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-26'), 'P'); assert.deepEqual((({ L, U }) => [L, U])(C.attendance(D, 'b', '2026-12-24', '2026-12-25')), [0, 0]);
   assert.equal(C.addMonthsTo('2026-11-30', 3), '2027-02-28'); assert.ok(C.signals({ ...D, tasks: [] }, new Date(2026, 11, 20)).some(x => x.rule === 'probation')); }

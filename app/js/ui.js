@@ -67,6 +67,12 @@ export const payDays = (m = C.payMonth(box.D.cfg, today())) => (box.D.cfg.diviso
 export const payDaysText = m => (box.D.cfg.divisor !== 'month' ? String(box.D.cfg.divisor) : m ? `${payDays(m)}, the days from ${spanText(m)}` : C.payEnd(box.D.cfg) ? `the days of the salary month, ${C.ordinal(C.payEnd(box.D.cfg) + 1)} to ${C.ordinal(C.payEnd(box.D.cfg))}` : 'the days in the month');
 // The days that wait for the muster payable, with the way to fill them in. Empty when there are none.
 export const noPayText = (id, m, link = true) => { const L = C.noPayable(box.D, id, C.paySpan(box.D.cfg, m)); return L.length ? `<p class="note" style="margin-top:14px"><b class="watch">No muster payable for ${plural(L.length, 'day')}:</b> ${C.spans(L).slice(0, 4).map(([a, b]) => (a === b ? day(a) : `${day(a)} to ${day(b)}`)).join(', ')}. Until you upload Zepto’s report for them again, they follow Zepto’s status: present is a full day, HD is half a day.${link ? ' <button class="link" data-do="nav" data-v="attup">Upload it now</button>' : ''}</p>` : ''; };
+/* Who has days without a mark in a salary list, and what is not paid because of it. Days on which most people have no mark are named once: Zepto's report of those days is not in yet. */
+export const blanks = (rows, m) => {
+  const { from, to } = C.paySpan(box.D.cfg, m), t = today(), L = C.noMarks(box.D, rows, { from, to: to < t ? to : t }), n = {}; for (const x of L) for (const d of x.days) n[d] = (n[d] || 0) + 1;
+  const most = Object.keys(n).filter(d => n[d] > 2 && n[d] * 2 > rows.length).sort(), say = D => C.spans(D).slice(0, 3).map(([a, b]) => (a === b ? day(a) : `${day(a)} to ${day(b)}`)).join(', ') + (C.spans(D).length > 3 ? ' and more' : ''), own = L.map(x => ({ ...x, days: x.days.filter(d => !most.includes(d)) })).filter(x => x.days.length).sort((a, b) => b.days.length - a.days.length);
+  return { sum: C.sum(L.map(x => x.sum)), most: most.length ? say(most) : '', own, text: own.slice(0, 4).map(x => `${x.name}, ${plural(x.days.length, 'day')}: ${say(x.days)}`).join('. ') + (own.length > 4 ? `. And ${own.length - 4} more` : '') };
+};
 export const spanText = m => { const { from, to } = C.paySpan(box.D.cfg, m); return `${day(from)} to ${day(to)} ${to.slice(0, 4)}`; };
 const spanned = () => C.payEnd(box.D.cfg) > 0;
 // `salName` is for headings and files: 'December 2026 (21 Nov to 20 Dec 2026)'.
