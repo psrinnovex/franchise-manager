@@ -108,6 +108,12 @@ def bare(r):   # no lines at all
 @made
 def general(r):   # hours that are not exactly those of the store
     P=same(crowd(12,23,leave=0)); W={'M':['8AM-5PM','9 AM - 6 PM','7:30 AM - 4:30 PM'],'E':['1PM-10PM','4 PM - 1 AM','3:30 PM - 12:30 AM'],'N':['9PM-6AM','11 PM - 8 AM','10:30 PM - 7:30 AM']}; R=[['Emp Name','Timings','Week Off']]+[[p[0],W[one(p[2])][i%3],WD[p[2].index('O')] if 'O' in p[2] else '-'] for i,p in enumerate(P)]; return P,draw(R,[200,170,90],bold=(0,),font='ari',size=13)
+@made
+def three(r):   # name, shift, weekly off, and an empty box for those without one
+    P=same(crowd(14,24,leave=0)); R=[['Name','Shift','Week Off']]+[[p[0],SH[one(p[2])],WD[p[2].index('O')] if 'O' in p[2] else ''] for p in P]; return P,draw(R,[200,110,100],fills={(0,j):HEAD for j in range(3)},bold=(0,),left=(0,))
+@made
+def nooff(r):   # name and shift timing, nobody has a weekly off
+    P=[(a,b,[one(c)]*len(c)) for a,b,c in same(crowd(12,25,leave=0))]; R=[['S.No','Employee Name','Shift Timing']]+[[i+1,p[0],TIME[one(p[2])][i%3]] for i,p in enumerate(P)]; return P,draw(R,[50,200,150],bold=(0,),left=(1,),font='ari',size=13)
 if __name__=='__main__':
     out=sys.argv[1]; os.makedirs(out,exist_ok=True); key={}
     for k in sys.argv[2:] or MADE:

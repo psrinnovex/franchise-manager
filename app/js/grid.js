@@ -143,6 +143,21 @@ export function softness({ px: { w, h }, g }, { rows, cols, first }) {
   for (let i = 1; i < cols.length; i++) { const a = cols[i - 1], b = cols[i]; for (const [p, q] of [[0.12, 0.3], [0.4, 0.6], [0.7, 0.88]]) G.push([Math.round(a + (b - a) * p), Math.round(a + (b - a) * q)]); }
   const x = one((u, v) => g[v * w + u], 0, L, bands), y = one((v, u) => g[v * w + u], 1, body.slice(1, -1).filter(v => v > R + 3 && v < h - R - 3), G); return { x: x.k, y: y.k, sx: x.s, sy: y.s };
 }
+/* The first letters of the names stand so well below each other that they can look like the left line of the table, above all when the picture is cut right at it. A real line is dark in nearly every row of points.
+   When the outer line is no real one, the nearest real one further out is taken. When there is none, it was cut off, and the edge of the picture is taken. */
+export function trueSides({ px: { w }, g: G }, g) {
+  const nc = g.cols.length - 1, top = Math.ceil(g.rows[0]), end = Math.floor(g.rows[g.rows.length - 1]), far = Math.round(g.pitch * 0.7), reach = g.pitch * 0.45;
+  const side = (at, dir) => { const back = [...Array(far)].map((_, k) => at - dir * k).filter(x => x >= 0 && x < w), dark = x => { if (x < 0 || x >= w) return 0; let n = 0; for (let y = top; y < end; y++) { let m = 0; for (const e of back) m = Math.max(m, G[y * w + e]); if (m - G[y * w + x] > 28) n++; } return n / Math.max(1, end - top); }; if (Math.max(dark(at), dark(at - 1), dark(at + 1)) >= 0.85) return at; const edge = dir < 0 ? 0 : w - 1; for (let k = 2; k <= reach; k++) if (dark(at + dir * k) >= 0.85) return at + dir * k; return Math.abs(edge - at) < reach ? edge + dir * 2 : at; };
+  const a = Math.round(g.cols[0]), b = Math.round(g.cols[nc]), l = a > 2 ? side(a, -1) : a, r = b < w - 3 ? side(b, 1) : b; if (l !== a) g.cols[0] = l; if (r !== b) g.cols[nc] = r;
+}
+/* How far into the boxes of each column the lines beside it reach: to where fewer than half of the points are as dark as the line. Words often stand close to the line on their left, and their first letter must not be cut off.
+   Gives {left, right}, in points, for each column. */
+export function lineEnds({ px, g: G }, { rows, cols, pitch }, sf) {
+  const nc = cols.length - 1, nr = rows.length - 1, most = Math.max(2, Math.min(10, sf.sx * 1.7 + pitch * 0.12)), edge = (c, way) => {
+    const x = Math.round(cols[c]), V = []; if (x < 1 || x >= px.w - 1) return 1.5; for (let r = 0; r < nr; r++) { const a = rows[r], b = rows[r + 1], o = Math.round(way > 0 ? Math.min(px.w - 1, (cols[c] + cols[Math.min(nc, c + 1)]) / 2) : Math.max(0, (cols[c] + cols[Math.max(0, c - 1)]) / 2)); for (let y = Math.round(a + (b - a) * 0.25); y < a + (b - a) * 0.8; y += 2) { const R = []; for (let e = -2; e <= most; e++) R.push(G[y * px.w + clamp(x + e * way, 0, px.w - 1)]); const N = []; for (let z = -6; z <= 6; z += 2) N.push(G[y * px.w + clamp(o + z, 0, px.w - 1)]); V.push([R, Math.max(...N)]); } }
+    const dark = V.map(([R, b]) => Math.max(...R.slice(0, 5).map(v => b - v))), pk = dark.slice().sort((p, q) => p - q)[dark.length >> 1]; if (!(pk > 12)) return Math.min(most, 2); for (let e = 1; e <= most; e++) { const n = V.filter(([R, b]) => b - R[e + 2] > pk * 0.3).length; if (n < V.length * 0.5) return e + 0.5; } return most;
+  }; return { left: Array.from({ length: nc }, (_, c) => edge(c, 1)), right: Array.from({ length: nc }, (_, c) => edge(c + 1, -1)) };
+}
 // Undoes that smear step by step (Richardson and Lucy's way).
 function unblur(a, w, h, { x: Kx, y: Ky }, turns) {
   const Rx = Kx.length >> 1, Ry = Ky.length >> 1, T = new Float32Array(w * h), smear = (x, o) => { for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { let v = 0; for (let e = -Rx; e <= Rx; e++) if (Kx[e + Rx]) v += Kx[e + Rx] * x[y * w + clamp(i + e, 0, w - 1)]; T[y * w + i] = v; } for (let i = 0; i < w; i++) for (let y = 0; y < h; y++) { let v = 0; for (let e = -Ry; e <= Ry; e++) if (Ky[e + Ry]) v += Ky[e + Ry] * T[clamp(y + e, 0, h - 1) * w + i]; o[y * w + i] = v; } };
