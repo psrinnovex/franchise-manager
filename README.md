@@ -6,7 +6,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `app/` is the app itself. `online/` holds the login screens, database rules and the joining service.
 - `online/build.sh <project url> <publishable key>` rebuilds `online/dist`; copy it over `site/`.
 - `online/db/schema.sql` is the database: tables and who may read what.
-- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes.
+- `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. Their only permission is to show alerts.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy.
 - A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
@@ -16,7 +16,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner adds a person, and the `join` service makes a Staff ID and a first password. The app shows them to the owner to copy and hand over. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql` and `010-roster-marks.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql` and `011-alerts.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` into the `join` function in Supabase. Its log then shows a `core` fingerprint, which must be the one that `make.sh` printed.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text. Before **Deploy updates**, press Ctrl+End and Ctrl+G: the position must be the length of `publish/core.js`. Then open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -127,6 +127,17 @@ Each person's page has the mobile number, copy buttons for the Staff ID and the 
 ## Help desk
 
 - Table `help`. Staff ask in their app; the store manager and owners answer. "Only the owners can see this" hides it from the manager. `test/attack4.mjs` and `test/attack5.mjs` try to break these rules.
+
+## Alerts on the phone
+- Free, and without Firebase or any other account. The browser gives each phone an address at its own company (Google, Apple, Mozilla or Microsoft), and the alert is locked so that only that phone can read it (Web Push, RFC 8030, 8188, 8291 and 8292).
+- Who is told what is decided in the database (`011-alerts.sql`). A change to a record writes rows in `alerts` and `private.sends`, and `pg_net` wakes the service `alerts`, which sends them. `pg_cron` runs `private.alerts_clock` every minute for reminders, and for anything that was not taken. Nothing is sent about what a person did themselves.
+- Staff: messages, prizes, rules, shifts, one hour before a shift, salary paid, warnings, the letter, bank details changed by someone else, answers to requests and to the help desk. Shift incharge: also a report or roster that is missing. Store managers, in the owner app: reports, rosters and help desk of their store. Owners with full control: also requests, bank and PAN changes, licences, tasks and salary day. The reminders follow the switches in Automatic checks.
+- Salary amounts, PAN and account numbers never show in an alert. `mask` in `alertwords.js` also hides them in a message that someone typed.
+- Publish the service: run `online/functions/alerts/make.sh`, then put the four files of `publish/` into the function `alerts` in Supabase, with "Verify JWT" off. It makes its keys itself at the first call and keeps them in `private.push`. Do not delete that row: every phone would have to turn alerts on again. After a change to `alertwords.js`, publish it again.
+- `alerts.js` is the part of both apps that turns alerts on, keeps the list and knows which screen a tap opens. `sw.js` shows them. It is registered once for `/owner` and once for `/staff`, so each alert comes to its own app, also when both are on one phone. Logging out ends alerts on that phone.
+- iPhone: iOS 16.4 or newer, and the app must be on the Home Screen. Android 13 and newer: the APK must be version 3.0 (code 30) or newer, because Android asks for the permission in the app's own name (`Alerts.java`, `Allow.java`). Older APKs keep working without alerts there, and say that a new one is needed.
+- New APKs: `android/build.sh owner|staff <key> <password file> <code> <name>`, put them in `online/web/` as `store-owner.apk` and `store-staff.apk`, run `online/build.sh` and copy `online/dist` over `site/`. The build reads their version numbers into `config.js`, and the apps then offer the new one to phones that need it.
+- `test/alerts.mjs` checks who is told what, and that nobody else can read or send any. `test/bells.mjs` turns alerts on in a real browser, sends them, taps them and opens every screen.
 
 ## Prizes and minimum targets
 

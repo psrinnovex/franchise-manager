@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Used for both apps: build.sh fills in the two @ marks. Shows the live Franchise Manager site full screen, using the phone's own Chrome. Asks for no permissions. -->
+<!-- Used for both apps: build.sh fills in the two @ marks. Shows the live Franchise Manager site full screen, using the phone's own Chrome. Its only permission is to show alerts, and Android asks the person first. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@PKG@">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <queries>
         <package android:name="com.android.chrome" />
         <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
@@ -27,5 +28,14 @@
                 @PATHS@
             </intent-filter>
         </activity>
+        <!-- Chrome hands the site's alerts to this, so they show under this app's name. It answers only the browser that this app opened. -->
+        <service android:name="com.pshrinnovex.franchisemanager.Alerts" android:exported="true">
+            <intent-filter>
+                <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/bell" />
+        </service>
+        <activity android:name="com.pshrinnovex.franchisemanager.Allow" android:exported="false" android:theme="@style/Clear" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
     </application>
 </manifest>
