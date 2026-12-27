@@ -75,6 +75,14 @@ export function thorValue(reads, key, shape = null) {
   const v = Number(top), most = { orders: 2000, ipp: 1500, defects: 500, defPct: 100 }[key]; return top === undefined || v > most ? { v: null, sure: false } : { v, sure };
 }
 
+/* Many readings of one number whose shapes are not clear. R: black and white, G: with all greys. shapes: what is there with less and with more ink.
+   Five have to agree, and nearly all others that have as many digits as can be seen. Such a reading always counts, also when its holes do not fit: in a soft picture the holes are what is wrong. */
+export function thorAgree(R, G, shapes, key) {
+  const S = shapes.filter(Boolean), long = (t, q) => thorFits(t.replace(/\d/g, '1'), q.map(x => ({ ...x, n: 0 })), key), fit = [...R, ...G].filter(t => /^\d+(\.\d+)?$/.test(t) && S.some(q => long(t, q))), n = v => fit.filter(t => Number(t) === v).length;
+  for (const q of S) { const y = thorValue(G, key, q); if (y.sure && n(y.v) >= 5 && n(y.v) >= fit.length * 0.75) return y; }
+  const v = fit.map(Number).sort((a, b) => n(b) - n(a))[0]; return n(v) > 3 && n(v) > fit.length / 2 ? { ...thorValue([String(v), String(v)], key), sure: false } : { v: null, sure: false };
+}
+
 /* ---------- looking at the picture ---------- */
 const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return [c, g]; };
 const grey = (g, w, h) => { const d = g.getImageData(0, 0, w, h).data, L = new Uint8Array(w * h); for (let i = 0; i < L.length; i++) L[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; return L; };
@@ -96,7 +104,7 @@ function ink(pic, size, box, word = false, least = 0.45) {
   // Ink that goes on past the edge of the box right beside the number: a part of it may be missing.
   const cut = B.some(b => b.n > big * big * 0.004 && (b.x1 >= w - 1 || b.x0 <= 0) && b.y1 > y0 && b.y0 < y1 && b.x0 - x1 < big * 1.2 && x0 - b.x1 < big * 1.2);
   const high = y1 - y0 + 1, shape = P.sort((p, q) => p.x0 - q.x0).map(b => { const bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1; if (bh < high * 0.75) return { k: bh < high * 0.35 && b.y1 > y1 - high * 0.15 && bw < high * 0.35 ? '.' : 'o' }; const o = holes(seen, w, b, high); return { k: 'd', n: o.length, y: o.length ? o[0] : 0, ...(bw > high * 0.95 ? { wide: true, many: [Math.max(2, Math.ceil(bw / (high * 0.95))), Math.max(2, Math.floor(bw / (high * 0.42)))] } : {}) }; });
-  return { L, w, bg, top, at: [a, y0, e - a + 1, high], shape, cut };
+  return { L, w, bg, top, at: [a, y0, e - a + 1, high], shape, cut, bits: P.map(b => [b.x0, b.x1]) };
 }
 // The holes of one shape: background that cannot be reached from outside it. Gives how far down each one is, 0 to 1.
 function holes(seen, w, b, high) {
@@ -147,7 +155,7 @@ export async function thorPhoto(pic, read, onStep = () => {}) {
   const named = async key => { const b = at.name && at.name[key]; if (!b) return 2; let fits = 0, other = 0; for (const from of raw === pic ? [pic] : [raw, pic]) { const said = [], k = ink(from, size, b, true), [lo, hi] = key === 'orders' ? [3.4, 5.4] : [1.5, 2.5]; if (k && k.at[2] > k.at[3] * lo && k.at[2] < k.at[3] * hi) fits = 1; if (k) for (const [high, much] of [[44, 1.5], [32, 3], [60, 3]]) { const x = text(await read(sharpUp(k, high, much), () => {}, { mode: '7' })); if (thorLabel(x, key)) return 2; said.push(plain(x)); } if (said.length && said[0].length > 2 && said.every(x => x === said[0])) other = 1; } return other ? -1 : fits; };
   const v = {}, names = {}; let done = 0;
   const odd = (await Promise.all(OWN.map(async key => {
-    const src = ink(pic, size, at[key]) ? pic : raw, k = ink(src, size, at[key]), letters = '0123456789.', one = async (c, times = 1) => { const L = (await read(c, () => {}, { mode: '7', letters })).flat().map(w => w.t).join(''); return times > 1 ? thrice(L) : L; }, look = (high, times = 1) => one(closeUp(k, high, times), times);
+    const src = ink(pic, size, at[key]) ? pic : raw, k = ink(src, size, at[key]), letters = '0123456789.', one = async (c, times = 1, mode = '7') => { const L = (await read(c, () => {}, { mode, letters })).flat().map(w => w.t).join(''); return times > 1 ? thrice(L) : L; }, look = (high, times = 1) => one(closeUp(k, high, times), times);
     const R = k ? await Promise.all([look(32), look(24), look(32, 3)]) : []; let x = thorValue(R, key, k && k.shape); if (k && !x.sure) { R.push(...(await Promise.all([look(44), look(28)]))); x = thorValue(R, key, k.shape); }
     // Digits that touch, or holes that come and go with a little less or more ink: the shapes prove little, so more readings are needed.
     const pale = k && k.shape && (ink(src, size, at[key], false, 0.3) || {}).shape, vague = k && (!k.shape || k.shape.some(q => q.many) || !pale || pale.map(q => q.k + q.n).join() !== k.shape.map(q => q.k + q.n).join());
@@ -155,11 +163,11 @@ export async function thorPhoto(pic, read, onStep = () => {}) {
     // Soft digits run together when they are made black and white, and a soft 9 closes at its open end. So they are also read with all their greys, and their shapes are looked at with less ink.
     if (k && !x.sure) {
       const G = [], S = [k.shape, pale, ...[0.6, 0.72].map(q => (ink(src, size, at[key], false, q) || {}).shape)].filter(Boolean);
-      for (const some of [[[40, 1.5], [56, 1.5], [32, 3], [48, 3]], [[64, 1.5], [80, 1.5], [72, 3]]]) {
-        G.push(...(await Promise.all(some.map(([high, much]) => one(sharpUp(k, high, much)))))); const A = [...R, ...G].filter(t => /^\d+(\.\d+)?$/.test(t));
-        // Five have to agree, and nearly all others that could be. A reading with more or fewer digits than there are shapes does not count against them.
-        const fit = A.filter(t => S.some(q => thorFits(t, q, key))); for (const q of S) { const y = thorValue(G, key, q), n = fit.filter(t => Number(t) === y.v).length; if (y.sure && n >= 5 && n >= fit.length * 0.75) { x = y; break; } if (x.v === null && y.v !== null) x = { ...y, sure: false }; }
-        if (x.sure) break; if (x.v === null) x = { ...thorValue(A.filter((t, _, L) => L.filter(q => q === t).length >= 5), key), sure: false };
+      for (const some of [[[40, 1.5], [56, 1.5], [32, 3], [48, 3]], [[64, 1.5], [80, 1.5], [72, 3]], null]) {
+        // At last digit by digit: two thin ones side by side, as in 11, are often read as one.
+        if (!some && (!k.shape || k.shape.some(q => q.many || q.k === 'o'))) break; const whole = [...R, ...G];
+        G.push(...(await Promise.all(some ? some.map(([high, much]) => one(sharpUp(k, high, much))) : [28, 36, 44, 52, 60].map(async high => (await Promise.all(k.bits.map(([a, b], i) => (k.shape[i].k === '.' ? '.' : one(closeUp({ ...k, at: [a, k.at[1], b - a + 1, k.at[3]] }, high), 1, '10'))))).join('')))));
+        const y = thorAgree(R, G, S, key); if (y.v !== null) x = { ...y, sure: y.sure && (!!some || !vague || whole.filter(t => Number(t) === y.v).length > 1) }; if (x.sure) break;
       }
     }
     if (k && k.cut) x = { ...x, sure: false };
