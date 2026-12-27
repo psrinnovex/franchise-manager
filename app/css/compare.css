@@ -72,16 +72,14 @@ label.upb{cursor:pointer}label.upb svg{width:22px;height:22px}#outcard #oread{ma
 @media(max-width:759px){.figs.flips>:last-child:nth-child(odd){grid-column:1/-1}}
 
 /* the two lists of the whole store: a name and its numbers in one line */
-.wr{display:grid;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.wt.n1 .wr{grid-template-columns:minmax(0,1fr) 104px}.wr>b{font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.wr>b small{display:block;font-weight:400;font-size:13.5px;color:var(--mut)}.wr>span{text-align:right;font-weight:600;font-size:17px;padding-right:11px}
+.wr{display:grid;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.wt.n1 .wr{grid-template-columns:minmax(0,1fr) 104px}.wt.n2 .wr{grid-template-columns:minmax(0,1fr) 84px 84px}.wr>b{font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.wr>b small{display:block;font-weight:400;font-size:13.5px;color:var(--mut)}.wr>span{text-align:right;font-weight:600;font-size:17px;padding-right:11px}
 .wr.wh{padding:0 0 6px}.wr.wh span{font-size:14.5px;color:var(--mut)}.wr.wh span:first-child{text-align:left;padding:0}.wr.ws{border-bottom:0;padding-top:10px}.wr.ws span{font-size:18px}.wr input[data-wk]{width:100%;min-width:0;height:44px;padding:0 10px;text-align:right;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:17px;font-weight:600;color:inherit}.wadd{margin-top:14px;display:grid;gap:6px;max-width:420px}
 .wls .dcard{box-shadow:none;padding:4px 0 10px;background:none}.wls+.list{margin-top:6px}
 .wl+p{margin-top:12px!important}.wr input[data-wk]::placeholder{font-size:13px;font-weight:400;color:var(--mut);opacity:1}.wnote{margin:0 0 12px}
 /* packers and putaway side by side: the two names stay on top while the list goes by */
 .dgrid>*{min-width:0}.wlt .swn{position:sticky;top:0;z-index:6;margin-bottom:4px;padding-block:8px;background:var(--page)}.wls .wlt .swn{position:static;background:none;padding-top:0}.wlt .swn button{flex:1 1 0}.wlt .swn button span,.wn span{font-weight:400;opacity:.8;margin-left:4px}.wn{font-size:19px;margin:0 0 4px}
-.wt.n3 .wr{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px;padding:10px 0}.wt.n3 .wr>b{grid-column:1/-1}.wt.n3 .wr.wh{padding:0 0 8px}.wt.n3 .wh span:first-child,.wt.n3 .ws>b+span{display:none}.wt.n3 .wr.ws{padding:14px 0 2px}.wt.n3 .ws>b{grid-column:1}
-.wt.ro.n2 .wr{grid-template-columns:minmax(0,1fr) 62px 74px}.wt.ro.n3 .wr{grid-template-columns:minmax(0,1fr) 36px 54px 60px;padding:8px 0}.wt.ro .wr>b{font-size:15px;overflow-wrap:break-word}.wt.ro.n3 .wr{column-gap:6px}#me .wlt .dcard{margin-top:0}.wt.ro.n3 .wr>b{grid-column:auto}.wt.ro.n3 .wh span:first-child,.wt.ro.n3 .ws>b+span{display:block}.wt.ro .wr>span{padding-right:0}
+.wt.ro.n2 .wr{grid-template-columns:minmax(0,1fr) 62px 74px}.wt.ro .wr>b{font-size:15px;overflow-wrap:break-word}#me .wlt .dcard{margin-top:0}.wt.ro .wr>span{padding-right:0}
 .wr.ws>b{font-size:17px}body:has(.wt input) #totop{display:none}
-@media(min-width:760px){.wt.n3 .wr{grid-template-columns:minmax(0,1fr) repeat(3,96px)!important;padding:6px 0}.wt.n3 .wr>b{grid-column:auto}.wt.n3 .wh span:first-child,.wt.n3 .ws>b+span{display:block}}
 
 /* the numbers of the reports under a name in the ranking */
 .rn{grid-column:1/-1;display:grid;gap:8px;margin-top:8px;font-weight:400}.rn.n4{grid-template-columns:repeat(4,minmax(0,1fr))}.rn.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.rn>span{background:var(--panel);border-radius:10px;padding:7px 9px;min-width:0}.rn small{display:block;font-size:13.5px;line-height:1.25;color:var(--mut)}.rn b{font-size:17px;font-weight:600}.mbig .rn{margin-top:4px}.mbig .rn small{font-size:13.5px}

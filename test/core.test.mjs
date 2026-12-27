@@ -9,9 +9,9 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   D.staff = [['a', 'packer'], ['b', 'packer'], ['c', 'si'], ['d', 'putaway']].map(([id, team]) => ({ id, name: id, team, storeId: 'x', shift: 'Morning' }));
   const sh = { done: 1, late: 9, stockCounted: 200, stockWrong: 4, people: { a: { a: 'P', items: 960, orders: 50, defects: 0 }, b: { a: 'P', items: 720, orders: 40, defects: 2 }, c: { a: 'P' }, d: { a: 'P', units: 2000, binErrors: 4, latePct: 5 } } };
   const s = C.scoreShift(D, D.stores[0], 'Morning', sh), t = C.totals(D, D.stores[0], 'Morning', sh);
-  near(s.a.total, 100, .01); near(s.b.total, (40 - 5 * 2 / 720 * 1000) + 22.5 + 24, .01);
+  near(s.a.total, 100, .01); near(s.b.total, ((22.5 + 24) / 60) * 100, .01);   // wrong items give and take nothing
   assert.equal(t.items, 1680); assert.equal(t.orders, 90); near(t.ipp, 105, .01); near(t.ontime, 90, .01); near(t.per1000, 1.19, .01); near(t.mismatch, 2, .01);
-  near(s.c.total, ((25 * (1 - 1.190476 / 8) + 15 + 20 * (0.5 + 0.8) / 2) / 60) * 100, .01);   // the incharge: defects 25, IPP 15, store 20 (on time 90 against 95, stock 2% off)
+  near(s.c.total, ((15 + 20 * (0.5 + 0.8) / 2) / 35) * 100, .01);   // the incharge: IPP 15, store 20 (on time 90 against 95, stock 2% off)
   near(s.d.total, 30 + 25 + 30, .01); }
 
 // 2. Salary by hand: 18600 a month, 31-day month, 2 absent, 1 half day, 4 h overtime, PF and ESI on
