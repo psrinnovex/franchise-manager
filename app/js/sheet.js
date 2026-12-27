@@ -148,7 +148,7 @@ const kindOf = v => {
   return h === 'latePct' && !/%|percent|pct/i.test(String(v)) ? null : h;
 };
 // Words of a photo with their places, as a table. Numbers under one another are one column, so a number that could not be read leaves an empty box and never moves the others.
-function photoRows(lines, text) {
+export function photoRows(lines, text) {
   const hs = lines.flat().map(w => w.y1 - w.y0).sort((a, b) => a - b), H = hs[hs.length >> 1] || 20, L = lines.map(ws => { const o = []; for (const w of [...ws].sort((a, b) => a.x0 - b.x0)) { const t = String(w.t).replace(/^[|_~=[\]{}(“”‘’"'`*:;,.-]+|[|_~=[\]{})“”‘’"'`*:;,.-]+$/g, ''); if (!t) continue; const p = o[o.length - 1], n = isNum(t), wide = (w.x1 - w.x0) / Math.max(1, w.y1 - w.y0);
     // Two digits read as one, such as 11 as 1, take more room than one digit: such a number is left empty.
     if (n && /^\d+$/.test(t) && wide > (t === '1' ? 0.62 : t.length * 0.85 + 0.3)) { o.push({ t: '?', n: false, x0: w.x0, x1: w.x1 }); continue; } if (p && !n && !p.n && w.x0 - p.x1 < H * 1.3 && !(kindOf(p.t) && kindOf(t) && kindOf(p.t) !== kindOf(t))) { p.t += ` ${t}`; p.x1 = w.x1; } else o.push({ t, n, x0: w.x0, x1: w.x1 }); } return o; }).filter(l => l.length);

@@ -45,4 +45,8 @@ t('an advance they already got is still taken back, and a bonus is added', () =>
 t('their own app shows the same', () => { const D = payD(i => (i === 8 ? 'A' : off(i)), { amount: 30000, pf: true }), m = C.buildFeeds(D, '2026-12-31').r.months['2026-12'].pay; assert.deepEqual([m.net, m.pf, m.pt, m.less], [30000 - 1000 - 967, 0, 0, 0]); });
 t('names, New Year and dates with no year', () => { assert.equal(C.readDate('31 Dec', '2027-01-03'), '2026-12-31'); assert.equal(C.readDate('2 Jan', '2027-01-03'), '2027-01-02'); });
 
+// A page of a PDF that is only a picture: words with their places become a table.
+const { photoRows } = await import('../app/js/sheet.js'), w = (t, x0, y0, k = 1) => ({ t, x0, y0, x1: x0 + t.length * 12 * k, y1: y0 + 20 }), head = [w('Name', 0, 0), w('Items', 200, 0), w('Orders', 320, 0), w('Wrong', 440, 0)];
+t('a scanned page: a number that was not read leaves its own box empty, and two digits read as one are not trusted', () => { const rows = photoRows([head, [w('Ravi', 0, 40), w('Kumar', 60, 40), w('1020', 200, 40), w('85', 320, 40), w('2', 440, 40)], [w('Anjali', 0, 80), w('Rao', 90, 80), w('900', 200, 80), w('3', 440, 80)], [w('Meena', 0, 120), w('Das', 80, 120), w('700', 200, 120), w('60', 320, 120), w('1', 440, 120, 2)]], ''); assert.deepEqual(rows, [['Name', 'Items', 'Orders', 'Wrong'], ['Ravi Kumar', '1020', '85', '2'], ['Anjali Rao', '900', '', '3'], ['Meena Das', '700', '60', '?']]); });
+t('a scanned page without columns: its lines are used', () => { assert.deepEqual(photoRows([], 'Orders\n1,248\nRavi Kumar 1020 85\n'), [['Orders', '1,248'], ['Ravi Kumar', '1020', '85']]); });
 console.log(`${n} checks, ALL PASS`);
