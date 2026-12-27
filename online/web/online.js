@@ -59,7 +59,7 @@ function newPassword() {
   door('lock', t('lnew'), `<form class="mform msec">${chips()}<p>${t('lnewx')}</p>${passBox(t('lnewp'), 'new-password')}<p class="merr" id="m-err" role="alert"></p><button class="mbtn">${t('lsave')}</button></form>`); pick(newPassword); eye();
   root.querySelector('form').onsubmit = async e => {
     e.preventDefault(); const b = root.querySelector('.mbtn'), password = $('#o-pass').value; if (password.length < 8) return say(t('lshort')); busy(b, true);
-    const r = await call({ do: 'password', password }); if (r.ok) return enter();
+    const r = await call({ do: 'password', password }); if (r.ok) { newHere = true; return enter(); }
     if (r.error === 'old') { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); door('lock', t('lnew'), `<section><p class="mtip" style="margin-inline:0">${t('lold')}</p><button class="mbtn" id="o-back">${t('back')}</button></section>`); $('#o-back').onclick = () => location.replace(location.pathname); return; }
     busy(b, false); say(t({ short: 'lshort' }[r.error] || 'jnet'));
   };
@@ -89,7 +89,7 @@ async function joining() {
 let offer = null, repaint = () => {}; const install = { can: () => !!offer, go: async () => { const o = offer; if (!o) return; offer = null; o.prompt(); await o.userChoice.catch(() => {}); repaint(); } };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; repaint(); }); addEventListener('appinstalled', () => { offer = null; repaint(); });
 // The activity log notes when an app is opened, logged in to or logged out of.
-let fresh1 = false, last = 0; const seen = what => { if (what === 'open' && Date.now() - last < 18e5) return; last = Date.now(); return sb.rpc('seen', { a: document.body.classList.contains('staff') ? 'staff' : 'owner', what }).then(() => {}, () => {}); };
+let fresh1 = false, newHere = false, last = 0; const seen = what => { if (what === 'open' && Date.now() - last < 18e5) return; last = Date.now(); return sb.rpc('seen', { a: document.body.classList.contains('staff') ? 'staff' : 'owner', what }).then(() => {}, () => {}); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && last) seen('open'); });
 const DROP = 'fm-logins-', forget = () => { try { Object.keys(localStorage).filter(k => k.startsWith(DROP)).forEach(k => localStorage.removeItem(k)); } catch {} };   // first passwords not yet used, kept on the phone that made them
 let alerts = null; async function logout() { if (app !== 'staff') forget(); if (alerts && alerts.state() === 'on') await Promise.race([alerts.off(), new Promise(r => setTimeout(r, 2500))]); await Promise.race([seen('out'), new Promise(r => setTimeout(r, 1500))]); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); }
@@ -112,11 +112,12 @@ async function enter() {
 /* ---------- one person's app: it can only ever fetch their own record ---------- */
 async function staff(id, who) {
   staffMode(true); seen(fresh1 ? 'in' : 'open');
-  const { me, openMe, refreshMe, openAlert } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
+  const { me, openMe, refreshMe, openAlert, wantsDetails } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
   const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
   me.logout = logout; me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
-  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic }); nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; update.start(byAlert); if (later) { const g = later; later = null; const wait = n => (n && g.v === 'ticket' && !got.tickets ? setTimeout(() => wait(n - 1), 100) : openAlert(g)); wait(30); } } else refreshMe(); };
+  let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic, view: newHere && wantsDetails() ? 'details' : 'home' });   // the first time, what is missing about the person is asked for before anything else
+    newHere = false; nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; update.start(byAlert); if (later) { const g = later; later = null; const wait = n => (n && g.v === 'ticket' && !got.tickets ? setTimeout(() => wait(n - 1), 100) : openAlert(g)); wait(30); } } else refreshMe(); };
   alerts = me.alerts = phoneAlerts({ sb, call, app: 'staff', uid, lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }); alerts.open = openAlert; alerts.start();
   const update = me.update = appUpdate({ app: 'staff', lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }), byAlert = !!later;
   // At the start of a new week or month, or after an update of the app, the record is worked out again.

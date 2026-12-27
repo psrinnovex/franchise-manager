@@ -1,4 +1,4 @@
-// The store report: what Zepto gives once a day for the whole store. It has two screens, beside the report of one shift. Tap or swipe to go from one to the other.
+// The store report: what Zepto gives once a day for the whole store. It has two screens. Tap or swipe to go from one to the other.
 //   Whole store: the two lists with everyone in them (packers: IPP and orders, putaway: quantity), read from photos or files.
 //   Store metrics: the numbers of the day, such as orders, RTO, losses and Zepto's Outbound screen. Its photos fill up to 7 days at once.
 // Both are one record of the day. A save takes along what is not saved on the other screen, so nothing typed is left behind.
@@ -6,12 +6,12 @@
 import * as C from './core.js';
 import { box, saveDay, saveCfg, newId, hasDays } from './data.js';
 import { tr } from './lang.js';
-import { dayBoxes, dayStrip, showDay, lossText, soldText, readNums, plain, showZero, wholeLists, wholeParts, wholeLabel, ratesText, joinWhole } from './daybox.js';
+import { dayBoxes, dayStrip, showDay, lossText, soldText, readNums, plain, showZero, wholeLists, wholeParts, listAt, wholeLabel, joinWhole } from './daybox.js';
 import { intake, readKeys } from './intake.js';
 import { addOutbound, outDays, outNums, outOdd, outDiff, outFix, outDrop, outFiles, proofNow, goodNum, outCheck, numName } from './outbound.js';
 import { strip, fill, ACCEPT } from './proof.js';
-import { enter, sideways, swipeTip } from './kit.js';
-import { A, ui, esc, n0, n1, inr, dayName, ic, plural, stores, close, form, confirm, render, save, toast, now, today, $, opt, hint, notHere } from './ui.js';
+import { enter, sideways, swipeTip, reveal, tabs, setPlace } from './kit.js';
+import { A, V, ui, esc, n0, n1, inr, dayName, ic, plural, stores, close, form, confirm, render, save, toast, now, today, $, opt, hint, notHere } from './ui.js';
 
 const T = (k, v) => tr(0, k, v), R = () => ui.rep, st = () => C.storeOf(box.D, R().storeId), rec = () => C.storeRep(box.D, R().storeId, R().date), lastDay = () => (C.dayReady(today(), now()) ? today() : C.addDays(today(), -1));
 const proofsOf = d => ((box.D.days.find(q => q.storeId === R().storeId && q.date === d) || {}).proof || {})[C.STORE] || [], proofs = () => proofsOf(R().date), where = () => ({ store: R().storeId, date: R().date, slot: C.STORE });
@@ -20,7 +20,7 @@ const filled = n => Object.values(n || {}).some(v => v !== null && v !== ''), li
 /* ---------- the day on the screen ----------
    R().day: the numbers, R().ppl and R().rest: the two lists, each with its own mark of what is not saved (dayDirty, listDirty). What someone else saves meanwhile is taken over as long as nothing is typed in that part. */
 export function openDay() {
-  const r = R(); if (!st() || st().active === false) r.storeId = (ui.store !== 'all' && C.storeOf(box.D, ui.store) ? ui.store : (stores()[0] || {}).id) || '';
+  const r = R(); r.shift = C.STORE; if (!st() || st().active === false) r.storeId = (ui.store !== 'all' && C.storeOf(box.D, ui.store) ? ui.store : (stores()[0] || {}).id) || '';
   if (!r.date || r.date > lastDay()) r.date = lastDay(); const s = rec(), n = (s && s.done && s.n) || {}, w = C.wholeOf(box.D, st(), r.date), k = `${r.storeId}|${r.date}`, nb = JSON.stringify(n), lb = JSON.stringify(w ? [w.people, w.rest] : []), other = r.dayKey !== k || !r.day;
   if (other) Object.assign(r, { dayKey: k, dayDirty: false, listDirty: false, wsaid: '' });
   if (other || (!r.listDirty && r.listBase !== lb)) Object.assign(r, { listBase: lb, ppl: w ? { ...w.people } : {}, rest: w ? w.rest : [], wread: [], wodd: [], wwarn: [] });
@@ -38,23 +38,20 @@ const theDays = () => outDays(R().outb, d => d <= lastDay() && hasDays(d) === tr
 const lost = () => R().listDirty || (R().dayDirty && !R().outOnly);
 export const unsaved = () => !!(R().dayDirty || R().listDirty || (R().outb && st() && others().length));
 // The people of the store who can be in the lists, and anyone who is in them already.
-const crew = () => box.D.staff.filter(p => p.storeId === R().storeId && !C.isSupport(p) && (p.active !== false || R().ppl[p.id])), lists = () => ({ people: R().ppl, rest: R().rest }), rates = () => C.shiftRates(box.D, st(), R().date);
+const crew = () => box.D.staff.filter(p => p.storeId === R().storeId && !C.isSupport(p) && (p.active !== false || R().ppl[p.id])), lists = () => ({ people: R().ppl, rest: R().rest });
 
-/* ---------- the three parts of Report ---------- */
-const KINDS = [['', 'dshift'], ['1', 'dwhole'], ['m', 'dmet']], part = () => (C.isStore(R().shift) ? (R().met ? 'm' : '1') : '');
-export const kindTabs = (at = '') => `<div class="cseg k3" role="group" aria-label="Report">${KINDS.map(([v, k]) => `<button data-do="repkind" data-v="${v}" aria-pressed="${v === at}">${T(k)}</button>`).join('')}</div>${swipeTip(T('swh'))}`;
+/* ---------- the two parts of Report ---------- */
+const KINDS = [['1', 'dwhole'], ['m', 'dmet']], part = () => (R().met ? 'm' : '1');
+const kindTabs = at => `<div class="cseg" role="group" aria-label="Report">${KINDS.map(([v, k]) => `<button data-do="repkind" data-v="${v}" aria-pressed="${v === at}">${T(k)}</button>`).join('')}</div>${swipeTip(T('swh'))}`;
 // Every part keeps what is typed in it, so nothing is lost by looking at another one.
-export function openPart(v) {
-  const r = R(), was = part(), i = x => KINDS.findIndex(k => k[0] === x), to = k => { const [a, d] = String(k || '').split('|'); if (a && d) { r.storeId = a; r.date = d; } }; if (v === was || i(v) < 0) return; r.met = v === 'm';
-  if (v && !was) { r.back = r.shift; r.shift = C.STORE; if (r.dayDirty || r.listDirty) to(r.dayKey); if (!r.date || r.date > lastDay()) r.date = lastDay(); }
-  if (!v) { r.shift = r.back || (st() ? C.shiftsOf(st())[0].name : ''); if (r.dirty && r.key) { to(r.key); r.shift = r.key.split('|')[2]; } }
-  render(true); scrollTo(0, 0); enter($('#view .sidew'), i(v) < i(was));
+function openPart(v) {
+  const was = part(), i = x => KINDS.findIndex(k => k[0] === x); if (v === was || i(v) < 0) return; R().met = v === 'm'; render(true); scrollTo(0, 0); enter($('#view .sidew'), i(v) < i(was));
 }
-A.repkind = el => openPart(el.dataset.v || '');
+A.repkind = el => openPart(el.dataset.v || '1');
 sideways(el => (ui.view === 'report' && !box.view && el.closest('#view') ? $('#view .sidew') : null), (step, look) => { const k = KINDS[KINDS.findIndex(x => x[0] === part()) + step]; if (k && !look) openPart(k[0]); return !!k; });
 
 /* ---------- the screens ---------- */
-export const dayView = () => { openDay(); return R().met ? metView() : listView(); };
+V.report = () => { if (!stores().length) return '<div class="wrap"><section class="sec"><h1>Store report</h1><p class="mut" style="margin-top:8px">Add a store first.</p></section></div>'; openDay(); return R().met ? metView() : listView(); };
 const top = (title, ok) => `<div class="wrap sidew"><section class="sec"><div class="head"><h1>${title}</h1>${ok ? `<span class="tag good" id="savedtag">${ic('ok')} Saved</span>` : ''}</div>${kindTabs(part())}`, shop = () => (stores().length > 1 ? `<label class="f w">Store<select class="in" id="r-store" data-ch="dstoreset">${stores().map(x => opt(x.id, x.name, R().storeId)).join('')}</select></label>` : ''), dateBox = () => `<input type="date" id="r-date" data-ch="ddateset" aria-label="Date" value="${R().date}" max="${lastDay()}" data-req>`;
 // Who sent the report, and the owner's check. It is one check for both screens, so each says what else is in it.
 function sentNote() {
@@ -72,7 +69,7 @@ function listView() {
   <div class="card" style="margin-top:16px"><h2 class="h2s">${T('wtitle')}${hint(T('wwhy'))}</h2><div id="wparts">${wholeParts(r.ppl, r.rest, T, ic)}</div>
   <div class="up2"><label tabindex="0"><span class="ic1 g">${ic('list')}</span><b>Excel or CSV</b><input type="file" id="wfile" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple data-ch="wholeup" hidden></label><label tabindex="0"><span class="ic1 b">${ic('photo')}</span><b>Photo or screenshot</b><input type="file" id="wphoto" accept="image/*" multiple data-ch="wholeup" hidden></label></div>
   <p class="mut sm" id="reading" role="status">${esc(r.wsaid || T('whint'))}</p>${(r.wwarn || []).map(w => `<p class="note bad"><b class="fix">Look here:</b> ${esc(w)}</p>`).join('')}<div id="wodd">${oddOnes()}</div></div>
-  <div class="dgrid">${wholeLists({ ...lists(), ppl: r.ppl, staff: crew(), rates: rates(), min: box.D.cfg.minUtil, t: T, read: r.wread, odd: r.wodd })}</div>
+  <div class="dgrid">${wholeLists({ tabs, ...lists(), ppl: r.ppl, staff: crew(), t: T, read: r.wread, odd: r.wodd })}</div>
   <button class="nextp" id="tomet" data-do="repkind" data-v="m"><span class="ic1 v">${ic('gauge')}</span><span><b>${T('dmet')}</b><br><span class="mut sm">${r.outb && n ? `${plural(n, 'day')} from the photos ${n === 1 ? 'waits' : 'wait'} there` : numsIn(s) ? 'Saved for this day' : `${T('dmetx')}. Not added yet`}</span></span>${ic('next')}</button>
   ${proofCard()}${s && s.done && box.admin && !box.view && (listsIn(s) || !numsIn(s)) ? `<button class="link fix" data-do="daydel" style="margin-top:14px">${numsIn(s) ? 'Remove the lists of this day' : 'Remove this store report'}</button>` : ''}${foot()}`;
 }
@@ -96,7 +93,7 @@ const nx = v => C.num(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 // Only the days are drawn again, so a box that is being typed in stays.
 const outAgain = () => { const e = $('#outdays'); if (e) { e.innerHTML = daysPart(); showDay(e); } bar(); };
 const oddOnes = () => { const L = R().wodd || []; return !L.length ? '' : `<div class="gap odd"><b>${plural(L.length, 'number')} not clear in the photo</b><p>Look at the photo and check ${L.length === 1 ? 'it' : 'each one'}. The mark goes when you open the box.</p><div class="gapc">${L.slice(0, 8).map(k => { const i = k.lastIndexOf('.'), id = k.slice(0, i), q = k.slice(i + 1); return `<button data-do="gapto" data-to="w-${esc(id)}-${q}">${esc((C.staffOf(box.D, id) || {}).name || '')}: ${wholeLabel(q, T)}</button>`; }).join('')}${L.length > 8 ? `<span>and ${L.length - 8} more</span>` : ''}</div></div>`; };
-export const dayAfter = () => { fill($('#view'), box.cloud && box.cloud.proof); showDay($('#outdays')); };
+V.after.report = () => { fill($('#view'), box.cloud && box.cloud.proof); showDay($('#outdays')); };
 /* ---------- the bar at the bottom: what is there, and one button that saves it ---------- */
 const ready = () => [...(R().met ? others() : []), ...(R().dayDirty || !R().met ? [R().date] : [])], saveText = () => (ready().length > 1 ? `Save all ${ready().length} days` : 'Save');
 function liveText() {
@@ -107,7 +104,7 @@ function liveText() {
 }
 const bar = () => { const l = $('#live'), b = $('.save [data-do=saveday]'), tag = $('#savedtag'); if (l) l.innerHTML = liveText(); if (b) b.textContent = saveText(); if (tag && (R().met ? R().dayDirty : R().listDirty)) tag.remove(); };
 A.tocheck = () => { const e = $('#outodd'); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
-const soldNow = () => { const e = $('[data-sold]'); if (e) e.textContent = soldText(R().day, C.wholeSum(lists()).orders); }, inStore = () => ui.view === 'report' && C.isStore(R().shift) && !!R().day;
+const soldNow = () => { const e = $('[data-sold]'); if (e) e.textContent = soldText(R().day, C.wholeSum(lists()).orders); }, inStore = () => ui.view === 'report' && !!R().day;
 
 /* ---------- typing ---------- */
 document.addEventListener('input', e => {
@@ -132,20 +129,20 @@ A.outclear = () => confirm('Forget what was read from the photos and files? What
 const osay = m => { R().osaid = m; const e = $('#oread'); if (e) e.textContent = m; };
 document.addEventListener('focusout', e => { if (ui.view === 'report' && e.target.dataset && e.target.dataset.wk) seen(e.target); });
 const seen = el => { if (!el.classList.contains('odd')) return; el.classList.remove('odd'); const k = `${el.closest('[data-wp]').dataset.wp}.${el.dataset.wk}`; R().wodd = R().wodd.filter(x => x !== k); $('#wodd').innerHTML = oddOnes(); };
-function drawn() { const w = C.wholeSum(lists()); $('#wparts').innerHTML = wholeParts(R().ppl, R().rest, T, ic); for (const k of ['orders', 'units']) { const e = $(`[data-ws="${k}"]`); if (e) e.textContent = n0(w[k] || 0); } const l = $('[data-wleft]'); if (l) l.innerHTML = ratesText(R().ppl, rates(), crew(), T, box.D.cfg.minUtil); bar(); }
+function drawn() { const w = C.wholeSum(lists()); $('#wparts').innerHTML = wholeParts(R().ppl, R().rest, T, ic); for (const k of ['orders', 'units']) { const e = $(`[data-ws="${k}"]`); if (e) e.textContent = n0(w[k] || 0); } bar(); }
 A.wadd = el => { const id = el.value; if (!id) return; R().ppl[id] = { ...(R().ppl[id] || {}), ...(el.dataset.wadd === 'packer' ? { ipp: '', orders: '' } : { units: '' }) }; listed(); render(true); const e = $(`#w-${CSS.escape(id)}-${el.dataset.wadd === 'packer' ? 'ipp' : 'units'}`); if (e) { e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); } };
 
 /* ---------- photos and files ----------
    Each screen has its own button, but either one takes everything: the lists go to Whole store, the Outbound screen to Store metrics, and the screen that got something opens. */
 A.wholeup = async el => {
   const files = [...el.files], r = R(), key = r.dayKey, w0 = where(), low = el.id !== 'wfile' && el.id !== 'wphoto'; el.value = ''; if (!files.length || r.wbusy) return; const say = m => { if (low) return osay(m); r.wsaid = m; const e = $('#reading'); if (e) e.textContent = m; }; r.wbusy = true;
-  const now2 = C.wholeSum(lists()), x = await intake(files, { list: crew().filter(p => p.active !== false), whole: true, own: box.D.cfg.dayMore || [], store: { mine: namesOf(st()), others: stores().filter(s => s.id !== r.storeId).map(s => [s.name, namesOf(s)]) }, step: say, got: { packer: now2.packers > 0, putaway: now2.putters > 0, wantPut: true } }).finally(() => { r.wbusy = false; }), days = x.days || [];
+  const now2 = C.wholeSum(lists()), x = await intake(files, { list: crew().filter(p => p.active !== false), own: box.D.cfg.dayMore || [], store: { mine: namesOf(st()), others: stores().filter(s => s.id !== r.storeId).map(s => [s.name, namesOf(s)]) }, step: say, got: { packer: now2.packers > 0, putaway: now2.putters > 0 } }).finally(() => { r.wbusy = false; }), days = x.days || [];
   // Proof of the day on the screen. Photos and files without this day are not proof for it.
   const mine = proofNow(files, x, w0.date); if (mine.length && box.cloud && box.cloud.proof) { const p = await box.cloud.proof.add(mine, w0, (i, n) => say(`Sending proof ${i} of ${n}`)); if (p.error) toast(BAD[p.error] || 'The proof did not send. Check your internet and add it again.', true); }
   if (key.split('|')[0] !== r.storeId) return; if (days.length) { r.outb = addOutbound(r.outb, days.map(m => ({ ...m, f: m.of || files[m.file] })), Object.fromEntries([...new Set(days.flatMap(m => Object.keys(m.days)))].map(d => [d, numsOf(d).orders])), box.D.cfg); if (r.day) fromOut(); }
   const got = Object.keys(x.kinds || {}).length > 0; if (r.dayKey !== key) { if (days.length) render(true); return; }
   if (x.error) { say(x.error); if (!low) r.wwarn = []; return render(true); }
-  if (got) { const j = joinWhole(lists(), x, x.kinds), had = new Set(r.wread), now1 = readKeys(x); Object.assign(r, { ppl: j.people, rest: j.rest, wread: [...new Set([...had, ...now1])], wodd: [...new Set([...r.wodd.filter(k => !now1.includes(k)), ...(x.odd || [])])] }); listed(); }
+  if (got) { const j = joinWhole(lists(), x, x.kinds), had = new Set(r.wread), now1 = readKeys(x); Object.assign(r, { ppl: j.people, rest: j.rest, wread: [...new Set([...had, ...now1])], wodd: [...new Set([...r.wodd.filter(k => !now1.includes(k)), ...(x.odd || [])])] }); listed(); if (x.kinds.packer || x.kinds.putaway) setPlace('wlist', listAt(x.kinds)); }
   r.wwarn = x.warn || []; const said = `${x.said} ${days.length && days.every(m => m.loss) && !got ? T('lcheck') : 'Compare with the photo, then save.'}`; if (days.length || low) r.osaid = days.length ? said : ''; if (got || !low) r.wsaid = got ? said : days.length ? '' : x.said;
   const here = inStore(), to = got && days.length ? part() : days.length ? 'm' : got ? '1' : part(); if (here && to !== part()) openPart(to); else render(true); if (!here) return;
   const g = to === 'm' ? $('#oread') : $('.note.bad') || $('.gap.odd') || $('#reading'); if (g) g.scrollIntoView({ block: to === 'm' ? 'start' : 'center', behavior: 'smooth' });
@@ -155,6 +152,8 @@ const BAD = { file: 'That kind of file cannot be added. Use a photo, PDF, Excel 
 const leave = next => { const f = () => { R().day = null; next(); render(true); }; if (lost()) { confirm(`You have ${R().dayDirty && !R().outOnly ? 'numbers' : 'lists'} here that are not saved. Leave without saving?`, 'Leave', f); render(true); } else f(); };
 A.dstoreset = el => { const v = el.value; leave(() => { R().storeId = v; R().outb = null; R().osaid = ''; }); };
 A.ddateset = el => { const v = el.value; if (v && v <= lastDay()) leave(() => { R().date = v; }); else { toast('The store report comes after the day ends', true); render(true); } };
+// Opens the box of a number that was not clear.
+A.gapto = el => { const e = document.getElementById(el.dataset.to); if (!e) return; reveal(e); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); };
 A.dayok = () => save(() => saveDay(R().storeId, R().date, { shifts: { [C.STORE]: { ok: Date.now() } } }), 'Checked').then(() => render(true));
 A.dayproof = async el => { const f = [...el.files]; el.value = ''; if (!f.length) return; const r = await box.cloud.proof.add(f, where(), (i, n) => toast(`Sending proof ${i} of ${n}`)); if (r.error) toast(BAD[r.error] || 'The proof did not send. Check your internet and add it again.', true); else toast('Proof added'); render(true); };
 
