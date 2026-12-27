@@ -107,6 +107,35 @@ export function shiftTable(rows, opt) {
   const R = cellsOfTable(rows), heads = dayHeads(R, opt.week), A = readRows(R, { ...opt, heads }), V = heads.length ? cellVotes(R, opt.shifts) : A.votes, L = heads.length ? readDays(A.rows, R, heads, opt.shifts, opt.slot || mostSaid(V)) : A.rows;
   return tidy(L, { says: mostSaid(V), week: (heads[0] || {}).week || '', days: heads.length > 0 });
 }
+/* Names below the name of their shift: Morning, Evening and Night side by side with the people under each, or one shift after the other down the sheet. Null when it is no such sheet.
+   T: rows of boxes, each box is a list of its readings: one for a file, several for a photo. A title counts when two readings of a photo say it and none says another one. Below a title that is not clear nobody gets a shift: they are asked. */
+const YEARS = '2026-01-05', plainOf = t => low(t).replace(/\b\d+ ?(am|pm)?\b|\b(am|pm|to|people|persons?|staff|team)\b/g, ' ').replace(/\s+/g, ' ').trim();
+export function titleOf(t, shifts) { const s = shiftSaid(t, shifts), k = plainOf(t); return s && (!k || k.split(' ').every(w => w.length < 3 || HEAD.test(w) || shifts.some(x => low(x.name).split(' ').includes(w)))) ? s : null; }
+// Words that could be a title nobody can read: like Shift or the name of one, or with hours.
+const titleish = (t, shifts) => /\d ?[ap]\.?m|\(.*\d.*\)|\d{1,2}[:.]\d\d/i.test(t) || low(t).split(' ').some(w => w.length > 3 && ['shift', ...shifts.map(s => low(s.name))].some(x => near(w, x) >= 0.6));
+export function underTitles(T, opt) {
+  const { shifts } = opt, out = [], nc = Math.max(0, ...T.map(r => r.length)), photo = T.some(r => r.some(L => L.length > 1)); if (!nc || T.some(r => r.filter(L => L[0] && headOf(L[0], YEARS)).length >= 3)) return null;
+  const box = L => {
+    const W = L.filter(t => letters(t) >= 2 || /\d ?[ap]m/i.test(t)); if (!W.length) return null; const need = photo ? 2 : 1, S = W.map(t => titleOf(t, shifts)), said = [...new Set(S.filter(Boolean))]; if (said.length) return said.length === 1 && S.filter(Boolean).length >= need ? { title: said[0] } : { dim: true };
+    const P = W.flatMap(t => readRows([{ y: 0, tall: 0.4, cells: [{ t, v: t, x0: 0, x1: 0.5 }] }], opt).rows), F = P.filter(p => p.s), ids = [...new Set(F.map(p => p.s.id))]; if (ids.length === 1 && F.length >= need) return { p: F[0] }; if (ids.length > 1) return { p: { ...F[0], s: null, guess: null } };
+    if (W.some(t => titleish(t, shifts))) return { dim: true }; if (F.length) return { p: { ...F[0], s: null, guess: F[0].s } }; if (W.every(t => isHead(t) || isRole(t) || offText(t))) return null; const same = W.filter(t => low(t) === low(W[0])).length; return P.length && P[0].skip ? { p: P[0] } : P.length && same >= Math.max(need, W.length * 0.5) ? { p: P[0] } : { dim: photo };
+  };
+  let at = Array(nc).fill(''), any = false, dark = false;
+  for (const r of T) {
+    const B = Array.from({ length: nc }, (_, c) => box(r[c] || [])), who = B.some(b => b && b.p), t = B.filter(b => b && b.title), odd = B.some(b => b && b.dim);
+    if (t.length && !who) { any = true; if (t.length === 1 && !odd) at = Array(nc).fill(t[0].title); else { let last = ''; at = B.map(b => (b && b.title ? (last = b.title) : b && b.dim ? (last = '') : photo ? '' : last)); } continue; }
+    // A line with nobody in it that cannot be read may be the title of the next shift.
+    if (odd && !who) { if (any || out.length) dark = true; at = Array(nc).fill(''); continue; }
+    B.forEach((b, c) => { if (b && b.p) out.push({ ...b.p, shift: at[c] }); });
+  }
+  if (!any) return null; const F = out.filter(p => p.s), by = {}; for (const p of F) (by[p.s.id] ||= new Set()).add(p.shift); const N = new Set(F.map(p => p.shift)); if (F.length < 2 || (N.size < 2 && !dark) || (N.size === 2 && N.has('') && !photo)) return null;
+  const res = tidy(out, { says: '', week: '', days: false, dates: [], gaps: [], codes: [] }); for (const p of res.rows) if (!p.shift || (by[p.id] && by[p.id].size > 1)) { p.shift = ''; p.lost = true; } return res;
+}
+/* A photo where one title was read: does it hold for everyone in it? Not when people stand above it, when two shifts are titles, or when there is a line or a gap between the people where another title may be that could not be read. R: the lines of a photo. */
+export function oneTitle(R, opt) {
+  const K = R.map(r => { const T = r.cells.map(c => titleOf(c.t, opt.shifts)), t = T.find(Boolean); if (t && r.cells.every((c, i) => T[i] || isHead(c.t))) return { y: r.y, t }; return readRows([r], opt).rows.some(p => p.s) ? { y: r.y, p: true } : { y: r.y, dim: r.cells.some(c => titleish(c.t, opt.shifts)) }; }), W = K.filter(k => k.t), P = K.filter(k => k.p);
+  if (!W.length || P.length < 2) return true; if (new Set(W.map(k => k.t)).size > 1 || P.some(k => k.y < W[0].y)) return false; const Y = P.map(k => k.y).sort((a, b) => a - b), D = Y.slice(1).map((y, i) => y - Y[i]).sort((a, b) => a - b), step = D[D.length >> 2]; return !K.some(k => k.dim && k.y > Y[0] && k.y < Y[Y.length - 1]) && !(P.length > 3 && D[D.length - 1] > step * 1.7);
+}
 // read(options) gives the words of the photo. It is read again, in another way, only when something was not clear.
 export async function shiftPhoto(read, opt, step = () => {}) {
   const first = await read({ wide: 1400, plain: true }, p => step(p * 0.4)), R1 = cellsOfPhoto(first), heads = dayHeads(R1, opt.week), A1 = readRows(R1, { ...opt, heads }), V = [...A1.votes], all = [A1.rows]; let days = null, rows, week = (heads[0] || {}).week;
