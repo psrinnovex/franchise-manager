@@ -467,7 +467,7 @@ const cfgShift = (D, date) => (date < POINTS_FROM ? D.cfg.rankBy === 'shift' : D
 export const GOALS = { packer: [['ipp', 'least'], ['orders', 'sum'], ['items', 'sum'], ['wrong', 'most']], putaway: [['units', 'sum'], ['bin', 'most'], ['late', 'most']], si: [['ipp', 'least'], ['ontime', 'least'], ['wrong', 'most'], ['stock', 'most']] };
 // What a target can be set on: the numbers that are in Zepto's reports. The packers' list has IPP and orders, the putaway list only the quantity. For an incharge: the IPP of their packers.
 export const ASK = { packer: ['ipp', 'orders'], putaway: ['units'], si: ['ipp'] };
-/* From the week of 21 December 2026 only those count. An older target in wrong items for each 1,000 is the same limit in % : 5 in 1,000 is 0.5%.
+/* From the week of 21 December 2026 only those count.
    Weeks before that keep what was asked then, but a number that the reports of the week do not have cannot be reached or missed, so it did not count. */
 const WEEK_SHIFTS = 6;   // a week with its weekly off
 export const ASK_FROM = '2026-12-21', NOT_IN = ['orders', 'items', 'wrong', 'ontime', 'stock', 'bin', 'late'];

@@ -136,6 +136,10 @@ const teamNow = () => { const e = root.querySelector('#own-list'), s = SD.sheet;
 const teamDiff = (s, name, pick) => (L => (L.length ? `<li>${t('owndiffq', { x: esc(L.slice(0, 5).map(x => x.name).join(', ')) + (L.length > 5 ? ` +${L.length - 5}` : '') })}</li>` : ''))(C.ownDiffs(s.own, name, pick));
 /* ---------- the minimum target: how far this person is ---------- */
 const GN = { orders: 'c_orders', items: 'c_items', units: 'c_units', ipp: 'k_ipp', wrong: 'k_per1000', bin: 'g_bin', late: 'c_latePct', ontime: 'k_ontime', stock: 'g_stock' }, nf = v => (Math.round(v * 100) / 100).toLocaleString('en-IN');
+// A record that was made before the update can still name what is no longer counted (Shift %, wrong items). It is left out until the new record is there.
+const GONE = ['def', 'util', 'Defect % limit', 'Low defects', 'Low shift defects', 'Shift well used', 'Packers within the defect limit'], less = L => (Array.isArray(L) ? L.filter(x => !GONE.includes(x[0])) : L);
+export const oldFeed = f => !!f && [...((f.target || {}).list || []), ...(f.week || []).flatMap(w => [...((w || {}).goal || []), ...((w || {}).nums || []), ...((w || {}).parts || [])])].some(x => GONE.includes(x[0]));
+export const tidyFeed = f => (!oldFeed(f) ? f : { ...f, ...(f.target ? { target: { ...f.target, list: less(f.target.list) } } : {}), week: f.week.map(w => (w ? { ...w, ...(w.goal ? { goal: less(w.goal) } : {}), ...(w.nums ? { nums: less(w.nums) } : {}), ...(w.parts ? { parts: less(w.parts) } : {}) } : w)) });
 const goalsOf = i => { const f = me.feed, w = f.week[i] || {}; return w.goal || (!i && f.target ? f.target.list.map(([k, need, kind]) => [k, kind === 'sum' ? 0 : null, need, kind === 'most' ? 1 : 0, kind]) : null); };
 const daysLeft = () => 7 - ((new Date().getDay() + 6) % 7);
 const leftText = i => { const g = (goalsOf(i) || []).find(x => !x[3] && x[4] === 'sum'); return g && (!me.feed.target || me.feed.target.by !== 'shift') ? `${nf(g[2] - g[1])} ${t(GN[g[0]]).toLowerCase()}` : ''; };
@@ -409,7 +413,7 @@ const soldNow = () => { const e = root.querySelector('[data-sold]'); if (e) e.te
 function typed(el) {
   if (el.dataset.own) { SH.v[el.dataset.own] = el.value; return shSeen(el); }
   if (el.dataset.wk) { const id = el.closest('[data-wp]').dataset.wp; SD.ppl[id] = { ...(SD.ppl[id] || {}), [el.dataset.wk]: el.value }; SD.dirty = SD.hand = true; wSeen(el); el.classList.remove('read'); const w = C.wholeSum({ people: SD.ppl, rest: SD.rest }), p = root.querySelector('#w-parts'); if (p) p.innerHTML = wholeParts(SD.ppl, SD.rest, t, ic); for (const k of ['orders', 'units']) { const e = root.querySelector(`[data-ws="${k}"]`); if (e) e.textContent = C.num(w[k]).toLocaleString('en-IN'); } const o = root.querySelector('#dn-orders'); if (o) o.placeholder = w.orders ?? ''; soldNow(); return teamNow(); }
-  if (el.dataset.dn) { const k = el.dataset.dn; SD.n[k] = el.value; SD.dirty = true; clean(el); if (inOut(SD.date)) { const v = plain({ v: el.value }).v; outFix(SD.out, SD.date, k, v === '' ? null : C.has(v) ? Number(v) : v); resend(SD.date); } else SD.hand = true; outAgain(); soldNow(); const d = root.querySelector('[data-dsum]'); if (d) d.textContent = lossText(plain(SD.n), t); }
+  if (el.dataset.dn) { const k = el.dataset.dn; SD.n[k] = el.value; SD.dirty = true; clean(el); if (inOut(SD.date)) { const v = plain({ v: el.value }).v; outFix(SD.out, SD.date, k, v === '' ? null : C.has(v) ? C.kept(k, Number(v)) : v); resend(SD.date); } else SD.hand = true; outAgain(); soldNow(); const d = root.querySelector('[data-dsum]'); if (d) d.textContent = lossText(plain(SD.n), t); }
 }
 const path = () => S.ink.map(s => 'M' + s.map(p => p.join(' ')).join('L')).join('');
 
