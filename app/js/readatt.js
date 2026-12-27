@@ -16,7 +16,7 @@ const HEAD = [
 export const headOf = v => (typeof v === 'number' ? null : (HEAD.find(([, re]) => re.test(low(v))) || [null])[0]);
 // '7.53', 7.53 and '07:32' are all hours. Empty means nobody measured them.
 export function hoursOf(v) { if (v === null || v === undefined || String(v).trim() === '') return null; const m = String(v).trim().match(/^(\d{1,2}):(\d{2})(:\d{2})?$/); if (m) return Math.round((Number(m[1]) + Number(m[2]) / 60) * 100) / 100; return C.has(v) && C.num(v) >= 0 && C.num(v) <= 24 ? Math.round(C.num(v) * 100) / 100 : null; }
-// DH_ people are on Zepto's own roll and FLEX people come for a few hours. The franchise does not pay them.
+// DH_ people are on Zepto's own roll and FLEX people come for a few hours. The franchise does not pay them a salary. Only a shift incharge who is in the app as paid by Zepto is read from there.
 export const zeptoOwn = role => /^(dh|flex)([ _-]|$)/i.test(String(role ?? '').trim());
 
 export function readAtt(rows, today) {
@@ -37,7 +37,7 @@ export function readAtt(rows, today) {
 /* Puts the rows beside the people of one store. `who` = {row key: staff id} chosen by hand, `only` = the store in the file.
    people: [{s, code, joined, was, early, days: {date: {a, p, h, w, z}}, n}], extra: people who are not in the app, own: how many are on Zepto's roll. */
 export function planAtt(D, st, R, { today, only = '', who = {} } = {}) {
-  const staff = D.staff.filter(s => s.storeId === st.id), rows = R.rows.filter(r => r.d <= today && (!only || r.store === only)), mine = rows.filter(r => !zeptoOwn(r.role)), G = new Map();
+  const staff = D.staff.filter(s => s.storeId === st.id), rows = R.rows.filter(r => r.d <= today && (!only || r.store === only)), zp = staff.filter(s => s.active !== false && C.zeptoPaid(s)), ours = r => zp.some(s => (r.code && String(s.code || '').trim().toLowerCase() === r.code.toLowerCase()) || key(s.name) === key(r.name)), mine = rows.filter(r => !zeptoOwn(r.role) || ours(r)), G = new Map();
   for (const r of mine) { const k = (r.code || key(r.name)).toLowerCase(); (G.get(k) || G.set(k, { k, name: r.name, code: r.code, rows: [] }).get(k)).rows.push(r); }
   const L = [...G.values()], taken = new Set(), people = [], extra = [];
   const pick = g => {
@@ -63,7 +63,7 @@ export function planAtt(D, st, R, { today, only = '', who = {} } = {}) {
   }
   people.sort((a, b) => a.s.name.localeCompare(b.s.name)); extra.sort((a, b) => b.active - a.active || b.came - a.came || a.name.localeCompare(b.name));
   const dates = [...new Set(people.flatMap(p => Object.keys(p.days)))].sort();
-  const zep = new Set(rows.filter(r => zeptoOwn(r.role)).map(r => (r.code || key(r.name)).toLowerCase()));
+  const zep = new Set(rows.filter(r => zeptoOwn(r.role) && !ours(r)).map(r => (r.code || key(r.name)).toLowerCase()));
   // own: only on Zepto's roll. moved: came over from Zepto's roll during these days, so their earlier days are not the franchise's.
   return { people, extra, own: [...zep].filter(k => !G.has(k)).length, moved: [...zep].filter(k => G.has(k)).length, dates, wait: mine.filter(r => !C.dayMark(r)).length, late: R.rows.filter(r => r.d > today).length };
 }

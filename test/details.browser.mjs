@@ -9,7 +9,7 @@ const page = async (who, o = {}) => { const c = await b.newContext({ viewport: {
 const pic = async (p, name, full = true) => { if (DIR) { await p.waitForTimeout(400); await p.screenshot({ path: `${DIR}/${name}.png`, fullPage: full }); } }, text = (p, s = '#me') => p.innerText(s), wide = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 /* ---------- the manager adds people ---------- */
-const M = await page('manager'); await M.goto(`${U}/owner`); await M.waitForSelector('#o-mail'); await M.fill('#o-mail', logins.mA[0]); await M.fill('#o-pass', logins.mA[1]); await M.click('.mbtn'); await M.waitForSelector('#nav:not([hidden])'); await M.waitForTimeout(600);
+const M = await page('manager'); await M.goto(`${U}/staff`); await M.waitForSelector('#o-id'); await M.fill('#o-id', logins.mA[0]); await M.fill('#o-pass', logins.mA[1]); await M.click('.mbtn'); await M.waitForSelector('#nav:not([hidden])'); await M.waitForTimeout(600);
 const add = async (name, team, x = {}) => {
   await M.evaluate(async () => (await import('./js/ui.js')).go('staff', { staffTab: 'list' })); await M.waitForTimeout(300); await M.locator('[data-do=addstaff]').first().click(); await M.waitForSelector('#dlg[open] #f-name'); await M.fill('#f-name', name); await M.selectOption('#f-team', team); if (x.phone) await M.fill('#f-phone', x.phone);
   if (team === 'packer') { ok('the form has no salary for a manager', !/salary|₹/i.test(await M.innerText('#dlg')) , await M.innerText('#dlg')); await pic(M, '01-manager-form', false); }

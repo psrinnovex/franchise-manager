@@ -16,4 +16,4 @@ fr; for t in new.py new2.py zepto.py readzepto.py; do go $t; done
 fr; for t in new.py new2.py storeday.py; do go $t; done; fr; for t in new.py new2.py whole.py; do go $t; done
 fr; for t in new.py new2.py push.test.mjs attack9.mjs; do go $t; done
 fr; for t in new.py new2.py alerts.py; do go $t; done
-for t in attack.mjs attack2.mjs attack10.mjs attack11.mjs own.browser.mjs details.browser.mjs owners.browser.mjs points.browser.mjs real.start.py two.py apps.py; do fr; go $t; done; echo PART6 DONE
+for t in attack.mjs attack2.mjs attack10.mjs attack11.mjs attack12.mjs own.browser.mjs details.browser.mjs manager.browser.mjs owners.browser.mjs points.browser.mjs real.start.py two.py apps.py; do fr; go $t; done; echo PART6 DONE

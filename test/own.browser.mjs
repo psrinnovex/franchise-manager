@@ -15,7 +15,7 @@ const wide = p => p.evaluate(() => document.documentElement.scrollWidth - innerW
 const open = async p => { await p.click('.mnav [data-v=home]'); await p.click('#own-row'); await p.waitForSelector('.v-shot,.mtab'); };
 const choose = async (p, f) => { await p.setInputFiles('[data-up=own]', f); await p.waitForSelector('[data-m=ownsend]', { timeout: 60000 }); };
 
-const office = async (who, name, pass) => { const p = await page(who, true); await p.goto(`${U}/owner`); await p.waitForSelector('#o-mail'); await p.fill('#o-mail', name); await p.fill('#o-pass', pass); await p.click('.mbtn'); await p.waitForSelector('#nav:not([hidden])', { timeout: 20000 }); return p; };
+const office = async (who, name, pass) => { const p = await page(who, true); const mg = /^FM/.test(name); await p.goto(`${U}/${mg ? 'staff' : 'owner'}`); await p.waitForSelector(mg ? '#o-id' : '#o-mail'); await p.fill(mg ? '#o-id' : '#o-mail', name); await p.fill('#o-pass', pass); await p.click('.mbtn'); await p.waitForSelector('#nav:not([hidden])', { timeout: 20000 }); return p; };
 // Everyone logs in first, a few at a time.
 const [A, B, P, I] = await Promise.all(['pA', 'pB', 'pC', 'iA'].map(staff)), [W, O, M, V] = await Promise.all([staff('uA'), office('owner', 'owner@test.in', 'a-long-password-1'), office('mA', ...logins.mA), office('look', 'look@test.in', 'a-long-password-2')]);
 

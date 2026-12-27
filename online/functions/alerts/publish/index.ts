@@ -8,10 +8,10 @@ let n = b(e);
 return n.setDate(n.getDate() + t), J(n);
 };
 var N = { leave: "leave", advance: "an advance", correction: "an attendance correction", other: "help", resign: "permission to leave the job" };
-var T = ["en-IN", "hi-IN", "kn-IN", "te-IN"], c = (e, t, n = { day: "numeric", month: "short" }) => /^\d{4}-\d\d(-\d\d)?$/.test(t || "") ? b(t.length === 7 ? t + "-01" : t).toLocaleDateString(T[e], n) : "", x = (e, t) => t ? `${c(e, t)} – ${c(e, j(t, 6))}` : "", z = (e, t) => c(e, t, { month: "long" }), U = (e, t) => t.from ? t.to && t.to !== t.from ? `${c(e, t.from)} – ${c(e, t.to)}` : c(e, t.from) : "", V = (e, t) => {
+var T = ["en-IN", "hi-IN", "kn-IN", "te-IN"], c = (e, t, n = { day: "numeric", month: "short" }) => /^\d{4}-\d\d(-\d\d)?$/.test(t || "") ? b(t.length === 7 ? t + "-01" : t).toLocaleDateString(T[e], n) : "", x = (e, t) => t ? `${c(e, t)} – ${c(e, j(t, 6))}` : "", z = (e, t) => c(e, t, { month: "long" }), F = (e, t) => t.from ? t.to && t.to !== t.from ? `${c(e, t.from)} – ${c(e, t.to)}` : c(e, t.from) : "", Z = (e, t) => {
 let [n, o] = String(t || "0:0").split(":").map(Number);
 return new Date(2026, 0, 1, n, o).toLocaleTimeString(T[e], { hour: "numeric", minute: "2-digit" });
-}, l = (...e) => e.filter(Boolean).join(". ") + (e.filter(Boolean).length ? "." : ""), O = (e) => Number(e || 0).toLocaleString("en-IN"), k = (e, t) => `${O(e)} ${t}${Number(e) === 1 ? "" : "s"}`, F = ["Store report", "स्टोर रिपोर्ट", "ಅಂಗಡಿ ವರದಿ", "స్టోర్ రిపోర్ట్"], v = (e) => e === "*" ? F[0] : `${e} report`, Z = (e) => /shift$/i.test(e || "") ? e : `${e} shift`, G = (e) => e < 0 ? "has expired" : e === 0 ? "is due today" : e === 1 ? "is due tomorrow" : `is due in ${e} days`, L = {
+}, l = (...e) => e.filter(Boolean).join(". ") + (e.filter(Boolean).length ? "." : ""), O = (e) => Number(e || 0).toLocaleString("en-IN"), k = (e, t) => `${O(e)} ${t}${Number(e) === 1 ? "" : "s"}`, U = ["Store report", "स्टोर रिपोर्ट", "ಅಂಗಡಿ ವರದಿ", "స్టోర్ రిపోర్ట్"], v = (e) => e === "*" ? U[0] : `${e} report`, V = (e) => /shift$/i.test(e || "") ? e : `${e} shift`, G = (e) => e < 0 ? "has expired" : e === 0 ? "is due today" : e === 1 ? "is due tomorrow" : `is due in ${e} days`, L = {
 letter: [["Your offer letter is ready", "Open it, read it and accept it."], ["आपका ऑफर लेटर आ गया है", "खोलकर पढ़ें और स्वीकार करें।"], ["ನಿಮ್ಮ ಆಫರ್ ಲೆಟರ್ ಬಂದಿದೆ", "ತೆರೆದು ಓದಿ ಮತ್ತು ಒಪ್ಪಿಕೊಳ್ಳಿ."], ["మీ ఆఫర్ లెటర్ వచ్చింది", "తెరిచి చదివి అంగీకరించండి."]],
 rules: [["New store rules", "Read them and tap Agree."], ["स्टोर के नए नियम", "पढ़ें और सहमति दें।"], ["ಸ್ಟೋರ್‌ನ ಹೊಸ ನಿಯಮಗಳು", "ಓದಿ ಮತ್ತು ಒಪ್ಪಿಗೆ ಕೊಡಿ."], ["స్టోర్ కొత్త నియమాలు", "చదివి అంగీకారం తెలపండి."]],
 warn: [["You have a warning", "Open the app to read it. You can write your side."], ["आपको एक चेतावनी मिली है", "ऐप खोलकर पढ़ें। आप अपनी बात भी लिख सकते हैं।"], ["ನಿಮಗೆ ಒಂದು ಎಚ್ಚರಿಕೆ ಬಂದಿದೆ", "ಆ್ಯಪ್ ತೆರೆದು ಓದಿ. ನಿಮ್ಮ ಮಾತನ್ನೂ ಬರೆಯಬಹುದು."], ["మీకు ఒక హెచ్చరిక వచ్చింది", "యాప్ తెరిచి చదవండి. మీ వైపు మాట కూడా రాయవచ్చు."]],
@@ -32,7 +32,7 @@ hdone: [["Your question is solved", "If it is not, write again in the help desk.
 reqyes: [["Your request was approved", "{r}"], ["आपका अनुरोध मंज़ूर हो गया", "{r}"], ["ನಿಮ್ಮ ವಿನಂತಿ ಒಪ್ಪಿಗೆಯಾಗಿದೆ", "{r}"], ["మీ అభ్యర్థన ఆమోదించబడింది", "{r}"]],
 reqno: [["Your request was not approved", "{r}"], ["आपका अनुरोध मंज़ूर नहीं हुआ", "{r}"], ["ನಿಮ್ಮ ವಿನಂತಿ ಒಪ್ಪಿಗೆಯಾಗಿಲ್ಲ", "{r}"], ["మీ అభ్యర్థన ఆమోదించబడలేదు", "{r}"]]
 }, Q = ["The owner", "मालिक", "ಮಾಲೀಕರು", "యజమాని"], C = ["Open the app to read it.", "ऐप खोलकर पढ़ें।", "ಆ್ಯಪ್ ತೆರೆದು ಓದಿ.", "యాప్ తెరిచి చదవండి."], X = ["Open the app to see the answer.", "जवाब देखने के लिए ऐप खोलें।", "ಉತ್ತರ ನೋಡಲು ಆ್ಯಪ್ ತೆರೆಯಿರಿ.", "జవాబు చూడటానికి యాప్ తెరవండి."], D = (e, t) => e.replace(/\{(\w+)\}/g, (n, o) => t[o] ?? "").replace(/^[.,।\s]+/, "").trim(), E = {
-req: (e) => [`${e.n} asks for ${N[e.t] || "help"}`, l(U(0, e), e.st, "Tap to answer")],
+req: (e) => [`${e.n} asks for ${N[e.t] || "help"}`, l(F(0, e), e.st, "Tap to answer")],
 rep: (e) => [`${v(e.s)} has come`, l(c(0, e.date), e.o ? `${O(e.o)} orders` : "", `From ${e.n}`, e.st)],
 repchg: (e) => [`${v(e.s)} was changed`, l(c(0, e.date), e.o ? `${O(e.o)} orders` : "", `By ${e.n}`, e.st)],
 replate: (e) => [`${v(e.s)} is missing`, l(c(0, e.date), e.st, "Nobody has sent it yet")],
@@ -58,7 +58,7 @@ if (t === "note") return [n.t || "", n.b || ""];
 if (E[t]) return E[t](n);
 let s = L[t === "repdue" && n.s === "*" ? "repday" : t];
 if (!s) return ["Store", C[o]];
-let i = { m: z(o, n.m), w: x(o, n.w), s: n.s === "*" ? F[o] : o ? n.s : t === "start" ? Z(n.s) : n.s, at: V(o, n.at), date: c(o, n.date), n: n.side === "o" ? Q[o] : n.n, x: n.x || C[o], r: U(o, n) || X[o] };
+let i = { m: z(o, n.m), w: x(o, n.w), s: n.s === "*" ? U[o] : o ? n.s : t === "start" ? V(n.s) : n.s, at: Z(o, n.at), date: c(o, n.date), n: n.side === "o" ? Q[o] : n.n, x: n.x || C[o], r: F(o, n) || X[o] };
 return s[o].map((a) => D(a, i));
 }
 var R = (e, t = {}) => /^h/.test(e) && t.id ? `help-${t.id}` : e === "note" ? `note-${t.id}` : ["ros", "shift", "morning", "test"].includes(e) ? e : "";
