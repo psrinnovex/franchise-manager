@@ -25,7 +25,8 @@ const nameOf = label => {
   const x = bare(label).replace(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/, m => (/(sla|shrink|dq|debit|payout)/.test(bare(label)) ? '' : m)); if (!x) return null; let best = null;
   for (const [sec, k, l] of ALL) { const y = bare(l), s = near(x, y); if (!best || s > best.s) best = { sec, k, s, l }; } return best.s >= (x.length < 5 ? 0.99 : 0.74) ? best : null;
 };
-const numIn = t => { const s = String(t ?? '').replace(/[₹\s]|rs\.?|inr/gi, '').replace(/[−–]/g, '-').replace(/^\((.*)\)$/, '-$1'); if (!/\d/.test(s)) return null; const m = s.match(/-?[\d,]*\d(?:\.\d+)?/); return m ? Number(m[0].replace(/,/g, '')) : null; };
+// A soft comma is often read as a point: 7.08,845 and 7.,08,845 are 7,08,845, and 24.135 is 24,135, since money never has three places after the point.
+export const numIn = t => { const s = String(t ?? '').replace(/[₹\s]|rs\.?|inr/gi, '').replace(/[−–]/g, '-').replace(/^\((.*)\)$/, '-$1').replace(/[.,]{2,}/g, ',').replace(/[.,](?=\d{2}[.,]\d)|[.,](?=\d{3,}(?!\d))/g, ','); if (!/\d/.test(s)) return null; const m = s.match(/-?[\d,]*\d(?:\.\d+)?/); return m ? Number(m[0].replace(/,/g, '')) : null; };
 // Zepto writes dates as month-day-year. When that cannot be right, day-month-year is used.
 export const dateIn = t => { const m = String(t || '').match(/(\d{1,4})[-/. ](\d{1,2}|[a-z]{3})[a-z]*[-/. ](\d{2,4})/i); if (!m) return ''; let [, a, b, c] = m; const mm = MON.indexOf(b.toLowerCase()); if (mm >= 0) return `${c.length === 2 ? `20${c}` : c}-${String(mm + 1).padStart(2, '0')}-${a.padStart(2, '0')}`; if (a.length === 4) return `${a}-${b.padStart(2, '0')}-${c.padStart(2, '0')}`; if (c.length === 2) c = `20${c}`; if (Number(a) > 12) [a, b] = [b, a]; return Number(a) > 12 ? '' : `${c}-${a.padStart(2, '0')}-${b.padStart(2, '0')}`; };
 
@@ -46,6 +47,20 @@ export function readBill(rows) {
     if (f.sec === 'plus' || f.sec === 'minus') at = f.sec; const key = `${f.sec}.${f.k}`; if (seen.has(key) && (b[f.sec][f.k] || pick === null)) continue; seen.add(key); b[f.sec][f.k] = pick === null ? 0 : Math.abs(pick); if (!agree) odd.add(key); else odd.delete(key);
   }
   return { bill: b, odd: [...odd], hits };
+}
+/* The same picture read twice, as it is and drawn straight: the lines of both together, each with all its readings. */
+export function joinRows(A, B) {
+  const key = q => { const f = nameOf(q.label); return f ? `${f.sec}.${f.k}` : ''; }, at = q => ALL.findIndex(x => `${x[0]}.${x[1]}` === key(q)); if (!A || !B) return A || B; const n = L => new Set(L.map(key).filter(Boolean)).size; if (n(B) > n(A)) [A, B] = [B, A];
+  const out = A.map(q => ({ ...q, n: [...(q.n || [])] })); for (const q of B) { const k = key(q); if (!k) continue; const o = out.find(x => key(x) === k); if (o) { o.n.push(q.text, ...(q.n || [])); if (numIn(o.text) === null && !String(o.text).trim()) o.text = q.text; } else { const i = out.findIndex(x => key(x) && at(x) > at(q)); out.splice(i < 0 ? out.length : i, 0, { ...q, n: [...(q.n || [])] }); } } return out;
+}
+/* Where the readings of a number differ, the two sums of the bill say which one is right. Up to two numbers are changed, and only when a single way makes both sums fit. They stay marked, so that they are looked at. */
+export function settleBill(rows) {
+  const R = readBill(rows), whole = b => has(b.adj) && has(b.net); if (whole(R.bill) && checkBill(R.bill).ok) return R;
+  // Only the adjusted payout is missing, and all other lines together give the net payout: then it is their sum. It stays marked.
+  const c0 = checkBill(R.bill); if (!has(R.bill.adj) && has(R.bill.net) && c0.plus > 0 && c0.minus > 0 && Math.abs(c0.plus - c0.minus - c0.net) < 1) return { ...R, bill: { ...R.bill, adj: c0.plus }, odd: [...new Set([...R.odd, 'adj'])] };
+  const L = rows.map((q, i) => { if (Array.isArray(q)) return null; const f = nameOf(q.label); if (!f || !['plus', 'minus', 'tot'].includes(f.sec)) return null; const c = [...new Set([q.text, ...(q.n || [])].map(numIn).filter(v => v !== null))]; return c.length > 1 ? { i, c, k: f.sec === 'tot' ? (f.k === 'adj' ? 'adj' : 'net') : `${f.sec}.${f.k}` } : null; }).filter(Boolean);
+  const one = L.flatMap(x => x.c.map(v => [x, v])), put = (T, [x, v]) => T.map((q, i) => (i === x.i ? { ...q, text: String(v), n: [] } : q)), found = new Map(), look = W => { const q = readBill(W.reduce(put, rows)); if (whole(q.bill) && checkBill(q.bill).ok) found.set(JSON.stringify([q.bill.plus, q.bill.minus, q.bill.adj, q.bill.net]), { ...q, odd: [...new Set([...q.odd, ...W.map(([x]) => x.k)])] }); };
+  for (const a of one) look([a]); if (!found.size && one.length < 40) for (let i = 0; i < one.length; i++) for (let j = i + 1; j < one.length; j++) if (one[i][0] !== one[j][0]) look([one[i], one[j]]); return found.size === 1 ? [...found.values()][0] : R;
 }
 // Several pictures of one bill can come in any order. The one that starts higher on the bill goes first.
 export const startsAt = rows => Math.min(999, ...rows.map(q => { const f = nameOf(Array.isArray(q) ? q[0] : q.label); return f ? ALL.findIndex(x => x[0] === f.sec && x[1] === f.k) : 999; }));

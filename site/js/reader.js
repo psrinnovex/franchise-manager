@@ -41,7 +41,7 @@ export const readerAhead = easy => { const n = navigator.connection || {}; if (!
 
 /* ---------- reading ----------
    A reading is a job. On a phone that is strong enough two jobs run at the same time. They stay open for the next photo, and close when nothing is read for a minute or the app is put away. */
-export const hands = () => ((navigator.hardwareConcurrency || 2) >= 6 && (navigator.deviceMemory || 4) >= 4 ? 2 : 1);
+export const hands = () => { const n = navigator.hardwareConcurrency || 2, m = navigator.deviceMemory || 4; return n >= 8 && m >= 8 ? 3 : n >= 6 && m >= 4 ? 2 : 1; };
 let crew = [], line = [], idle = 0, watch = 0, done = 0;
 const fire = w => { w.gone = true; crew = crew.filter(x => x !== w); if (w.at) w.at.terminate(); };
 const closeIdle = () => { if (!line.length && !crew.some(w => w.job)) crew.forEach(fire); };

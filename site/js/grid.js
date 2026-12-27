@@ -52,7 +52,8 @@ export function straighten(px, dark = false) {
   const q = { w, h, d: o }; return { px: q, g: grey(q), turned: off };
 }
 // The straight picture and its table. A sheet in dark mode has light lines on a dark page, so that is tried too. Null when there is no table.
-export function findTable(img) { const px = pixels(img); let best = null; for (const dark of [false, true]) { const S = straighten(px, dark), g = S && findGrid(S); if (g && g.cols.length > 3 && g.rows.length > 4 && (!best || g.cols.length * g.rows.length > best.g.cols.length * best.g.rows.length * 1.5)) best = { S, g }; if (best && !dark && best.g.cols.length > 4) break; } return best; }
+// least: how many lines down the table there must be.
+export function findTable(img, least = 4) { const px = pixels(img); let best = null; for (const dark of [false, true]) { const S = straighten(px, dark), g = S && (findGrid(S) || (least < 4 && findGrid(S, true))); if (g && g.cols.length >= least && g.rows.length > 4 && (!best || g.cols.length * g.rows.length > best.g.cols.length * best.g.rows.length * 1.5)) best = { S, g }; if (best && !dark && best.g.cols.length > 4) break; } return best; }
 
 /* ---------- rows and columns ---------- */
 // Peaks of a profile that are lines: [place, strength].
@@ -83,6 +84,8 @@ function gridBy({ px: { w, h }, g }, wide, least, few) {
   }
   // Rows are nearly the same height. A line that was missed is put back, and one that is no line is taken away.
   let Y = rows.map(r => r[0]), D = Y.slice(1).map((y, i) => y - Y[i]), best = 0, pitch = mid(D); for (const p of D) { if (p < 10) continue; const n = D.filter(q => Math.abs(q - p) <= Math.max(2, p * 0.08)).length; if (n > best || (n === best && p > pitch)) { best = n; pitch = mid(D.filter(q => Math.abs(q - p) <= Math.max(2, p * 0.08))); } }
+  // The lower edge of smeared headings can look like a line. The first line is the one that the next lines follow in even steps.
+  while (Y.length > 3 && Y[1] - Y[0] < pitch * 0.62 && Math.abs(Y[2] - Y[1] - pitch) < Math.min(pitch * 0.15, Math.abs(Y[2] - Y[0] - pitch))) Y = Y.slice(1);
   const S = new Map(rows), out = [Y[0]]; for (let i = 1; i < Y.length; i++) { const last = out[out.length - 1], gap = Y[i] - last; if (gap < pitch * 0.62) { if (i < Y.length - 1 && out.length > 1 && S.get(Y[i]) > S.get(last) * 1.25) out[out.length - 1] = Y[i]; continue; } const n = Math.round(gap / pitch); if (n > 1 && Math.abs(gap / n - pitch) < pitch * 0.12) for (let k = 1; k < n; k++) out.push(Math.round(last + (gap * k) / n)); out.push(Y[i]); }
   // The table goes on above and below the lines that were found, as long as its upright lines go on. Its last row often has no line of its own.
   const X = cols.filter(c => c[1]).map(c => c[0]), stand = (a, b) => { a = Math.max(0, Math.round(a)); b = Math.min(h, Math.round(b)); if (b - a < pitch * 0.4) return 0; let n = 0; for (const x of X) { let hit = 0; for (let y = a; y < b; y++) if (Math.max(Rv[y * w + x], Rv[y * w + Math.max(0, x - 1)], Rv[y * w + Math.min(w - 1, x + 1)]) > least) hit++; if (hit / (b - a) > 0.6) n++; } return n / X.length; };
@@ -140,6 +143,21 @@ export function softness({ px: { w, h }, g }, { rows, cols, first }) {
   const body = rows.filter(y => y >= first), bands = body.slice(1).map((y, i) => [Math.round(body[i] + (y - body[i]) * 0.3), Math.round(body[i] + (y - body[i]) * 0.75)]).filter(b => b[1] - b[0] > 3), L = cols.slice(1, -1).filter(x => x > R + 3 && x < w - R - 3), G = [];
   for (let i = 1; i < cols.length; i++) { const a = cols[i - 1], b = cols[i]; for (const [p, q] of [[0.12, 0.3], [0.4, 0.6], [0.7, 0.88]]) G.push([Math.round(a + (b - a) * p), Math.round(a + (b - a) * q)]); }
   const x = one((u, v) => g[v * w + u], 0, L, bands), y = one((v, u) => g[v * w + u], 1, body.slice(1, -1).filter(v => v > R + 3 && v < h - R - 3), G); return { x: x.k, y: y.k, sx: x.s, sy: y.s };
+}
+/* The first letters of the names stand so well below each other that they can look like the left line of the table, above all when the picture is cut right at it. A real line is dark in nearly every row of points.
+   When the outer line is no real one, the nearest real one further out is taken. When there is none, it was cut off, and the edge of the picture is taken. */
+export function trueSides({ px: { w }, g: G }, g) {
+  const nc = g.cols.length - 1, top = Math.ceil(g.rows[0]), end = Math.floor(g.rows[g.rows.length - 1]), far = Math.round(g.pitch * 0.7), reach = g.pitch * 0.45;
+  const side = (at, dir) => { const back = [...Array(far)].map((_, k) => at - dir * k).filter(x => x >= 0 && x < w), dark = x => { if (x < 0 || x >= w) return 0; let n = 0; for (let y = top; y < end; y++) { let m = 0; for (const e of back) m = Math.max(m, G[y * w + e]); if (m - G[y * w + x] > 28) n++; } return n / Math.max(1, end - top); }; if (Math.max(dark(at), dark(at - 1), dark(at + 1)) >= 0.85) return at; const edge = dir < 0 ? 0 : w - 1; for (let k = 2; k <= reach; k++) if (dark(at + dir * k) >= 0.85) return at + dir * k; return Math.abs(edge - at) < reach ? edge + dir * 2 : at; };
+  const a = Math.round(g.cols[0]), b = Math.round(g.cols[nc]), l = a > 2 ? side(a, -1) : a, r = b < w - 3 ? side(b, 1) : b; if (l !== a) g.cols[0] = l; if (r !== b) g.cols[nc] = r;
+}
+/* How far into the boxes of each column the lines beside it reach: to where fewer than half of the points are as dark as the line. Words often stand close to the line on their left, and their first letter must not be cut off.
+   Gives {left, right}, in points, for each column. */
+export function lineEnds({ px, g: G }, { rows, cols, pitch }, sf) {
+  const nc = cols.length - 1, nr = rows.length - 1, most = Math.max(2, Math.min(10, sf.sx * 1.7 + pitch * 0.12)), edge = (c, way) => {
+    const x = Math.round(cols[c]), V = []; if (x < 1 || x >= px.w - 1) return 1.5; for (let r = 0; r < nr; r++) { const a = rows[r], b = rows[r + 1], o = Math.round(way > 0 ? Math.min(px.w - 1, (cols[c] + cols[Math.min(nc, c + 1)]) / 2) : Math.max(0, (cols[c] + cols[Math.max(0, c - 1)]) / 2)); for (let y = Math.round(a + (b - a) * 0.25); y < a + (b - a) * 0.8; y += 2) { const R = []; for (let e = -2; e <= most; e++) R.push(G[y * px.w + clamp(x + e * way, 0, px.w - 1)]); const N = []; for (let z = -6; z <= 6; z += 2) N.push(G[y * px.w + clamp(o + z, 0, px.w - 1)]); V.push([R, Math.max(...N)]); } }
+    const dark = V.map(([R, b]) => Math.max(...R.slice(0, 5).map(v => b - v))), pk = dark.slice().sort((p, q) => p - q)[dark.length >> 1]; if (!(pk > 12)) return Math.min(most, 2); for (let e = 1; e <= most; e++) { const n = V.filter(([R, b]) => b - R[e + 2] > pk * 0.3).length; if (n < V.length * 0.5) return e + 0.5; } return most;
+  }; return { left: Array.from({ length: nc }, (_, c) => edge(c, 1)), right: Array.from({ length: nc }, (_, c) => edge(c + 1, -1)) };
 }
 // Undoes that smear step by step (Richardson and Lucy's way).
 function unblur(a, w, h, { x: Kx, y: Ky }, turns) {

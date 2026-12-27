@@ -1,4 +1,4 @@
-import { nearName, codeOf, shiftSaid, shiftTable, shiftPhoto, teamOf } from '../app/js/readshift.js';
+import { nearName, codeOf, shiftSaid, shiftTable, shiftPhoto, teamOf, titleOf, underTitles, oneTitle } from '../app/js/readshift.js';
 let bad = 0, n = 0; const eq = (t, a, b) => { n++; const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { bad++; console.log('FAIL', t, `got ${JSON.stringify(a)}, wanted ${JSON.stringify(b)}`); } else console.log('ok  ', t); };
 const shifts = [{ name: 'Morning', start: '06:00', end: '15:00' }, { name: 'Evening', start: '14:00', end: '23:00' }, { name: 'Night', start: '22:00', end: '07:00' }], week = '2026-12-21';
 const list = [['a', 'Naveena Kumari R'], ['b', 'Pravina Kumari D'], ['c', 'S Naveena Roy'], ['d', 'Tarun Hussan'], ['e', 'Zakir Hussan'], ['f', 'V Sundari'], ['g', 'V Subbamma'], ['h', 'Raman Raju'], ['i', 'Aishani'], ['j', 'Bishan Tantri']].map(([id, name]) => ({ id, name, team: 'packer' })), opt = { list, shifts, week };
@@ -25,4 +25,16 @@ const W = (y, ...q) => q.map(([t, a, b]) => ({ t, x0: a, x1: b, y0: y, y1: y + 1
 const one = { w: 800, h: 200, lines: [W(10, ['S.No', 8, 40], ['Employee', 60, 120], ['Name', 125, 170], ['Employee', 320, 375], ['Code', 380, 410], ['Role', 430, 460], ['Shift', 640, 680]), line(40, '1', 'TARUN HUSSAN', 'EMP0000002', 'FR_Packer'), line(70, '2', 'V SUBBAMMA', 'EMP0000007', 'FR_Packer')] }, two = { ...one, lines: [...one.lines, line(100, 'EL', 'QXAR HVSSN', 'EMP00OO0O5', 'FR_Packer')] }, better = { ...one, lines: [...one.lines, line(100, '3', 'ZAKIR HUSSAN', 'EMP0000005', 'FR_Packer')] };
 let calls = 0; const camera = L => async () => { calls++; return L[Math.min(calls, L.length) - 1]; }; x = await shiftPhoto(camera([one]), opt); eq('a clear photo is read once', [calls, x.says, x.rows.map(r => r.id)], [1, 'Evening', ['d', 'g']]);
 calls = 0; x = await shiftPhoto(camera([two, better]), opt); eq('an unclear one is read again, and the better reading counts', [calls, x.rows.map(r => r.id), x.rows[2].code], [2, ['d', 'g', 'e'], 'EMP0000005']);
+// Names below the name of their shift
+const F = rows => rows.map(r => r.map(v => [v])), U = T => { const r = underTitles(T, opt); return r && r.rows.map(p => `${p.id || '?'}:${p.shift || (p.lost ? 'ask' : '')}`).join(' '); };
+eq('what is a title', ['Morning', 'Evening Shift (2PM - 11PM)', '§ Night Shift', '3rd Shift', 'Raman Raju', 'Raman Raju Night', 'Shift'].map(t => titleOf(t, shifts)), ['Morning', 'Evening', 'Night', 'Night', null, null, null]);
+eq('shifts side by side', U(F([['Morning', 'Evening', 'Night'], ['Tarun Hussan', 'Raman Raju', 'Aishani'], ['Bishan Tantri', '', 'V Sundari']])), 'd:Morning h:Evening i:Night j:Morning f:Night');
+eq('one shift below the other', U(F([['', 'Morning Shift (6AM - 3PM)'], ['1', 'Tarun Hussan'], ['2', 'Raman Raju'], ['', 'Night Shift (10PM - 7AM)'], ['1', 'Aishani']])), 'd:Morning h:Morning i:Night');
+eq('someone under two shifts is asked', U(F([['Morning', 'Night'], ['Tarun Hussan', 'Raman Raju'], ['Aishani', 'Tarun Hussan']])), 'd:ask h:Night i:Morning');
+eq('one shift only, or days, is another kind of sheet', [U(F([['Night shift roster'], ['Tarun Hussan'], ['Raman Raju']])), U(F([['', 'Mon', 'Tue', 'Wed'], ['Morning', 'Tarun Hussan', 'Aishani', 'Raman Raju']]))], [null, null]);
+const twice = T => T.map(r => r.map(v => (Array.isArray(v) ? v : [v, v])));
+eq('a photo: below a title that is not clear people are asked', U(twice([['Morning Shift'], ['Tarun Hussan'], [['Evenlg Shft (2PM', 'Fveni Sh1ft']], ['Raman Raju'], ['Night Shift'], ['Aishani']])), 'd:Morning h:ask i:Night');
+eq('a photo: a title that only one reading saw does not count', U(twice([['Morning Shift'], ['Tarun Hussan'], [['Night Shift', 'xx yy zz']], ['Raman Raju'], ['Evening Shift'], ['Aishani']])), 'd:Morning h:ask i:Evening');
+const page = (...L) => L.map(([y, t]) => ({ y, tall: 0.02, cells: [{ t, v: t, x0: 0, x1: 0.4 }] }));
+eq('one title for the whole photo', [page([0.1, 'Night Shift'], [0.2, 'Tarun Hussan'], [0.3, 'Raman Raju'], [0.4, 'Aishani']), page([0.1, 'Tarun Hussan'], [0.2, 'Night Shift'], [0.3, 'Raman Raju']), page([0.1, 'Night Shift'], [0.2, 'Tarun Hussan'], [0.3, 'Raman Raju'], [0.6, 'Aishani'], [0.7, 'V Sundari'])].map(R => oneTitle(R, opt)), [true, false, false]);
 console.log(bad ? `${bad} FAILED` : `${n} checks, ALL PASS`); process.exit(bad ? 1 : 0);
