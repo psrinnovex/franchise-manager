@@ -1,6 +1,6 @@
 // Loads and saves everything. In sample mode (Claude version only) changes stay in memory and are never saved.
 // The online version never shows examples: until the first real store is saved its mode is 'new'.
-import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds, weekStart, daysFrom, paySpan, payMonth, leaveFrom } from './core.js';
+import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds, weekStart, daysFrom, paySpan, payMonth, leaveFrom, tracesOf, keepWhy, dropPlan } from './core.js';
 import { sample } from './sample.js';
 
 const LISTS = ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies'];
@@ -124,6 +124,15 @@ export async function removeAll(L) {
   if (toSample()) { for (const [c, id] of L) if (MAPS.includes(c)) delete box.D[c][id]; else box.D[c] = box.D[c].filter(x => x.id !== id); return emit(); }
   const P = L.map(([c, id]) => `${c}/${id}`), job = Promise.all(P.map(p => (chain[p] || Promise.resolve()).catch(() => {}))).then(async () => { if (db.drop) return db.drop(L); for (const p of P) await db.doc(p).delete(); });
   for (const p of P) chain[p] = job; await job;
+}
+/* Deletes one person who was added by mistake, with everything that is written for them, or moves their days to `to` first.
+   Without `really` it only says what is there. Online the database does it in one step, over all months: staff_drop in 017. */
+export async function dropPerson(id, to = '', really = false) {
+  if (!toSample() && db && db.run) return db.run('staff_drop', { person: id, into_id: to, really });
+  if (!box.D.staff.some(s => s.id === id)) return { error: 'gone' }; if (!toSample()) await allDays();
+  const t = tracesOf(box.D, id); if (!really) return { ...t, ok: true }; if (keepWhy(t)) return { ...t, error: 'kept' };
+  for (const [c, i, d] of dropPlan(box.D, id, to)) await (d ? put(c, i, d) : remove(c, i));
+  return { ...t, ok: true, gone: true };
 }
 // Merges into the store's day, so two people saving different shifts do not wipe each other out.
 export async function saveDay(storeId, date, part) {

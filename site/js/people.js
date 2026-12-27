@@ -27,11 +27,21 @@ export function readPeople(table, names, { photo = false, today = C.iso(new Date
   const list = []; for (const p of out) { const q = list.find(o => same(o, p)); if (!q) { list.push(p); continue; } twice.push(p.name); for (const k in p) if (k === 'ids') q.ids = { ...p.ids, ...(q.ids || {}) }; else q[k] ??= p[k]; } return { list, skipped, shift: R.shift, twice };
 }
 // Two people can have one name. A different mobile number, Zepto ID or work type says that they are two.
-const same = (a, b) => (a.phone && b.phone ? a.phone === b.phone : norm(a.name) === norm(b.name) && !['code', 'team', 'pay', 'joined', 'parent'].some(k => a[k] && b[k] && a[k] !== b[k]));
-// Someone in the app with the same name in the same store, but another mobile number or Zepto ID: perhaps the same person, perhaps not.
-export const twin = (D, storeId, p) => D.staff.find(s => s.active !== false && s.storeId === storeId && norm(s.name) === norm(p.name)) || null;
+const flat = s => norm(s).replace(/ /g, ''), same = (a, b) => (a.phone && b.phone ? a.phone === b.phone : flat(a.name) === flat(b.name) && !['code', 'team', 'pay', 'joined', 'parent'].some(k => a[k] && b[k] && a[k] !== b[k]));
+// Someone in the app with the same name in the same store, but another mobile number or Zepto ID: perhaps the same person, perhaps not. Also someone who left.
+export const twin = (D, storeId, p) => D.staff.filter(s => s.storeId === storeId && flat(s.name) === flat(p.name)).sort((a, b) => (b.active !== false) - (a.active !== false))[0] || null;
 // Is this person in the app already? The same mobile number, or in the same store the same Zepto ID or the same name.
-export const already = (D, storeId, p) => D.staff.find(s => s.active !== false && ((p.phone && phoneOf(s.phone) === p.phone) || (s.storeId === storeId && ((p.code && norm(s.code) === norm(p.code)) || (norm(s.name) === norm(p.name) && !(p.code && s.code && norm(p.code) !== norm(s.code)) && !(p.phone && phoneOf(s.phone) && phoneOf(s.phone) !== p.phone)) || (p.ids && p.ids.aadhaar && ((D.ids || {})[s.id] || {}).aadhaar === p.ids.aadhaar && sameName(s.name, p.name) >= 0.99))))) || null;
+export const already = (D, storeId, p) => D.staff.find(s => s.active !== false && ((p.phone && phoneOf(s.phone) === p.phone) || (s.storeId === storeId && ((p.code && norm(s.code) === norm(p.code)) || (flat(s.name) === flat(p.name) && !(p.code && s.code && norm(p.code) !== norm(s.code)) && !(p.phone && phoneOf(s.phone) && phoneOf(s.phone) !== p.phone)) || (p.ids && p.ids.aadhaar && ((D.ids || {})[s.id] || {}).aadhaar === p.ids.aadhaar && sameName(s.name, p.name) >= 0.99))))) || null;
+/* Who in the app looks like this person: [the person, why], or null. Those who work now come first, then those who left. The why is one of C.SAME,
+   or a sentence: the same name with another number or Zepto ID, or a name that differs in one letter or in the order of its words. */
+export function likely(D, p, id = '', ids = {}) {
+  const S = D.staff.filter(s => s.id !== id).sort((a, b) => (b.active !== false) - (a.active !== false)), I = D.ids || {}, nm = flat(p.name), turned = s => norm(s).split(' ').sort().join(' ');
+  for (const s of S) { const w = C.sameAs(p, s, ids, I[s.id]); if (w) return [s, w]; }
+  const near = s => { const b = flat(s.name); return nm === b ? 'the same name' : turned(p.name) === turned(s.name) || (Math.min(nm.length, b.length) > 5 && apart(nm, b) < 2) ? 'almost the same name' : ''; };
+  for (const s of S) if (s.storeId === p.storeId) { const w = near(s); if (w) return [s, w]; } return null;
+}
+// How many letters differ between two names, up to 2: one that is missing, added or another one.
+function apart(a, b) { if (Math.abs(a.length - b.length) > 1) return 2; let i = 0, j = 0; while (i < a.length && a[i] === b[i]) i++; while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; return Math.max(a.length, b.length) - i - j; }
 export const blanks = p => [!p.team && 'work type', !p.phone && 'mobile', !p.pay && 'salary', !p.joined && 'joining date'].filter(Boolean);
 // What is still blank for one person, for the list "still to add" on their page.
-export function lacks(D, s, admin) { const x = (D.ids || {})[s.id], sup = C.isSupport(s); return [s.todo && !sup && 'team', !s.phone && 'mobile number', !s.joined && 'joining date', admin && !C.zeptoPaid(s) && !C.num(((D.pay || {})[s.id] || {}).amount) && 'salary', !C.zeptoPaid(s) && !s.parent && 'parent’s name', !C.zeptoPaid(s) && !s.address && 'home address', !s.born && 'date of birth', ...C.idsLeft(x)].filter(Boolean); }
+export function lacks(D, s, admin) { const x = (D.ids || {})[s.id], sup = C.isSupport(s); return [s.todo && !sup && 'team', !s.phone && 'mobile number', !s.joined && 'joining date', admin && C.rollOpen(D, s) && 'who pays the salary', admin && !C.zeptoPaid(s) && !C.rollOpen(D, s) && !C.num(((D.pay || {})[s.id] || {}).amount) && 'salary', !C.zeptoPaid(s) && !s.parent && 'parent’s name', !C.zeptoPaid(s) && !s.address && 'home address', !s.born && 'date of birth', ...C.idsLeft(x, s)].filter(Boolean); }

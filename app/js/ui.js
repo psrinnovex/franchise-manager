@@ -103,41 +103,47 @@ export const csv = rows => '\ufeff' + rows.map(r => r.map(c => { let s = String(
 const dlg = () => $('#dlg');
 export const close = () => dlg().open && dlg().close();
 export function open(html) { const d = dlg(); d.innerHTML = html; dress(d); const h = $('#dlgt', d); if (h) { h.tabIndex = -1; h.autofocus = true; } if (!d.open) d.showModal(); d.scrollTop = 0; }
-let onSave = null, fields = [];
+let onSave = null, fields = [], okText = '';
 // A shift is a name and two times. Shifts can be added and taken away.
 const shiftRow = (x, i) => `<div class="shr" data-shr><input data-sn id="sh-${i}-n" value="${esc(x.name)}" placeholder="Shift name" aria-label="Shift name" autocomplete="off"><button type="button" class="kx" data-do="shiftoff" aria-label="Remove this shift">×</button><label><span class="fl">From</span><input type="time" data-sa id="sh-${i}-a" value="${esc(x.start)}" data-start="09:00"></label><label><span class="fl">To</span><input type="time" data-sb id="sh-${i}-b" value="${esc(x.end)}" data-start="18:00"></label></div>`;
 A.shiftoff = el => { const all = el.closest('.shs2'); if (all.querySelectorAll('[data-shr]').length > 1) el.closest('[data-shr]').remove(); else toast('A store needs at least one shift.', true); };
 A.shifton = el => { const all = el.closest('.shs2'), n = Date.now().toString(36); el.insertAdjacentHTML('beforebegin', shiftRow({ name: '', start: '', end: '' }, n)); dress(all); $(`#sh-${n}-n`).focus(); };
 const readRows = id => [...document.querySelectorAll(`#${id} [data-shr]`)].map(r => ({ name: r.querySelector('[data-sn]').value.replace(/[^\p{L}\p{N} _-]/gu, '').trim(), start: r.querySelector('[data-sa]').value, end: r.querySelector('[data-sb]').value }));
+// on: [field, 'a|b'] shows a field only for these choices of another field. off: the same, but it hides it.
+const when = f => `${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}${f.off ? ` data-off-k="${f.off[0]}" data-off-v="${esc(f.off[1])}"` : ''}`;
 const field = (f, v) => {
   const id = `f-${f.k}`, w = f.wide || ['textarea', 'toggle', 'note', 'shifts', 'head'].includes(f.t) ? ' w' : '', val = v ?? f.d ?? '', keep = f.req ? '' : ' data-clear', name = `<span class="fl">${esc(f.l)}${hint(f.h)}</span>`;
   if (f.t === 'head') return `<h3 class="fh w">${esc(f.l)}${hint(f.h)}</h3>`;
   if (f.t === 'note') return `<p class="note${w}">${esc(f.l)}</p>`;
   if (f.t === 'shifts') return `<div class="f${w} shs2" id="${id}">${name}${(val || []).map(shiftRow).join('')}<button type="button" class="link" data-do="shifton">${ic('plus')}Add a shift</button></div>`;
-  if (f.t === 'toggle') return `<label class="sw${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}><input type="checkbox" id="${id}"${val ? ' checked' : ''}><span class="fl" style="flex:1">${esc(f.l)}${hint(f.h)}</span></label>`;
+  if (f.t === 'toggle') return `<label class="sw${w}"${when(f)}><input type="checkbox" id="${id}"${val ? ' checked' : ''}><span class="fl" style="flex:1">${esc(f.l)}${hint(f.h)}</span></label>`;
   const box = f.t === 'select' ? `<select class="in" id="${id}">${f.o.map(([a, b]) => opt(a, b, String(val))).join('')}</select>` : f.t === 'textarea' ? `<textarea id="${id}" placeholder="${esc(f.p || '')}">${esc(val)}</textarea>`
     : `<input id="${id}" type="${['date', 'time'].includes(f.t) ? f.t : 'text'}"${f.t === 'number' ? ' inputmode="decimal"' : ''}${['date', 'time'].includes(f.t) ? keep : ''}${f.min ? ` min="${f.min}"` : ''}${f.max ? ` max="${f.max}"` : ''}${f.p && f.t === 'time' ? ` data-start="${f.p}"` : ''}${f.none ? ` data-empty="${esc(f.none)}"` : ''} value="${esc(val)}" placeholder="${f.t === 'time' ? '' : esc(f.p || '')}" autocomplete="off">`;
-  if (f.say) return `<div class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}><label class="f">${name}${box}</label><p class="under" id="fs-${f.k}" role="status">${esc(f.say(val))}</p></div>`;
-  return `<label class="f${w}"${f.on ? ` data-on-k="${f.on[0]}" data-on-v="${esc(f.on[1])}"` : ''}>${name}${box}</label>`;
+  if (f.say) return `<div class="f${w}"${when(f)}><label class="f">${name}${box}</label><p class="under" id="fs-${f.k}" role="status">${esc(f.say(val))}</p></div>`;
+  return `<label class="f${w}"${when(f)}>${name}${box}</label>`;
 };
 // The same details, only to read, for an owner who may look and not change. `look`: a line above them.
 const readOnly = (title, f, v, look) => {
   const say = x => { const w = v[x.k] ?? x.d ?? '', none = esc(x.empty || x.none || ''); if (x.t === 'shifts') return (w || []).map(s => esc(`${s.name}, ${clock12(s.start)} to ${clock12(s.end)}`.replace(/:00/g, ''))).join('<br>'); if (x.t === 'toggle') return w ? 'Yes' : 'No'; if (x.t === 'select') return esc((x.o.find(o => String(o[0]) === String(w)) || [])[1] || ''); if (w === '' || w == null) return none; return x.t === 'date' ? day(w, { day: 'numeric', month: 'short', year: 'numeric' }) : x.t === 'time' ? clock12(w) : x.t === 'number' && / ₹$/.test(x.l) ? inr(w) : esc(w); };
-  const L = f.filter(x => x.t !== 'note' && (!x.on || x.on[1].split('|').includes(String(v[x.on[0]] ?? ''))));
+  const L = f.filter(x => x.t !== 'note' && (!x.on || x.on[1].split('|').includes(String(v[x.on[0]] ?? ''))) && !(x.off && x.off[1].split('|').includes(String(v[x.off[0]] ?? ''))));
   onSave = null; open(`<div class="in2"><h2 id="dlgt">${esc(title)}</h2>${look ? `<p class="mut">${esc(look)}</p>` : ''}<div class="list">${L.map(x => (x.t === 'head' ? `<h3 class="fh" style="margin-top:18px">${esc(x.l)}</h3>` : `<div class="row"><span class="mut">${esc(x.l.replace(/ ₹$/, ''))}</span><b class="r rdo">${say(x) || '<span class="mut" style="font-weight:400">Not filled</span>'}</b></div>`)).join('')}</div><div class="foot"><button class="btn main" data-do="close">Close</button></div></div>`);
 };
 export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done, look }) {
   if (peek) return readOnly(title, f, v, look);
-  fields = f; onSave = done;
+  fields = f; onSave = done; okText = ok;
   open(`<div class="in2"><h2 id="dlgt">${esc(title)}${hint(tip)}</h2>${intro ? `<p class="mut">${esc(intro)}</p>` : ''}<div class="g2">${f.map(x => field(x, v[x.k])).join('')}</div><p class="fix b" id="ferr" role="alert" hidden></p>
     <div class="foot"><button class="btn main" data-do="formok">${esc(ok)}</button><button type="button" class="btn line" data-do="close">Cancel</button>${del ? `<button type="button" class="btn bad" data-do="formdel">${esc(del.label || 'Delete')}</button>` : ''}</div></div>`);
   only();
   A.formdel = del ? () => confirm(del.ask, del.sure || 'Delete', del.run) : null;
 }
 // Some fields show only for one choice of another field.
-const only = () => document.querySelectorAll('#dlg [data-on-k]').forEach(e => { const x = $(`#f-${e.dataset.onK}`); e.hidden = !!x && !e.dataset.onV.split('|').includes(x.value); });
-document.addEventListener('change', e => { if (!e.target.closest('#dlg .g2')) return; only(); const f = fields.find(x => x.say && e.target.id === `f-${x.k}`); if (f) $(`#fs-${f.k}`).textContent = f.say(e.target.value); });
-// The button saves directly, so a dialog works the same in every viewer.
+const only = () => {
+  document.querySelectorAll('#dlg [data-on-k]').forEach(e => { const x = $(`#f-${e.dataset.onK}`); e.hidden = !!x && !e.dataset.onV.split('|').includes(x.value); });
+  // A choice that is itself hidden does not count.
+  document.querySelectorAll('#dlg [data-off-k]').forEach(e => { const x = $(`#f-${e.dataset.offK}`); e.hidden = !!x && !x.closest('[data-on-k][hidden]') && e.dataset.offV.split('|').includes(x.value); });
+};
+document.addEventListener('change', e => { if (!e.target.closest('#dlg .g2')) return; $('#ferr').hidden = true; $('#dlg .foot .main').textContent = okText; only(); const f = fields.find(x => x.say && e.target.id === `f-${x.k}`); if (f) $(`#fs-${f.k}`).textContent = f.say(e.target.value); });
+// The button saves directly, so a dialog works the same in every viewer. A form can also answer {ask, ok, more}: a question that is answered with a second tap, on a button that then says `ok`.
 let saving = false;
 A.formok = async () => {
   if (!onSave || saving) return;
@@ -149,7 +155,7 @@ A.formok = async () => {
     if (bad) { err.textContent = bad; err.hidden = false; el.focus(); return; }
   }
   const b = $('#dlg .foot .main'); b.disabled = saving = true; err.hidden = true;
-  try { const r = await onSave(v); if (typeof r === 'string') { err.textContent = r; err.hidden = false; err.scrollIntoView({ block: 'nearest' }); } } finally { saving = false; b.disabled = false; }
+  try { const r = await onSave(v), say = r && r.ask ? r.ask : r; if (typeof say === 'string') { err.innerHTML = esc(say) + (r.more || ''); err.hidden = false; if (r.ok) b.textContent = r.ok; err.scrollIntoView({ block: 'nearest' }); } } finally { saving = false; b.disabled = false; }
 };
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('#dlg .g2 input:not([type=checkbox])')) { e.preventDefault(); A.formok(); } });
 export function confirm(text, yes, run) { onSave = null; open(`<div class="in2"><h2 id="dlgt">Are you sure?</h2><p>${esc(text)}</p><div class="foot"><button class="btn main" data-do="yes">${esc(yes)}</button><button class="btn line" data-do="close">Cancel</button></div></div>`); A.yes = async () => { close(); await run(); }; }
@@ -208,7 +214,7 @@ const THEIRS = ['home', 'nums', 'people', 'one', 'came', 'cash', 'account'], SHA
 };
 const fit = (v, o = {}) => { if (!box.view) return THEIRS.includes(v) ? ['today', {}] : [v, o]; if (THEIRS.includes(v) || SHARED.includes(v)) return [v, o]; const [w, more] = (TO[v] || (() => ['home', {}]))(o); return [w, { ...o, ...more }]; };
 // An owner who may only look: buttons that add, change or delete are taken out, and boxes cannot be changed. The database refuses them too.
-const EDITS = new Set('saveday outclear dayok daydel dayadd dayless dayproof addissue addlic addpay addrule addstaff addstore addsupport addtask addwarn advance advgo answer att begin boss bulk bulkform bulksave cameback cfgpay cfgprize cfgproof cfgwarn contract deladv delcost delpay delwarn editchecks editlic editrule editstaff editstore edittask edrep endlogin exitform exitstay finpaid finsave finundo fixcost goalform idsall idsform idsok invite letterform lettersettings makeall makeplan markleft okall onecost paid paperletter payform plantask prizeform probation proofclean publishrules reopen repok rok ruleon savepays savereport sendletter settle shut stopplan supall supmark supot tkdrop tkstate unperson winok ownerlink ownerset showlogins showlogin addproof phoneform walogin copypass bringin bulkfile checkproof idsfile paper paperfile papersmany paymode payfrom rule rulev tdone tick upload winpaid finbefore fincut finlieu finown billfile billtype billedit billdel billsave gotform gstdone handform invmake invform invsent invvoid invdel bizform oldinv signfile signok signdel payone payall payundo ownerdrop mfile mpaste medit msave atfile atsave atwho atadd atdate rollform pickboss'.split(' '));
+const EDITS = new Set('saveday outclear dayok daydel dayadd dayless dayproof addissue addlic addpay addrule addstaff addstore addsupport addtask addwarn advance advgo answer att begin boss bulk bulkform bulksave cameback cfgpay cfgprize cfgproof cfgwarn contract deladv delcost delpay delwarn editchecks editlic editrule editstaff editstore edittask edrep endlogin exitform exitstay finpaid finsave finundo fixcost goalform idsall idsform idsok invite letterform lettersettings makeall makeplan markleft okall onecost paid paperletter payform plantask prizeform probation proofclean publishrules reopen repok rok ruleon savepays savereport sendletter settle shut stopplan supall supmark supot tkdrop tkstate unperson winok ownerlink ownerset showlogins showlogin addproof phoneform walogin copypass bringin bulkfile checkproof idsfile paper paperfile papersmany paymode payfrom rule rulev tdone tick upload winpaid finbefore fincut finlieu finown billfile billtype billedit billdel billsave gotform gstdone handform invmake invform invsent invvoid invdel bizform oldinv signfile signok signdel payone payall payundo ownerdrop mfile mpaste medit msave atfile atsave atwho atadd atdate rollform rollsay pickboss delperson'.split(' '));
 // Of these, what has details that no other screen shows can still be opened, only to read. The word is what the button then says. Without a word only a row opens it.
 const SEE = { editstaff: 'See all details', payform: 'See all', editstore: 'Store details', edittask: 'See all', editlic: '', contract: '', cfgpay: '', cfgwarn: '', cfgprize: 'Usual prizes', lettersettings: 'Letter details', bizform: 'See all', gotform: 'See the payment' };
 let peek = false; export const act = (k, run) => { peek = box.view && k in SEE; try { run(); } finally { peek = false; } };

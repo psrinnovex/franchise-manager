@@ -25,9 +25,14 @@ with sync_playwright() as pw:
     def login(i):
         person(i); o.click('.row [data-do=invite]'); o.wait_for_selector('#dlg .lgn',timeout=8000); x=o.inner_text('#dlg'); r=(re.search(r'FM\d{6}',x)[0],re.search(r'First password\s+(\w{8})',x)[1]); o.click('#dlg [data-do=close]'); return r
     LP,LS,LM=login(ids['p']['id']),login(ids['si']['id']),login(ids['m']['id'])
-    person(ids['m']['id']); o.click('[data-do=boss]'); snap(o,'o_boss',False); o.click('#dlg .main'); o.wait_for_selector('text=Runs this store',timeout=8000); ok('a person can be made store manager',True)
+    person(ids['m']['id']); o.click('[data-do=boss]'); snap(o,'o_boss',False); o.select_option('#f-roll','us',force=True); o.click('#dlg .main'); o.wait_for_selector('text=Runs this store',timeout=8000); ok('a person can be made store manager',True)
     def phone(path,L,own,dark=False):
-        shot.URL=U+path; p=page(b,dark=dark); p.wait_for_selector('#o-pass'); p.fill('#o-id' if path=='staff' else '#o-mail',L[0]); p.fill('#o-pass',L[1]); p.click('.mbtn'); p.wait_for_selector('text=Choose your own password',timeout=10000); p.fill('#o-pass',own); p.click('.mbtn'); return p
+        shot.URL=U+path; p=page(b,dark=dark); p.wait_for_selector('#o-pass'); p.fill('#o-id' if path=='staff' else '#o-mail',L[0]); p.fill('#o-pass',L[1]); p.click('.mbtn'); p.wait_for_selector('text=Choose your own password',timeout=10000); p.fill('#o-pass',own); p.click('.mbtn'); return later(p)
+    # The first login opens My details for what is still missing.
+    def later(p):
+        p.wait_for_selector('.v-details:visible, .mnav:visible',timeout=15000); p.wait_for_timeout(600)
+        if p.locator('.v-details').count(): p.click('.mform [data-m=back]'); p.wait_for_timeout(300)
+        return p
     s=phone('staff',LS,'incharge-pass-1'); s.wait_for_selector('.mact',timeout=15000); snap(s,'s1_home')
     k=phone('staff',LP,'packer-pass-11'); k.wait_for_selector('.mhero h1',timeout=15000); snap(k,'p1_home'); ok('salary is hidden on the home page','₹••' in k.inner_text('.mmoney')); k.click('.mmoney .eye'); ok('and shows with the eye',re.search(r'₹\d',k.inner_text('.mmoney')) is not None)
     k.click('.mnav [data-v=score]'); snap(k,'p2_score'); k.click('.mnav [data-v=pay]'); k.evaluate("document.querySelectorAll('.mdet').forEach(d=>d.open=true)"); snap(k,'p3_pay'); k.click('.mnav [data-v=more]'); snap(k,'p4_more'); k.click('.mgrid [data-v=ids]'); snap(k,'p5_ids'); ok('own bank details show, hidden first','7890' in k.inner_text('#me') and '001234567890' not in k.inner_text('#me')); k.click('.meye .eye'); ok('and open with the eye','001234567890' in k.inner_text('#me'))

@@ -4,6 +4,7 @@ import { whereIs } from './place.js';
 import { box, put, newId, saveDay, hasDays } from './data.js';
 import { V, A, ui, esc, inr, n0, day, dayName, ic, stores, oneStore, empty, form, close, go, render, save, toast, today, seg, team, payMonthSelect, spanText, salName, plural, opt, $, hint, tabs, paged, clock12, notHere } from './ui.js';
 import { TYPE, ST } from './desk.js';
+import { askTwice } from './twice.js';
 
 const ppl = n => plural(n, 'person').replace('persons', 'people'), DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const hoursText = p => (p.from && p.to ? `${clock12(p.from)} to ${clock12(p.to)}`.replace(/:00/g, '') : ''), under = p => [C.TEAM_ONE[p.team], hoursText(p), p.agency ? `from ${p.agency}` : ''].filter(Boolean).join(', ');
@@ -49,11 +50,11 @@ function issueTab(s, L) {
 
 /* ---------- adding and changing one person ---------- */
 export function supportForm(p) {
-  const id = p ? p.id : newId(), v = { ...(p || { storeId: (oneStore() || {}).id, team: ui.supTeam || 'house', joined: today(), from: '08:00', to: '17:00' }), mode: 'monthly' }, own = !p && box.admin, many = box.admin && stores().length > 1, phone = { k: 'phone', l: 'Mobile number' };
+  const id = p ? p.id : newId(), mem = {}, v = { ...(p || { storeId: (oneStore() || {}).id, team: ui.supTeam || 'house', joined: today(), from: '08:00', to: '17:00' }), mode: 'monthly' }, own = !p && box.admin, many = box.admin && stores().length > 1, phone = { k: 'phone', l: 'Mobile number' };
   form({ title: p ? p.name : 'Housekeeping or security', intro: p ? '' : 'No app and no login for them.', v, f: [
     { k: 'name', l: 'Name', req: true, wide: true }, ...(many ? [{ k: 'storeId', l: 'Store', t: 'select', wide: true, o: stores().map(s => [s.id, s.name]), say: id => whereIs(box.D, id) || 'No address yet. Add it in Stores, targets.' }] : []), { k: 'team', l: 'Work', t: 'select', o: C.SUPPORT.map(t => [t, C.TEAM_ONE[t]]) }, phone,
     { k: 'from', l: 'Work starts', t: 'time' }, { k: 'to', l: 'Work ends', t: 'time' }, { k: 'off', l: 'Weekly off', t: 'select', o: [['', 'By roster'], ...DAYS.map((d, i) => [String(i), d])] }, { k: 'joined', l: 'Joined on', t: 'date' }, { k: 'agency', l: 'Agency, if any', wide: true, p: 'Name of the company they come from' }, ...(own ? [{ k: 'mode', l: 'Paid by', t: 'select', o: [['monthly', 'Month'], ['daily', 'Day']] }, { k: 'amount', l: 'Salary ₹', t: 'number' }] : [])],
-  done: async v => { const { mode, amount, ...s } = v; ui.supTeam = v.team; if (await save(async () => { await put('staff', id, { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s, shift: '' }); if (own && amount) await put('pay', id, { mode, amount, att: null, ot: null, pf: false, esi: false }); }, p ? 'Saved' : 'Added')) { close(); render(true); } } });
+  done: async v => { const { mode, amount, ...s } = v; if (!p || ['name', 'phone'].some(k => (s[k] || '') !== (p[k] || ''))) { const q = askTwice({ storeId: (p || { storeId: (oneStore() || {}).id }).storeId, ...s }, mem, { id: p ? p.id : '', ...(p ? { ok: 'Save anyway' } : {}) }); if (q) return q; } ui.supTeam = v.team; if (await save(async () => { await put('staff', id, { ...(p || { active: true, ts: Date.now(), storeId: (oneStore() || {}).id }), ...s, shift: '' }); if (own && amount) await put('pay', id, { mode, amount, att: null, ot: null, pf: false, esi: false }); }, p ? 'Saved' : 'Added')) { close(); render(true); } } });
 }
 A.addsupport = () => (stores().length ? supportForm(null) : toast('Add a store first', true));
 A.supfiles = () => { const s = oneStore(); ui.store = s.id; const m = ui.supTab === 'day' && ui.supDate ? C.payMonth(box.D.cfg, ui.supDate) : supMonth(s); form({ title: 'Report', intro: `${s.name}, ${salName(m)}: attendance, salary and issues of housekeeping and security.`, ok: 'Get it', f: [{ k: 'how', l: 'File', t: 'select', o: [['pdf', 'PDF, to read or share'], ['xlsx', 'Excel']], wide: true }], done: async v => { close(); A.file({ dataset: { k: 'support', h: v.how === 'pdf' ? 'pdf' : '', m } }); } }); };

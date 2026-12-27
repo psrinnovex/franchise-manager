@@ -83,6 +83,7 @@ svg.i{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-wi
 .btn.main{background:var(--btn);color:var(--btnink)}
 .btn.on{background:var(--act);color:#170f22}
 .btn.line{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+#ferr{scroll-margin-bottom:130px}
 .btn.bad{background:none;color:var(--fix);box-shadow:inset 0 0 0 1.5px currentColor}
 .btn:disabled{opacity:.5;cursor:default}
 .link{color:var(--btn);font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:6px}
