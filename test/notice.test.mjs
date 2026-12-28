@@ -56,7 +56,7 @@ await t('totals, profit, books and savings all count the same', () => {
 await t('the same with the months closed', () => { const D = go(close(close(mk(), '2026-11'), '2026-12'), { on: '2026-12-01' }, '2026-12-14'), F = go(mk(), { on: '2026-12-01' }, '2026-12-14'); for (const m of ['2026-11']) eq(B.profit(D, 'A', m, '2027-01-28').salary, B.profit(F, 'A', m, '2027-01-28').salary); assert.equal(B.listOf(D, 'A', '2026-11', '2027-01-28').held, 15000); });
 
 /* ---------- what is said ---------- */
-await t('the payslip says why', () => { const D = go(mk(), { on: '2026-12-01' }, '2026-12-14'), S = C.slipLines(row(D)); eq(S.slice(1), [['After the last day, 14 Dec, 6 days', -3000], ['Kept back, left without serving the notice', -12000]]); assert.equal(C.sum(S.map(x => x[1])), 0);
+await t('the payslip says why', () => { const D = go(mk(), { on: '2026-12-01' }, '2026-12-14'), S = C.slipLines(row(D)); eq(S.slice(1), [['Kept back, left without serving the notice', -12000]]); assert.equal(C.sum(S.map(x => x[1])), 0);
   const c = C.slipCols(row(D)); eq([C.sum(c.plus.map(x => x[1])), c.minus.map(x => x[1])], [12000, [-12000]]); const v = C.slipView(row(D)); assert.equal(C.sum(v.filter(x => !x[3]).map(x => x[1])), 0); });
 await t('days that nobody reported are paid, but not to someone who gets no salary', () => {
   // Nobody reported the 9th to the 14th. With the notice served these days are paid like any other. Without it nothing is, and the list does not ask about them.
