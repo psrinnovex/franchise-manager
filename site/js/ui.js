@@ -61,10 +61,10 @@ A.page = el => { pg[el.dataset.id].n = Number(el.dataset.n); const y = $(`[data-
 export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img src="art/${a[1]}.webp" alt="">` : ''))(EMPTY.find(x => x[0].test(t)))}<b>${esc(t)}</b>${esc(s)}${btn ? `<div class="acts">${btn}</div>` : ''}</div>`;
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
+// What an absence takes, in words. The rule itself is in core.js, at ABSENT_CUT.
+export const bonusText = `The first ${C.ABSENT_FREE} days absent in a salary month: ₹${C.ABSENT_CUT} each from the attendance bonus, and no salary is cut. From day ${C.ABSENT_FREE + 1} on, each day absent loses its salary. Someone without an attendance bonus, like a shift incharge, loses the salary of every day absent.`;
 // The rule for paid leave, in words.
-// What an absence takes from the attendance bonus, in words. The rule itself is bonusCut in core.js.
-export const bonusText = 'Absent for 1 or 2 days in the month: half of the attendance bonus is cut. More than 2 days: all of it. A shift incharge has no attendance bonus, so the whole salary is base pay.';
-export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
+export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. One that is not used is kept for the months after. More leave than that counts as absent.` : 'There is no paid leave: a day of leave counts as absent.'; };
 // '21 Nov to 20 Dec 2026'
 // One day of salary is the base ÷ this: the real number of days from the 21st to the 20th, or a fixed number if an owner chose one.
 export const payDays = (m = C.payMonth(box.D.cfg, today())) => (box.D.cfg.divisor === 'month' ? C.datesIn(C.paySpan(box.D.cfg, m)).length : C.num(box.D.cfg.divisor) || 30);
