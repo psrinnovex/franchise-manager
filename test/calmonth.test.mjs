@@ -34,14 +34,14 @@ const all = (to = '2027-02-28', x, s, who) => D({ a: run('2026-11-21', to), h: r
   const m = all('2027-02-28', {}, { payFrom: '2026-12-10' }); ok('a day inside a salary month is the same day for all', ['g', 'a'].map(id => C.payFromOf(m, C.staffOf(m, id))), ['2026-12-10', '2026-12-10']); ok('and the guard has the 10th to the 31st', of(list(m, DEC), 'g').net, 11000);
   ok('no such day: nothing to change', C.payFromOf(all('2027-02-28', {}, { payFrom: '' }), d.staff[2]), ''); }
 
-// ---- paid leave is what the owner or the manager marks for them
-{ const d = all(); for (const x of d.days) if (['2026-11-28', '2026-12-02', '2026-12-30'].includes(x.date)) x.support.g = { a: 'L' }; ok('each leave is in the month of its day, and paid as before', [NOV, DEC].map(m => (r => [r.at.L, r.at.U, r.net])(of(list(d, m), 'g'))), [[1, 0, 15500], [2, 0, 15500]]); }
+// ---- a day of leave is no paid day for them, and it is in the month of its day: 15,500 ÷ 30 for November, 500 for December
+{ const d = all(); for (const x of d.days) if (['2026-11-28', '2026-12-02', '2026-12-30'].includes(x.date)) x.support.g = { a: 'L' }; ok('each leave is in the month of its day, and is not paid', [NOV, DEC].map(m => (r => [r.at.L, r.at.U, r.net])(of(list(d, m), 'g'))), [[1, 0, 14983], [2, 0, 14500]]); }
 
-// ---- absent days, counted in their own month: the first 2 take nothing from a salary without a bonus, from the 3rd on each takes a day more
+// ---- absent days, counted in their own month: they are not paid, and nothing more is cut. For a packer the 3rd one takes a day
 { const gone = (id, D1) => { const d = all(); for (const x of d.days) if (D1.includes(x.date)) (id === 'a' ? (x.att.a = { a: 'A', z: 'A', p: 0 }) : (x.support[id] = { a: 'A' })); return [NOV, DEC, JAN].map(m => { const r = of(list(d, m), id); return r ? [r.at.A, r.absN || 0] : null; }); }, L = ['2026-12-05', '2026-12-18', '2026-12-26'];
-  ok('5, 18 and 26 December are 3 absent days in December for a guard, 2 and 1 for a packer', [gone('g', L), gone('a', L)], [[[0, 0], [3, 1], [0, 0]], [null, [2, 0], [1, 0]]]); ok('29 November, 1 and 2 December are 1 and 2 for a guard, 3 for a packer', [gone('g', ['2026-11-29', '2026-12-01', '2026-12-02']), gone('a', ['2026-11-29', '2026-12-01', '2026-12-02'])], [[[1, 0], [2, 0], [0, 0]], [null, [3, 1], [0, 0]]]);
-  const d = all(); for (const x of d.days) if (L.includes(x.date)) x.support.g = { a: 'A' }; const r = of(list(d, DEC), 'g'); ok('3 absent of 31 days at 500: 28 days, less 1 more', [r.net, r.absCut], [13500, 500]);
-  const part = (from, to) => C.payrollRow(d, C.staffOf(d, 'g'), DEC, to, null, from), sum = [['2026-12-01', '2026-12-20'], ['2026-12-21', '2026-12-31']].map(([x, y]) => (q => q.base - (q.absCut || 0))(part(x, y))); ok('the parts of the month cost the same as the whole', C.sum(sum), 13500); }
+  ok('5, 18 and 26 December are 3 absent days in December for a guard, 2 and 1 for a packer', [gone('g', L), gone('a', L)], [[[0, 0], [3, 0], [0, 0]], [null, [2, 0], [1, 0]]]); ok('29 November, 1 and 2 December are 1 and 2 for a guard, 3 for a packer', [gone('g', ['2026-11-29', '2026-12-01', '2026-12-02']), gone('a', ['2026-11-29', '2026-12-01', '2026-12-02'])], [[[1, 0], [2, 0], [0, 0]], [null, [3, 1], [0, 0]]]);
+  const d = all(); for (const x of d.days) if (L.includes(x.date)) x.support.g = { a: 'A' }; const r = of(list(d, DEC), 'g'); ok('3 absent of 31 days at 500: 28 days, and nothing more is cut', [r.net, r.absCut], [14000, 0]);
+  const part = (from, to) => C.payrollRow(d, C.staffOf(d, 'g'), DEC, to, null, from), sum = [['2026-12-01', '2026-12-20'], ['2026-12-21', '2026-12-31']].map(([x, y]) => (q => q.base - (q.absCut || 0))(part(x, y))); ok('the parts of the month cost the same as the whole', C.sum(sum), 14000); }
 
 // ---- the first paid leave comes a month after joining, for them too
 { const d = all('2027-02-28', {}, {}, { g: { joined: '2026-12-04' } }); ok('joined on 4 December: the first one is there from 4 January, in their January', [DEC, JAN].map(m => (x => [x.had, x.start])(C.leaveIn(d, C.staffOf(d, 'g'), m))), [[0, '2027-01-04'], [1, '2027-01-04']]); }

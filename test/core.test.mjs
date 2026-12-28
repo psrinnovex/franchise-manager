@@ -19,8 +19,8 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   for (let i = 1; i <= 31; i++) D.days.push({ storeId: 'x', date: `2026-12-${String(i).padStart(2, '0')}`, shifts: { Morning: { people: { a: { a: i < 3 ? 'A' : i === 3 ? 'H' : i % 7 === 0 ? 'O' : 'P', ot: i === 10 ? 4 : 0 } } } } });
   D.advances = [{ staffId: 'a', month: '2026-12', amount: 1000 }];
   const r = C.payrollRow(D, D.staff[0], '2026-12', '2026-12-31', 0);
-  const b = 18600 - 600 * 2.5, ot = 4 * 18600 / 26 / 8 * 2, g = b + ot;
-  assert.equal(r.base, b); assert.equal(r.cut, 1500); assert.equal(r.ot, Math.round(ot)); assert.equal(r.pf, Math.round(b * .12)); assert.equal(r.esi, Math.ceil(g * .0075)); assert.equal(r.unmarked, 0);
+  const b = 18600 - 600 * 0.5, ot = 4 * 18600 / 26 / 8 * 2, g = b + ot;
+  assert.equal(r.base, b); assert.equal(r.cut, 300); assert.equal(r.absCut, 0); assert.equal(r.ot, Math.round(ot)); assert.equal(r.pf, Math.round(b * .12)); assert.equal(r.esi, Math.ceil(g * .0075)); assert.equal(r.unmarked, 0);
   assert.equal(r.net, Math.round(g) - r.pf - r.esi - 1000); assert.equal(r.er, Math.round(b * .13) + Math.ceil(g * .0325 - 1e-9));
   D.pay.a = { mode: 'daily', amount: 700 }; const d = C.payrollRow(D, D.staff[0], '2026-12', '2026-12-31', 0); assert.equal(d.base, 700 * (31 - 2 - 1 - 4 + .5));
   D.staff[0].joined = '2026-12-16'; D.pay.a = { mode: 'monthly', amount: 31000 }; assert.equal(C.payrollRow(D, D.staff[0], '2026-12', '2026-12-31', 0).base, 16000 - 0); }
