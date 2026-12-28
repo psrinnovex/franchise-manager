@@ -5,7 +5,7 @@
 
    Zepto's side follows the marks of the salary list, so both sides are about the same days:
    - A month is the whole amount. A day is the amount ÷ the days of that month. Days worked and weekly offs count, half a day is half, an absence is nothing. A day that nobody reported counts on neither side: we pay nothing for it, and Zepto's report has nothing to pay for either.
-   - The attendance bonus is lost with one absence. Part of a month has its part of it.
+   - The attendance bonus is lost with one absence. Part of a month has its part of it. While a salary month is running, its days to come count for the bonus on both sides, because the salary list has the whole bonus from the first day.
    - Zepto's report has nothing to pay for a day of leave, so leave is a day away for Zepto, also when we pay it. The owner can say that Zepto pays it too.
    - Someone on Zepto's payroll is paid by Zepto directly: nothing comes to us for those days, and their prizes are still our cost.
    Our side is the `cost` of the salary list, to the rupee. */
@@ -34,7 +34,7 @@ export function newRates(old, r, leave, from) {
 /* ---------- one person ---------- */
 /* What Zepto gives for one person in these days: base + att = give. `rate` is the newest amount, or null when Zepto has none for this work.
    lost: the bonus that went with an absence. paid, away, off: days that Zepto pays, days away, and those of them that are leave which we pay. */
-export function fromZepto(D, s, span, asOf, since) {
+export function fromZepto(D, s, span, asOf, since, whole) {
   const dim = diffDays(span.from, span.to) + 1, L = versions(manOf(D, s.storeId)), first = [span.from, since || '', C.payFrom(D, s.storeId), s.joined || ''].sort()[3], end0 = [span.to, asOf || span.to, s.left || span.to].sort()[0], [from, to] = first <= end0 ? C.ourDays(s, first, end0) : [first, end0];
   const out = { rate: ((L.filter(v => (v.from || '') <= (to < from ? end0 : to)).pop() || {}).r || {})[s.team] || null, base: 0, att: 0, lost: 0, give: 0, paid: 0, away: 0, off: 0, dim, from, to }; if (from > to || !L.length) return out;
   const { days } = C.attendance(D, s.id, from, to); let bonus = 0, i = -1;
@@ -43,13 +43,14 @@ export function fromZepto(D, s, span, asOf, since) {
     const gone = a === 'A' || a === 'U' || (a === 'L' && !v.leave), n = gone ? 0 : a === 'H' ? 0.5 : 1; if (gone) { out.away++; if (a === 'L') out.off++; }
     out.paid += n; out.base += (num(q.pay) / dim) * n; bonus += num(q.att) / dim;
   }
+  if (whole && out.paid) { const [, end] = C.ourDays(s, first, [span.to, s.left || span.to].sort()[0]); if (end > to) for (const d of datesIn({ from: addDays(to, 1), to: end })) bonus += num((rateFor(D, s.storeId, s.team, d) || {}).att) / dim; }
   out.base = Math.round(out.base); bonus = Math.round(bonus); if (out.away) out.lost = bonus; else out.att = bonus; out.give = out.base + out.att; return out;
 }
 
 /* ---------- a list of people ---------- */
 /* One line for each row of a salary list. kind: 'ok', 'none' (Zepto has no amount for this work), 'zepto' (on Zepto's payroll), 'open' (no salary set yet, so Zepto's side is left out: it would look like money saved). */
-function lineOf(D, storeId, r, span, asOf, since) {
-  const s = C.staffOf(D, r.id) || { id: r.id, storeId, team: r.team }, z = fromZepto(D, { ...s, storeId, team: r.team }, span, asOf, since), kind = r.zepto === 1 ? 'zepto' : r.noPay ? 'open' : z.rate ? 'ok' : 'none';
+function lineOf(D, storeId, r, span, asOf, since, whole) {
+  const s = C.staffOf(D, r.id) || { id: r.id, storeId, team: r.team }, z = fromZepto(D, { ...s, storeId, team: r.team }, span, asOf, since, whole), kind = r.zepto === 1 ? 'zepto' : r.noPay ? 'open' : z.rate ? 'ok' : 'none';
   const x = kind === 'ok' ? z : { ...z, base: 0, att: 0, lost: 0, give: 0 }, cost = num(r.cost), prize = num(r.incentive), ot = num(r.ot), more = num(r.extra) + num(r.bonus) + Math.max(0, num(r.notice)), er = num(r.er), less = num(r.less) + num(r.fine) + Math.max(0, -num(r.notice));
   return { id: r.id, name: r.name, team: r.team, storeId, kind, half: r.zepto === 2, z: x, give: x.give, cost, left: x.give - cost, sal: cost - prize - ot - more - er + less, prize, ot, more, er, less, r };
 }
@@ -60,7 +61,7 @@ export const byTeam = L => TEAMS.map(t => ({ team: t, L: L.filter(x => x.team ==
 
 /* A salary month: `list` is the salary list as the Salary page has it, so what we pay is the same there and here. */
 export function saving(D, storeId, m, today, list) {
-  const span = paySpan(D.cfg, m), asOf = m >= payMonth(D.cfg, today) ? today : null, rows = list.rows.map(r => lineOf(D, storeId, r, span, asOf)); return { storeId, m, span, run: !!asOf && asOf <= span.to, on: versions(manOf(D, storeId)).some(v => (v.from || '') <= span.to), rows, ...totals(rows) };
+  const span = paySpan(D.cfg, m), asOf = m >= payMonth(D.cfg, today) ? today : null, rows = list.rows.map(r => lineOf(D, storeId, r, span, asOf, null, true)); return { storeId, m, span, run: !!asOf && asOf <= span.to, on: versions(manOf(D, storeId)).some(v => (v.from || '') <= span.to), rows, ...totals(rows) };
 }
 
 /* A whole month in which everyone comes every day, with the people, salaries and rates of today. Worked out by the same salary rules, on a made-up month: at work each day, and off on Sundays.
