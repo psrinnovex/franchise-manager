@@ -1062,18 +1062,18 @@ export function profit(D, storeId, month, today) {
   const lastDay = known.length ? known[known.length - 1].date : list.length ? list[list.length - 1].date : null;
   const current = month === monthOf(today);
   const asOf = current ? lastDay || today : to;
-  // A store that starts part way through a month is counted from its first day here, not from the 1st.
-  const begin = st.since && st.since > from && st.since <= to ? st.since : from;
-  const frac = current && !lastDay ? 0 : clamp((diffDays(begin, asOf) + 1) / dim, 0, 1);
+  // Zepto's own bill, once it is uploaded, is the real income. It is for the whole month, so every cost of that month comes off it whole, also when the store was added to this app later or the last report is not in yet.
+  // Without a bill, a store that starts part way through a month is counted from its first day here, not from the 1st.
+  const bill = billOf(D, storeId, month), begin = !bill && st.since && st.since > from && st.since <= to ? st.since : from;
+  const frac = bill ? 1 : current && !lastDay ? 0 : clamp((diffDays(begin, asOf) + 1) / dim, 0, 1);
   let orders = 0, sales = 0, loss = 0, penalty = 0, cancelled = 0;
   for (const x of SD) { orders += num(x.orders); sales += num(x.sales); penalty += num(x.penalty); cancelled += num(x.cancelled); }
   loss = lossSum(SD);
   const m = D.money[storeId] || {};
   const vary = num(m.perOrder) * orders + (num(m.pct) / 100) * sales;
   const plain = vary + num(m.fixed) * frac, floor = num(m.minimum) * frac;
-  // Zepto's own bill, once it is uploaded, is the real income. Stock loss and penalties are already taken off in it.
-  const bill = billOf(D, storeId, month), // Paid by the order, but there is no store report with the orders yet: without Zepto's bill the income is not known, so no profit or loss is claimed.
-    blind = list.length > 0 && !orders && !sales && !num(m.fixed) && !num(m.minimum), terms = !blind && (num(m.perOrder) > 0 || num(m.pct) > 0 || num(m.fixed) > 0 || num(m.minimum) > 0), was = bill || terms ? null : lastBill(D, storeId, month);
+  // Stock loss and penalties are already taken off in the bill. Paid by the order, but there is no store report with the orders yet: without Zepto's bill the income is not known, so no profit or loss is claimed.
+  const blind = list.length > 0 && !orders && !sales && !num(m.fixed) && !num(m.minimum), terms = !blind && (num(m.perOrder) > 0 || num(m.pct) > 0 || num(m.fixed) > 0 || num(m.minimum) > 0), was = bill || terms ? null : lastBill(D, storeId, month);
   const income = bill ? num(bill.net) : was ? num(was.net) * frac : Math.max(plain, floor), tax = bill ? billGst(D, storeId, bill.net) : null;
   // While the month runs, salaries are counted for the days of this month so far. When it is over, or Zepto's bill is in, it is the salary list of the same month.
   const fixedList = shutList(D, storeId, month), open = current && !bill, pay = !open && fixedList ? fixedList : open ? payroll(D, storeId, month, asOf, begin, { from, to }) : payroll(D, storeId, month, month >= payMonth(D.cfg, today) ? today : null, begin > from && !bill ? begin : undefined), hand = bill && has(bill.hand) ? num(bill.hand) : null;   // hand: salaries paid outside the app, typed by the owner

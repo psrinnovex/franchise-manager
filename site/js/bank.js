@@ -9,14 +9,25 @@ const people = n => plural(n, 'person').replace('persons', 'people'), short = m 
 // '1 to 30 Nov', '21 Nov to 20 Dec' or '5 Dec'.
 export const daysSay = (a, b) => (a === b ? day(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))} to ${day(b)}` : `${day(a)} to ${day(b)}`);
 // How the two calendars fit, in the words of the store's own settings.
-export const howSay = () => { const { cfg } = box.D, e = C.payEnd(cfg), z = C.ordinal(Number(K.comesBy(cfg, '2026-01').slice(8))), p = C.ordinal(Number(C.payDate(cfg, '2026-01').slice(8))); return `Zepto pays for the 1st to the last day of a month, and the money comes by the ${z} of the next month. ${e ? `Salaries are for the ${C.ordinal(e + 1)} to the ${C.ordinal(e)}, and are paid by the ${p}. So the days after the ${C.ordinal(e)} are already worked, but paid only one month later. That money has to stay in the bank.` : `Salaries are for the same days, and are paid by the ${p}.`}`; };
+export const howSay = () => { const { cfg } = box.D, e = C.payEnd(cfg), z = C.ordinal(Number(K.comesBy(cfg, '2026-01').slice(8))), p = C.ordinal(Number(C.payDate(cfg, '2026-01').slice(8))); return `Final profit = the final net payout on Zepto’s bill − the salaries of that month − the costs you added.\nZepto pays for the 1st to the last day of a month, and the money comes by the ${z} of the next month. ${e ? `Salaries are for the ${C.ordinal(e + 1)} to the ${C.ordinal(e)}, and are paid by the ${p}. The days after the ${C.ordinal(e)} are in the next salary list, so they come off the next bill.` : `Salaries are for the same days, and are paid by the ${p}.`}\nBefore the bill is in, the profit is an estimate of the days so far.`; };
 
 /* ---------- the salary inside the profit ---------- */
-// "Salary, 1 to 30 Nov", so that nobody takes it for the list of the 21st to the 20th. Without the salaries in the app there is no name to give.
-export const salarySay = p => { const w = p.work, { last, first } = w, to = last.sum || last.to >= last.from ? last.to : first.to, from = first.from <= to ? first.from : last.from; return `Salary${box.D.cfg.cuts ? ' with PF and ESI share' : ''}, ${daysSay(from, to)}`; };
-// Its two parts, each with the day it is paid.
+// "Salaries, 21 Oct to 20 Nov" with Zepto's bill: the list as the Salary page has it. Before the bill "Salary, 1 to 28 Dec", the days so far, so that nobody takes it for the list.
+export const salarySay = p => { const w = p.work, { last, first } = w, to = last.sum || last.to >= last.from ? last.to : first.to, from = first.from <= to ? first.from : last.from, cuts = box.D.cfg.cuts ? ' with PF and ESI share' : ''; return p.bill ? `Salaries${cuts}, ${daysSay(first.from, first.to)}` : `Salary${cuts}, ${daysSay(from, to)}`; };
+// With the bill: is it paid, and can the number still change. Before the bill: its two parts, each with the day it is paid.
 export const salaryParts = p => { const { first, last } = p.work; return first.sum > 0 && last.sum > 0 ? [first, last].map(x => [`${daysSay(x.from, x.to)}, paid by ${day(x.by)}`, x.sum]) : []; };
-export const partsBox = p => { const L = salaryParts(p); return L.length ? `<div class="mparts">${L.map(([l, n]) => `<span>${l}</span><span>${inr(n)}</span>`).join('')}</div>` : ''; };
+const paidSay = p => {
+  const x = p.cash, w = p.work, bare = p.pay.rows.filter(r => r.noPay).length; if (p.early) return `The store opened on ${day(p.st.launch)}. The salaries of its first days are in the list of ${short(C.addMonths(p.month, 1))}.`; if (w.hand) return 'The total you typed.';
+  return [x.waiting && x.left > 0.5 ? (x.given > 0.5 ? `${inr(x.given)} paid, ${inr(x.left)} still to pay by ${day(w.first.by)}.` : `To pay by ${day(w.first.by)}, not marked as paid yet.`) : 'All paid.', p.pay.shut ? '' : 'This list is not closed yet, so it can still change.', bare ? `<b class="fix">${people(bare)} without a salary ${bare === 1 ? 'is' : 'are'} not counted.</b>` : ''].filter(Boolean).join(' ');
+};
+export const partsBox = p => { if (p.bill) return p.noSal ? '' : `<p class="mut sm" style="grid-column:1/-1;margin-top:4px">${paidSay(p)}</p>`; const L = salaryParts(p); return L.length ? `<div class="mparts">${L.map(([l, n]) => `<span>${l}</span><span>${inr(n)}</span>`).join('')}</div>` : ''; };
+
+/* ---------- the final profit, once Zepto's bill is in ----------
+   The sum as it is done by hand: the final net payout, less the salaries, less each cost. The main owner sees it on the bill, the other owners too. */
+export function finalCard(s, m, more = '', p = profitOf(s, m)) {
+  const cost = [...p.fixed.map(c => [c.name, 'every month', c.amount]), ...p.extra.map(c => [c.name, day(c.date), c.amount])].filter(c => c[2]), minus = n => inr(-n), row = (l, sub, v) => `<div><span>${l}${sub ? `<br><small class="mut">${sub}</small>` : ''}</span><span>${v}</span></div>`;
+  return `<div class="card fin"><h2>${p.noSal ? 'Profit' : `Final ${p.profit < 0 ? 'loss' : 'profit'}`}, ${monthName(m)}${hint(howSay())}</h2><div class="flow" style="margin-top:10px"><div><b>Final net payout on the bill</b><b>${inr(p.income)}</b></div>${p.noSal ? row(`Salaries, ${daysSay(p.work.first.from, p.work.first.to)}`, '', '<b class="watch">Not in the app</b>') : `<div><span>${esc(salarySay(p))}</span><span>${minus(p.salary)}</span>${partsBox(p)}</div>`}${cost.map(([n, w, v]) => row(esc(n), w, minus(v))).join('') || row('Other costs', '', '<span class="mut">None added</span>')}${p.noSal ? '' : `<div class="tot"><b>Final ${p.profit < 0 ? 'loss' : 'profit'}</b><b class="big2 ${p.profit < 0 ? 'fix' : 'good'}">${inr(p.profit)}</b></div>`}</div><p class="mut sm" style="margin-top:10px">Before income tax. GST is not in it, because it goes to the government.</p>${more}</div>`;
+}
 
 /* ---------- the money of one month, by date ---------- */
 /* One line for each thing that happens: {on or by: a date, name, say, tone, n: rupees with their sign or null, about, tot}. The screen, Excel and the PDF are made from the same lines. */
@@ -29,11 +40,9 @@ export function pathRows(w) {
   if (gst) add('GST to the government', -gst.sum, { on: gst.done, by: gst.by, ...(gst.done ? { say: 'Paid', tone: 'good' } : { say: gst.by && t > gst.by ? 'Late. Ask your CA' : 'It is in Zepto’s money, but it is not yours', tone: gst.by && t > gst.by ? 'fix' : 'mut' }) });
   if (w.dues) add('PF, ESI and professional tax', -w.dues, { say: 'To deposit for these salaries' });
   if (w.other) add('Other costs of the month', -w.other, { say: 'From the costs you wrote down' });
-  if (w.before > 0 && w.keep != null) add(`Kept from ${short(C.addMonths(w.m, -1))} for these salaries`, w.before, { say: `They were earned from ${daysSay(C.addDays(pay.from, 0), C.addDays(w.days.from, -1))}, so they are not a cost of ${short(w.m)}` });
   if (p.noSal) add('Left before the salaries', p.cash.own, { tot: true });
-  if (w.keep != null && last.sum) add('Left in the bank', C.r2(w.keep + last.sum), { tot: true });
-  if (last.sum) add(`Keep for the salaries of ${day(last.by)}`, -last.sum, { by: last.by, say: `${daysSay(last.from, last.to)}, already worked. Paid with the next list` });
-  if (w.keep != null) add('What is yours', w.keep, { tot: true, main: true, say: Math.abs(w.keep - p.profit) < 1 ? `The profit of ${short(w.m)}` : `The profit is ${inr(p.profit)}. The rest is tax, or money that did not come` });
+  if (last.sum) add(`Salaries for ${daysSay(last.from, last.to)}`, -last.sum, { side: true, by: last.by, say: 'Already worked. In the next salary list, so it comes off the next bill' });
+  if (w.keep != null) add('What is yours', w.keep, { tot: true, main: true, say: Math.abs(w.keep - p.profit) < 1 ? `The final profit of ${short(w.m)}` : `The final profit is ${inr(p.profit)}. The rest is tax, or money that did not come` });
   return L;
 }
 const when = r => (r.on ? `<small>on</small><b>${day(r.on)}</b>` : r.by ? `<small>by</small><b>${day(r.by)}</b>` : ''), sumSay = r => (r.n == null ? '–' : `${r.about ? '<small>about</small> ' : ''}${inr(r.n)}`);
@@ -48,7 +57,7 @@ export function monthList(sts) {
     if (hasMonth(m) !== true) return `<div class="row"><span><b>${monthName(m)}</b><br><span class="mut sm">Getting these days</span></span></div>`;
     const P = sts.map(s => profitOf(s, m)), W = P.map(p => K.path(box.D, p.st.id, m, t, p)), ok = P.filter(p => p.ready), T = k => C.sum(P.map(p => p[k])), all = ok.length === P.length, bill = P.filter(p => p.bill).length, got = W.filter(w => w.zepto.got).length, sal = T('salary'), rest = T('costs') - sal, n = C.sum(W.map(w => w.pay.n)), wait = C.sum(W.map(w => w.pay.waiting)), none = W.some(w => w.pay.none), hand = W.some(w => w.pay.hand), sum = C.sum(ok.map(p => p.profit));
     const say = [`${bill || ok.length ? `Zepto ${ok.some(p => !p.bill) ? 'about ' : ''}${inr(T('income'))}` : 'No Zepto bill yet'}`, P.some(p => p.noSal) ? 'salaries missing' : `salaries ${inr(sal)}`, ...(rest > 0.5 ? [`other costs ${inr(rest)}`] : [])].join(', ');
-    const st = [m === now ? 'so far this month' : bill ? (got === P.length ? '<b class="good">Zepto’s money came</b>' : '<b class="watch">Zepto’s money not marked as received</b>') : '', none || hand || W.some(w => w.pay.run) ? '' : wait ? `<b class="watch">${n - wait} of ${n} salaries paid</b>` : n ? '<b class="good">all salaries paid</b>' : ''].filter(Boolean).join(', ');
+    const st = [m === now && !bill ? 'so far this month' : bill ? (got === P.length ? '<b class="good">Zepto’s money came</b>' : '<b class="watch">Zepto’s money not marked as received</b>') : '', none || hand || W.some(w => w.pay.run) ? '' : wait ? `<b class="watch">${n - wait} of ${n} salaries paid</b>` : n ? '<b class="good">all salaries paid</b>' : ''].filter(Boolean).join(', ');
     return `<button class="row" data-do="onemonth" data-m="${m}"><span><b>${monthName(m)}</b><br><span class="mut sm">${say}</span>${st ? `<br><span class="mut sm">${st}</span>` : ''}</span><span class="r">${ok.length ? `<b class="${sum < 0 ? 'fix' : 'good'}">${inr(sum)}</b><br><span class="mut sm">${sum < 0 ? 'loss' : 'profit'}${all ? '' : `, ${ok.length} of ${P.length} stores`}</span>` : '<span class="mut">–</span>'}</span></button>`;
   };
   return `<div class="head"><h2>Month by month</h2></div><div class="list people">${(ui.mall ? L : L.slice(0, 3)).map(one).join('')}</div>${!ui.mall && L.length > 3 ? `<button class="link" data-do="allmonths">Older months</button>` : ''}`;

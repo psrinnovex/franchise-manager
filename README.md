@@ -108,7 +108,9 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - `table.js` reads the coloured bill in a screenshot cell by cell. `bill.js` finds each line by its name and checks two sums, so a wrong reading is noticed. `billing.js` is the screen.
 - When the bill does not add up yet, the picture is drawn straight and read once more (`joinRows`). Where the readings of a number differ, the two sums say which one is right (`settleBill`): up to two numbers, only when a single way fits, and they stay marked to be looked at. A total that could not be read is asked, since without it nothing checks the rest.
 - `test/readbill.py` reads made-up bills as clear, small, blurred, shaken, dark and tilted pictures and as photos of a screen. A wrong number while the bill "adds up" must be 0.
-- Profit of a month comes from the bill once it is there. GST is added on top and shown apart, because it goes to the government.
+- Once the bill is in, the final profit of a month is, as the owner asked on 28 December 2026: **the final net payout on the bill − the salaries paid for that month − the costs that were added**. `finalCard` in `bank.js` shows it as the first thing under Zepto bill, line by line, and the Profit page, Month by month, Excel, the PDF and the app of the other owners have the same number. GST is added on top and shown apart, because it goes to the government.
+- With the bill every cost of the month comes off whole: each monthly cost, and each cost with a date in that month. That is so also when the store was added to the app during the month, or when the last store report is not in yet. Without the bill, monthly costs are shared out by day.
+- **Add a cost** opens with a day in the month on the screen, so a cost of November that is written in December comes off November.
 - A bill can be there for a month whose salaries are not in the app. No screen then says profit: `profitOf` in `ui.js` marks it (`noSal`), and the owner types what was paid in total. The month lists offer every month that has a bill.
 - `invoice-file.js` draws the tax invoice as a PDF in the owner's own layout. Numbers run on inside a financial year. A sent invoice cannot be changed in the database, only cancelled or deleted.
 - Delete, on the invoice and in Business details, takes the invoice alone or with Zepto's bill and everything written on that bill: the money received, the GST and the salary total typed by hand. Both go in one step, or nothing does (`removeAll` in `data.js`). Delete the bill takes its invoice along. Salaries, payments to staff and costs stay, and the activity log keeps the number, month and amount.
@@ -140,7 +142,7 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - **A full month** is everyone of today at work every day, without prizes and overtime. It shows if the salaries themselves fit the amounts.
 - Someone on Zepto's payroll brings nothing and costs only their prizes. Someone without a salary in the app is left out on both sides, and the screen says so.
 - New amounts start on a day, and the days before keep the old ones (`hist`). With no day they are corrected from the beginning.
-- These amounts never change the profit. The profit comes from Zepto's bill, or from the payment terms before there is a bill. On the Profit page a box shows the saving of the calendar month, and with a bill how far its manpower, incentive and recovery are from these amounts.
+- These amounts never change the profit. The profit comes from Zepto's bill, or from the payment terms before there is a bill. On the Profit page a box shows the saving of the calendar month, with the salary for those same days (`earned`), and with a bill how far its manpower, incentive and recovery are from these amounts.
 - The amounts are in `money/<store>.man`, which the database gives only to owners. The files of the app are public, so no real amount is in the code, not even as a first value of the form.
 - `test/zpay.test.mjs` checks the sums, and `test/attack15.mjs` that nobody but an owner can read or change the amounts. The second needs only the database (`online/db/up.sh`).
 
@@ -180,11 +182,13 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - The store report has no attendance of its own. Attendance comes from Zepto's report, the roster and marks set by hand.
 - `paySpan`, `payMonth` and `payDate` in `core.js` are the only places that know the dates. Salary, payslips, registers, weekly incentives (by their Sunday), final pay, housekeeping and the staff app all use them. Every day is in one salary month only.
 - Zepto's bill, GST, the profit and the monthly store report stay on the calendar month. The two calendars meet in `app/js/books.js`, and `bank.js` shows it in both apps:
-  - **Profit of November** = what Zepto pays for 1 to 30 November, less the salary for work on those same days, less the other costs. That salary has two parts: 1 to 20 November is in the list paid on 6 December, and 21 to 30 November waits for the list paid on 6 January.
-  - A rupee of a salary list is counted in one month only. The days after the 20th count in the month they were worked, the rest of the list in the month it is named after.
-  - **The money, by date**: Zepto's money by the 5th (`zeptoDay` in the salary rules), the salaries by the 6th, GST, other costs, what is left in the bank, what to keep for the next salaries, and what is yours. After the bill is in, what is yours is the profit, less income tax cut by Zepto.
-  - **Month by month** and **Next dates** use the same numbers. Use `profitOf(store, month)` on a screen, never `C.profit`: that one still takes the whole salary list off the bill of the same name.
-  - `core.js` was not changed for this. The alert about a month heading for a loss still uses its own estimate, so it can differ a little from the Profit page.
+  - **Final profit of November**, with the bill = the final net payout for 1 to 30 November, less the whole salary list of November (21 October to 20 November, paid on 6 December), less the costs of November. The days after the 20th are in the next list and come off the next bill, so each list comes off one bill only. If the salaries were not in the app, the total that was typed by hand is taken.
+  - The whole list counts from the start, also while a part of it is not paid yet. The card says how much is paid, if the list is not closed yet, and if someone in it has no salary.
+  - A store that opened after the 20th has no list with the name of its first month (`early`). Those days are in the next list.
+  - **Before the bill** the profit is an estimate of the days so far: the salary in it is for those same days (`earned` in `books.js`), in two parts, up to the 20th and after it.
+  - **The money, by date**: Zepto's money by the 5th (`zeptoDay` in the salary rules), the salaries by the 6th, GST, other costs, and what is yours. After the bill is in, what is yours is the final profit, less income tax cut by Zepto.
+  - **Month by month** and **Next dates** use the same numbers. Use `profitOf(store, month)` on a screen, never `C.profit`: that one does not know a month whose salaries are missing, and before the bill it does not split the salary by days.
+  - The alert about a month heading for a loss still uses its own estimate, so it can differ a little from the Profit page.
 
 ## Zepto's attendance report
 - Staff, Attendance, Upload Zepto's report (`attup.js`, read by `readatt.js`): one row for each person and day, headings in any order. Owners with full control and store managers can upload. The same days can be uploaded again.
