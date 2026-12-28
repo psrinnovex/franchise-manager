@@ -159,6 +159,18 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - `slipAll` makes the lines once: `slipLines` for adding up, `slipCols` for the two columns on paper, `slipView` for a screen, with short words and a small note.
 - `test/weekoff.test.mjs` checks the weekly offs, the paid days and the absent days, also with 1,200 made-up months. `test/nomark.test.mjs` checks the rest. In the other checks `test/present.mjs` marks the days that a check is not about.
 
+## The salary list: who is in it, and what stands in the Excel and PDF
+- As the owner asked on 29 December 2026, the salary list of a month has everyone who gets a salary from that store, of every team: packers, putaway, shift incharges, return associates, other work, housekeeping and guards.
+- Two kinds of people get ₹0 and are not in it (`outOf` in `files.js`). Who left, or stopped coming, without serving the notice, also when their final pay was saved with ₹0. And whose salary Zepto pays, when the store has nothing to give them in that month.
+- Someone who got a part of the salary before stays in the list, with that part. So does someone without a salary amount yet: the list says "Not set" and names them, so nobody is forgotten.
+- `payList` gives the people in the list and the others. The Excel, the PDF, All payslips, the salary table of Housekeeping and security, the Salary page and the app of the other owners all use it, so they always show the same people. Under the list stands how many are left out and why, without names. On the screen the others are in a closed box, **Not in the salary list**. The sums do not change, because the others have ₹0.
+- The registers by law keep everyone, because the law asks for it. The bank list has its own page with the reason for each person who is not in it.
+- The Excel starts with name, Job Role (the designation on the payslip), PAN, the last 4 digits of Aadhaar, account number, IFSC, bank, name on the account and mobile. UPI ID, UAN, ESI number and **Still needed** come only when somebody has something there. Then the days and the amounts, as before.
+- The PDF has the same in two tables for each store: the pay, and on a page of its own the PAN and bank details with the amount to pay.
+- What nobody typed stays empty and is named under Still needed. Bank details that the person changed and nobody checked are named there too.
+- The file is private now, so the app asks before it makes it, as for the bank list. Managers cannot get it.
+- `node test/salarylist.browser.mjs` makes these files with one person of every kind and reads them again. It needs no database, only `pdftotext`.
+
 ## The Salary page: two small buttons, and the sum that opens
 - Since 29 December 2026, as the owner asked, the long notes about days not reported and about salary that is kept back are no longer on the Salary page. Two small buttons stand there instead, each with the number of people and the amount, and each opens a page of its own (`paygaps.js`). A button shows only when there is somebody.
 - **Days not reported** (`noreport`) has the whole amount and everyone with such days, the most days first. A person opens to the calendar of the salary month. A tap on a day marked NR says what it was, in the same form as Attendance. A closed month has no such button, because its list is fixed.
