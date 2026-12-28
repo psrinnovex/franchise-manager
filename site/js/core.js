@@ -524,7 +524,8 @@ export function goalFor(D, st, shift, team, week) {
 export const PUT_MIN_FROM = '2026-12-21';
 export function noMin(D, st, shift, week) { if (week < PUT_MIN_FROM) return false; const own = goalAt(((st && st.goals) || {})[`${shift}|putaway`], week), g = goalAt((D.cfg.goals || {}).putaway, week); if (own && (!anyGoal(own, 'putaway') || has(own.units))) return false; return !(g && has(g.units)); }
 // Puts a new target in place from a Monday on. Numbers for earlier weeks stay as they were.
-export function newGoal(old, next, from) { const keep = goalAt(old, addDays(from, -1)); return { ...next, from, old: keep ? { ...keep, old: null } : null }; }
+// A target that has not counted for a whole week yet (it starts on `mon`, the Monday of this week, or later) and gets only another day moves: until then the one from before counts.
+export function newGoal(old, next, from, mon) { const moves = !!old && !!mon && old.from >= mon && ['by', 'off', ...Object.values(GOALS).flat().map(x => x[0])].every(k => String(old[k] ?? '') === String(next[k] ?? '')), keep = goalAt(moves ? old.old : old, addDays(from, -1)); return { ...next, from, old: keep ? { ...keep, old: null } : null }; }
 // What one person did in the week, set against the target: [[key, done, needed, reached, kind]].
 // At night packers have two jobs, so an amount is asked only for the part of the shift given to that job.
 export function goalRows(D, st, p, week) {
@@ -720,11 +721,27 @@ export const bonusCut = at => (!num(at.A) ? 0 : num(at.A) > HALF_BONUS || !(num(
 export const dayRs = n => (Math.round(num(n) * 100) / 100).toLocaleString('en-IN', num(n) % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
 export const ratesOf = p => [...((p && p.hist) || []), rate(p || {}, (p && p.from) || '')].sort((a, b) => a.from.localeCompare(b.from));
 export const rateOn = (p, date) => ratesOf(p).filter(r => r.from <= date).pop() || ratesOf(p)[0];
+export const samePay = (a, b) => !RATE.some(k => String(rate(a || {})[k] ?? '') !== String(rate(b || {})[k] ?? ''));
+/* The pay from a day on. The days before it keep what they had, and without a day it holds from the beginning.
+   The same pay with another day moves its start, earlier or later: the pay from before it then holds until the new day. With no day given at all (undefined) the same pay stays as it is. */
 export function newPay(old, next, from) {
-  const p = old || {}, out = { ...p, ...next };
-  if (!RATE.some(k => String(rate(p)[k] ?? '') !== String(rate(out)[k] ?? ''))) return { ...out, from: p.from || '', hist: p.hist || [] };
-  const hist = num(p.amount) && from ? ratesOf(p).filter(r => r.from < from) : [];
-  return { ...out, from: hist.length ? from : '', hist };
+  const p = old || {}, out = { ...p, ...next }, same = samePay(p, out);
+  if (same && from == null) return { ...out, from: p.from || '', hist: p.hist || [] };
+  const hist = num(p.amount) && from ? (same ? p.hist || [] : ratesOf(p)).filter(r => r.from < from) : [];
+  let start = hist.length ? from : ''; while (hist.length && samePay(hist[hist.length - 1], out)) start = hist.pop().from;   // back to the pay of the days before: that is one pay, not two
+  return { ...out, from: start, hist };
+}
+// The same for the pay of today, when a later one is already planned: the planned one stays.
+export function payNow(old, next, from, today) {
+  const L = ratesOf(old), later = L.filter(r => r.from > today && r.from > from); if (!later.length || later.length === L.length) return newPay(old, next, from);
+  const was = L.slice(0, -later.length), x = newPay({ ...old, ...was.pop(), hist: was }, next, from), last = later.pop(); return { ...x, ...last, hist: [...x.hist, rate(x, x.from), ...later] };
+}
+/* Where the start of a pay falls for this person. L: every pay with its first day. first: the first day that is paid at all, and why: they joined on it ('join') or the store's salaries count from it ('store').
+   all: every paid day has the last pay. shut: closed months with days whose pay is another one than in `old`. They keep their numbers. */
+export function payStart(D, s, pay, old) {
+  const a = s.joined || '', b = payFrom(D, s.storeId), first = a > b ? a : b, L = ratesOf(pay), end = L[L.length - 1];
+  const shut = Object.keys(D.closed || {}).filter(k => k.startsWith(`${s.storeId}_`) && D.closed[k].rows).map(k => k.slice(s.storeId.length + 1)).filter(m => (({ from, to }) => to >= first && datesIn({ from: from > first ? from : first, to }).some(d => !samePay(rateOn(pay, d), rateOn(old, d))))(paySpan(D.cfg, m))).sort();
+  return { L, first, why: !first ? '' : a > b ? 'join' : 'store', all: end.from <= first, shut };
 }
 /* ---------- on whose payroll ----------
    Zepto can pay the salary of a shift incharge and of a store manager, never of anyone else.

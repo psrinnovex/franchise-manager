@@ -124,6 +124,15 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - 21 November to 20 December is the December salary, paid on 6 January. `test/core7.test.mjs` checks the days, the pay day, the reminder and the Staff app.
 - An advance comes off the next salary that is paid (`nextPay`): one approved on 25 December comes off the salary of 6 January. A new salary in an offer letter starts on the 21st, not on the 1st.
 
+### The day a salary starts
+- `pay.from` is the first day of the newest salary, and `pay.hist` has the ones before it. Each day is paid at the salary of that day (`rateOn`), so any day works: in the past, in the middle of a month, or later.
+- **Starts from** opens with the day that is saved. Until 28 December 2026 it always opened with the 21st, and a day that was changed without the amount was not saved. Now `newPay` moves the start, earlier or later. A date that is cleared means from the beginning.
+- When the amount is changed, the date goes to the start of this salary month, unless a day was picked. So the days before are never changed by accident. The line under the date says what it means for this person, also when they joined later, when the store's salaries count from a later day (`payFrom`), or when a month is closed and keeps its numbers (`payStart`).
+- Everyone's salary changes the salary of today. A raise that is planned for later stays (`payNow`).
+- A field of `form` in `ui.js` can have `auto`, a value that follows the other boxes until the person sets it, and `say`, a line under it.
+- The date of Zepto's amounts (`newRates`) and of a minimum target that has not started yet (`newGoal`) move in the same way.
+- `node test/startday.test.mjs` checks every start day over five months against a sum made day by day. `node test/startday.browser.mjs` uses the form itself and needs no database.
+
 ## Saving on salaries
 - The owner writes for each store what Zepto pays for one person a month: an amount and an attendance bonus for each kind of work (Money, Saving, or Money, Costs, What Zepto pays for staff). One tick gives the same to all stores that have no other amounts. A store with amounts of its own is named on a tick of its own, and keeps them unless that is switched on. The app puts it next to what each person costs and shows what is left: each person, by the work they do, each store and all stores. There is an Excel file and a PDF.
 - `zpay.js` works it out and `saving.js` is the screen, the same one in both owner apps. Only an owner with full control can change the amounts.

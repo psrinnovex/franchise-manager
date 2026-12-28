@@ -25,7 +25,7 @@ function show(title, html, cls = '') {
 }
 const nameOf = el => { const l = el.closest('label'), t = l && (l.querySelector('.fl') || l).firstChild; return (el.getAttribute('aria-label') || (t && t.nodeType === 3 ? t.textContent : t ? t.textContent : '') || W.choose).replace(/[₹:]\s*$/, '').trim(); };
 // A live update can redraw the page while the sheet is open, so the field is looked up again before the value goes in.
-function give(value) { const el = field && field.isConnected ? field : field && field.id && document.getElementById(field.id); sheet.close(); if (!el || el.value === value) return; el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+function give(value) { const el = field && field.isConnected ? field : field && field.id && document.getElementById(field.id); sheet.close(); if (!el) return; el.dataset.own = ''; if (el.value === value) return; el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
 
 function pickList(el) {
   const O = [...el.options].filter(o => !o.disabled), row = o => `<button type="button" role="option" aria-selected="${o.selected}" data-v="${esc(o.value)}"><span>${esc(o.textContent)}</span>${o.selected ? svg('ok') : ''}</button>`;
