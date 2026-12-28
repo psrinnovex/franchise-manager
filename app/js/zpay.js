@@ -48,7 +48,7 @@ export function fromZepto(D, s, span, asOf, since) {
 /* One line for each row of a salary list. kind: 'ok', 'none' (Zepto has no amount for this work), 'zepto' (on Zepto's payroll), 'open' (no salary set yet, so Zepto's side is left out: it would look like money saved). */
 function lineOf(D, storeId, r, span, asOf, since) {
   const s = C.staffOf(D, r.id) || { id: r.id, storeId, team: r.team }, z = fromZepto(D, { ...s, storeId, team: r.team }, span, asOf, since), kind = r.zepto === 1 ? 'zepto' : r.noPay ? 'open' : z.rate ? 'ok' : 'none';
-  const x = kind === 'ok' ? z : { ...z, base: 0, att: 0, lost: 0, give: 0 }, cost = num(r.cost), prize = num(r.incentive), ot = num(r.ot), more = num(r.extra) + num(r.bonus) + num(r.notice), er = num(r.er), less = num(r.less) + num(r.fine);
+  const x = kind === 'ok' ? z : { ...z, base: 0, att: 0, lost: 0, give: 0 }, cost = num(r.cost), prize = num(r.incentive), ot = num(r.ot), more = num(r.extra) + num(r.bonus) + Math.max(0, num(r.notice)), er = num(r.er), less = num(r.less) + num(r.fine) + Math.max(0, -num(r.notice));
   return { id: r.id, name: r.name, team: r.team, storeId, kind, half: r.zepto === 2, z: x, give: x.give, cost, left: x.give - cost, sal: cost - prize - ot - more - er + less, prize, ot, more, er, less, r };
 }
 const T = (L, k) => sum(L.map(x => x[k])), Z = (L, k) => sum(L.map(x => x.z[k]));

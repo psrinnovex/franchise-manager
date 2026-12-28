@@ -257,7 +257,15 @@ There is no report for each shift any more. Once a day the packers' list and the
 ## Leaving and final pay
 
 - Notice days are counted from attendance. Absent days do not count.
-- Days worked are always paid. For notice not served, one day of base pay is cut for each day, but all cuts together stay within half of the month's wages. The rest shows as still owed. `finalPay` in `core.js` has the rule.
+- Since 28 December 2026, as the owner asked: who serves the whole notice gets the salary for the days they worked. Who leaves before it is over, or just stops coming, gets no salary. `noticeMissed` in `core.js` is the rule, and `cfg.noNotice` the setting (More, Rules, Salary): `'none'` is this rule, `'days'` the one from before, a day of pay for each day not served and at most half of the month.
+- "No salary" is everything that is not paid yet: the month with the last day and the month before it, with their incentives. What was paid stays paid, and a part that was paid stays too. Nothing is ever asked back except an advance that is larger than the salary.
+- Someone who resigned and is still coming is paid like everyone, because they may serve it all. The salary list and Pay everyone left name them. Someone who stopped coming is kept back at once, also before they are marked as left.
+- Not touched: a notice of 0 days, a job that the store ended (the days worked and the notice are paid), and people on Zepto's payroll, who get only incentives from here.
+- Every list reads it from one place. `keepBack` puts `held` and `notice` in a salary row, so the list, the bank file, payslips, registers, profit, books, savings and the person's own app have the same number. A closed month is read with `shutList`, never from `D.closed`: someone in it who left later, before they were paid, is not paid from it by mistake.
+- The final pay page shows what is kept back and is saved once. For one person the owner can choose otherwise there: cut by the law, cut another amount, cut nothing, or pay the month before. What is saved there (`D.final`) counts, whatever the setting says later. Someone who comes back and leaves again needs a new one (`finalOf`).
+- **The law.** The Code on Wages asks for days that were worked to be paid, within 2 working days of the last day, and lets all cuts together be at most half. Letters that were accepted before say "notice or salary in lieu". So this rule can be challenged. The app says so on the final pay page and in the setting. Ask a CA or a lawyer.
+- Staff are told: in the message when the notice starts, on the notice card and in the form to leave (all four languages), in the store rule, and in one more line of clause 12 in new offer letters (`nonotice` in `letter.js`). A letter that was made before has no `nonotice` and keeps its words.
+- `test/notice.test.mjs` checks this. `test/core3.test.mjs` checks the rule from before, as a setting.
 
 ## Help desk
 

@@ -19,7 +19,7 @@ export function owed(D, storeId, m, upto, since) {
   return out.from > to ? out : { ...out, sum: sum(C.payroll(D, storeId, n, to, since, sp).rows.map(r => r.cost - num(r.bonus) + num(r.fine))) };
 }
 // The salary list of a month as the Salary page has it: the closed one, or the one that follows the reports.
-export const listOf = (D, storeId, m, today) => { const c = D.closed[`${storeId}_${m}`]; return c && c.rows ? { ...c.totals, rows: c.rows, shut: true } : C.payroll(D, storeId, m, m >= payMonth(D.cfg, today) ? today : null); };
+export const listOf = (D, storeId, m, today) => C.shutList(D, storeId, m) || C.payroll(D, storeId, m, m >= payMonth(D.cfg, today) ? today : null);
 
 /* The salary for the days of one month, in its two parts: `first` is in the list paid on the next 6th, `last` waits for the one after.
    `before` is the part of that list which was earned in the month before, and is counted there. A list typed by hand is used as it is. */
