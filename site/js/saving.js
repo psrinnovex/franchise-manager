@@ -73,16 +73,19 @@ A.manform = el => {
   const s = C.storeOf(box.D, el && el.dataset.s) || oneStore(); if (!s) return; const L = Z.versions((box.D.money[s.id] || {}).man), old = L[L.length - 1], last = x => Z.versions((box.D.money[x.id] || {}).man).pop(), rest = stores().filter(x => x.id !== s.id), other = rest.map(last).find(Boolean);
   // Stores with the same amounts, or none, can be changed along with one tick. A store with amounts of its own has a tick that names it, so they are never lost by accident.
   const base = old || other, own = rest.filter(x => last(x) && base && !Z.sameRates(last(x), base)), like = rest.filter(x => !own.includes(x)), names = L => L.map(x => x.name).join(', ');
-  const r = base ? base.r : {}, first = `${C.monthOf(today())}-01`, v = { leave: !!(base && base.leave), from: old ? first : '', all: !base && like.length > 0, over: false };
+  const r = base ? base.r : {}, first = `${C.monthOf(today())}-01`, v = { leave: !!(base && base.leave), from: old ? old.from || '' : '', all: !base && like.length > 0, over: false };
   for (const t of C.TEAMS) { v[`p_${t}`] = r[t] ? r[t].pay : ''; v[`a_${t}`] = r[t] && r[t].att ? r[t].att : ''; }
+  const rates = v => Object.fromEntries(C.TEAMS.map(t => [t, { pay: v[`p_${t}`], att: v[`a_${t}`] }]));
+  // The date opens as it was saved. Other amounts start with this month, unless a day is picked.
+  const start = w => (Z.sameRates(old, { r: rates(w), leave: w.leave }) ? old.from || '' : [first, old.from || ''].sort()[1]), words = (from, w) => (x => (x.from ? `These amounts count from ${day(x.from, { day: 'numeric', month: 'short', year: 'numeric' })}. The days before keep the ones from before.` : 'These amounts count for all days.'))(Z.newRates((box.D.money[s.id] || {}).man, rates(w), w.leave, from));
   form({ title: `What Zepto pays for staff, ${s.name}`, intro: 'For one person who comes the whole month, before GST. Leave a box empty if Zepto gives nothing for that work.', tip: 'Only the owners see this. It is not in the staff app, and store managers cannot open it.', v, f: [
     ...C.TEAMS.flatMap(t => [{ k: `p_${t}`, l: `${roleName(t)} ₹`, t: 'number' }, { k: `a_${t}`, l: 'Attendance bonus ₹', t: 'number' }]),
     { k: 'leave', l: 'Zepto also pays for paid leave', t: 'toggle', h: 'Zepto’s attendance report has nothing to pay for a day of leave, so it counts as a day away for Zepto. Turn this on only if Zepto pays you for it.' },
-    ...(old ? [{ k: 'from', l: 'Starts from', t: 'date', wide: true, h: 'Days before this keep the old amounts. Leave it empty to correct a mistake from the beginning.' }] : []), ...(like.length ? [{ k: 'all', l: own.length ? `The same for ${names(like)}` : `The same for all ${stores().length} stores`, t: 'toggle' }] : []),
+    ...(old ? [{ k: 'from', l: 'Starts from', t: 'date', wide: true, none: 'The beginning', auto: start, say: words, h: 'Days before this keep the old amounts. Leave it empty to correct a mistake from the beginning.' }] : []), ...(like.length ? [{ k: 'all', l: own.length ? `The same for ${names(like)}` : `The same for all ${stores().length} stores`, t: 'toggle' }] : []),
     ...(own.length ? [{ k: 'over', l: `Also replace the amounts of ${names(own)}`, t: 'toggle', h: `${own.length === 1 ? 'This store has' : 'These stores have'} other amounts than ${s.name}. Leave this off to keep them.` }] : [])],
   done: async v => {
-    const r = Object.fromEntries(C.TEAMS.map(t => [t, { pay: v[`p_${t}`], att: v[`a_${t}`] }])), bare = C.TEAMS.find(t => C.num(r[t].att) > 0 && !(C.num(r[t].pay) > 0)); if (bare) return `Write the monthly amount for ${roleName(bare).toLowerCase()} too.`; if (!C.TEAMS.some(t => C.num(r[t].pay) > 0)) return 'Write at least one amount.';
-    const to = [s, ...(v.all ? like : []), ...(v.over ? own : [])]; if (await save(async () => { for (const x of to) { const m = box.D.money[x.id] || {}; await put('money', x.id, { ...m, man: Z.newRates(m.man, r, v.leave, v.from || '') }); } }, 'Zepto’s amounts are saved')) { close(); render(true); } } });
+    const r = rates(v), bare = C.TEAMS.find(t => C.num(r[t].att) > 0 && !(C.num(r[t].pay) > 0)); if (bare) return `Write the monthly amount for ${roleName(bare).toLowerCase()} too.`; if (!C.TEAMS.some(t => C.num(r[t].pay) > 0)) return 'Write at least one amount.';
+    const to = [s, ...(v.all ? like : []), ...(v.over ? own : [])]; if (await save(async () => { for (const x of to) { const m = box.D.money[x.id] || {}; await put('money', x.id, { ...m, man: Z.newRates(m.man, r, v.leave, v.from) }); } }, 'Zepto’s amounts are saved')) { close(); render(true); } } });
 };
 
 /* ---------- in other places ---------- */

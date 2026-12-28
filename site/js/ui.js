@@ -132,7 +132,7 @@ const field = (f, v) => {
   if (f.t === 'toggle') return `<label class="sw${w}"${when(f)}><input type="checkbox" id="${id}"${val ? ' checked' : ''}><span class="fl" style="flex:1">${esc(f.l)}${hint(f.h)}</span></label>`;
   const box = f.t === 'select' ? `<select class="in" id="${id}">${f.o.map(([a, b]) => opt(a, b, String(val))).join('')}</select>` : f.t === 'textarea' ? `<textarea id="${id}" placeholder="${esc(f.p || '')}">${esc(val)}</textarea>`
     : `<input id="${id}" type="${['date', 'time'].includes(f.t) ? f.t : 'text'}"${f.t === 'number' ? ' inputmode="decimal"' : ''}${['date', 'time'].includes(f.t) ? keep : ''}${f.min ? ` min="${f.min}"` : ''}${f.max ? ` max="${f.max}"` : ''}${f.p && f.t === 'time' ? ` data-start="${f.p}"` : ''}${f.none ? ` data-empty="${esc(f.none)}"` : ''} value="${esc(val)}" placeholder="${f.t === 'time' ? '' : esc(f.p || '')}" autocomplete="off">`;
-  if (f.say) return `<div class="f${w}"${when(f)}><label class="f">${name}${box}</label><p class="under" id="fs-${f.k}" role="status">${esc(f.say(val))}</p></div>`;
+  if (f.say) return `<div class="f${w}"${when(f)}><label class="f">${name}${box}</label><p class="under" id="fs-${f.k}" role="status"></p></div>`;
   return `<label class="f${w}"${when(f)}>${name}${box}</label>`;
 };
 // The same details, only to read, for an owner who may look and not change. `look`: a line above them.
@@ -146,20 +146,29 @@ export function form({ title, intro, tip, f, v = {}, ok = 'Save', del, done, loo
   fields = f; onSave = done; okText = ok;
   open(`<div class="in2"><h2 id="dlgt">${esc(title)}${hint(tip)}</h2>${intro ? `<p class="mut">${esc(intro)}</p>` : ''}<div class="g2">${f.map(x => field(x, v[x.k])).join('')}</div><p class="fix b" id="ferr" role="alert" hidden></p>
     <div class="foot"><button class="btn main" data-do="formok">${esc(ok)}</button><button type="button" class="btn line" data-do="close">Cancel</button>${del ? `<button type="button" class="btn bad" data-do="formdel">${esc(del.label || 'Delete')}</button>` : ''}</div></div>`);
-  only();
+  only(); follow();
   A.formdel = del ? () => confirm(del.ask, del.sure || 'Delete', del.run) : null;
 }
+// What stands in the boxes now. A box that is no number yet is empty here.
+const typed = () => Object.fromEntries(fields.filter(f => !['note', 'head', 'shifts'].includes(f.t)).map(f => [f.k, (e => (f.t === 'toggle' ? e.checked : f.t === 'number' ? (C.has(e.value) ? C.num(e.value) : null) : e.value.trim()))($(`#f-${f.k}`))]));
+// auto: a value that goes with the other boxes, until the person sets this one. say: a line under a box about what is in it, and in the others.
+function follow() {
+  const F = fields.filter(f => f.auto || f.say); if (!F.length || !F.every(f => $(`#f-${f.k}`))) return; let v = typed();   // other dialogs have boxes too
+  for (const f of F) if (f.auto) { const e = $(`#f-${f.k}`), x = f.auto(v); if (e.dataset.own === undefined && e.value !== x) { e.value = x; v = typed(); dress(dlg()); } }
+  for (const f of F) if (f.say) { const e = $(`#fs-${f.k}`), t = f.say(v[f.k], v); if (e.textContent !== t) e.textContent = t; }
+}
+document.addEventListener('input', e => { if (e.target.closest('#dlg .g2')) follow(); });
 // Some fields show only for one choice of another field.
 const only = () => {
   document.querySelectorAll('#dlg [data-on-k]').forEach(e => { const x = $(`#f-${e.dataset.onK}`); e.hidden = !!x && !e.dataset.onV.split('|').includes(x.value); });
   // A choice that is itself hidden does not count.
   document.querySelectorAll('#dlg [data-off-k]').forEach(e => { const x = $(`#f-${e.dataset.offK}`); e.hidden = !!x && !x.closest('[data-on-k][hidden]') && e.dataset.offV.split('|').includes(x.value); });
 };
-document.addEventListener('change', e => { if (!e.target.closest('#dlg .g2')) return; const ok = $('#dlg [data-do=formok]'); if (ok) { $('#ferr').hidden = true; ok.textContent = okText; } only(); const f = fields.find(x => x.say && e.target.id === `f-${x.k}`); if (f) $(`#fs-${f.k}`).textContent = f.say(e.target.value); });
+document.addEventListener('change', e => { if (!e.target.closest('#dlg .g2')) return; const ok = $('#dlg [data-do=formok]'); if (ok) { $('#ferr').hidden = true; ok.textContent = okText; } only(); follow(); });
 // The button saves directly, so a dialog works the same in every viewer. A form can also answer {ask, ok, more}: a question that is answered with a second tap, on a button that then says `ok`.
 let saving = false;
 A.formok = async () => {
-  if (!onSave || saving) return;
+  if (!onSave || saving) return; follow();
   const v = {}, err = $('#ferr');
   for (const f of fields) {
     if (['note', 'head'].includes(f.t)) continue; if (f.t === 'shifts') { v[f.k] = readRows(`f-${f.k}`); continue; }
