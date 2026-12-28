@@ -21,7 +21,7 @@ for (const [t, v, a, i] of [
 { const at = v => { const r = row(one(v)); return [r.at.P, r.at.H, r.at.A, r.at.L, r.at.O, r.unmarked]; }; ok('how each kind of day is counted: present, half, absent, leave, off, not reported', [full, { z: 'HD', p: 0.5 }, missed(7), { z: 'L', p: 0 }, { z: 'WO', p: 0 }, gone('A')].map(at), [[30, 0, 0, 0, 0, 0], [29, 1, 0, 0, 0, 0], [29, 0, 1, 0, 0, 0], [29, 0, 0, 1, 0, 0], [29, 0, 0, 0, 1, 0], [29, 0, 0, 0, 0, 1]]); }
 ok('one paid leave a month, the second one is not paid', net(D({ '2026-12-02': { z: 'L', p: 0 }, '2026-12-09': { z: 'L', p: 0 } })), 20800);
 ok('a missed punch-out uses up no leave', [net(D({ '2026-12-02': missed(7), '2026-12-09': { z: 'L', p: 0 } })), C.leaveIn(D({ '2026-12-02': missed(7) }), P('a', 'Asha Rao', 'packer'), DEC).used], [20800, 0]);
-ok('three missed punch-outs take the whole bonus', net(D({ '2026-12-02': missed(7), '2026-12-03': missed(7), '2026-12-04': missed(7) })), 22000 - 2100 - 1000);
+ok('three missed punch-outs take the whole bonus, and the third one a day more', net(D({ '2026-12-02': missed(7), '2026-12-03': missed(7), '2026-12-04': missed(7) })), 22000 - 2100 - 1000 - 700);
 
 // ---- what else can decide a day
 { const d = one({ ...missed(7.85), fix: 'P', note: 'Was in the store' }); ok('a mark by hand wins over a missed punch-out', net(d), 22000); }
