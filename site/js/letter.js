@@ -26,8 +26,8 @@ export function lettersFields(D, s, own = {}, today) {
   f.first = (own.first || f.name || '').split(' ')[0]; if (!f.interview) f.interview = f.date;
   return f;
 }
-// The line of the attendance bonus. A new letter says the rule of today in its own field (`attname`). A letter without that field was made before 28 December 2026. A letter that is there already keeps its words.
-const ATT = 'Attendance Bonus (not earned in a month with an absence)', ATT2 = `Attendance Bonus (₹${C.ABSENT_CUT} less for each of the first ${C.ABSENT_FREE} days absent in a salary month. From day ${C.ABSENT_FREE + 1} on, the pay of each day absent is cut)`;
+// The line of the attendance bonus. A new letter says the rule of today in its own field (`attname`). A letter without that field was made before 28 December 2026 and keeps its words.
+const ATT = 'Attendance Bonus (not earned in a month with an absence)', ATT2 = `Attendance Bonus (₹${C.ABSENT_CUT} less for each of the first ${C.ABSENT_FEW} days absent in a salary month. Days absent are not paid)`;
 // Leaving without the notice. A new letter says it in its own field (`nonotice`), as one more line of clause 12, after CLAUSE. A letter without that field keeps its words.
 const CLAUSE = 'We may terminate your services without notice for serious misconduct', NONOTICE = 'If you leave without serving this notice in full, salary that has not been paid to you by then will not be paid, as far as the law allows.';
 export const missing = f => NEED.filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
