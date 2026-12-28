@@ -643,7 +643,8 @@ export function attCheck(x) {
 }
 
 /* ---------- paid leave ----------
-   Everyone gets cfg.leaveMonth paid leaves in each salary month, from the month the store's salary counts from, or the month they joined. One that is not used is kept for the months after.
+   Everyone gets cfg.leaveMonth paid leaves in each salary month, from the month the store's salary counts from. One that is not used is kept for the months after, without an end.
+   Someone new gets none at once, as the owner decided on 28 December 2026: the first one comes when they have worked for a month (`leaveStart`), and it is for a day from then on. Who joined on 4 December has it from 4 January.
    A day of leave is paid while there is one left, the earliest day first. After that it is U, leave without pay.
    An owner can still decide about a day: Paid leave by hand, or a request approved with pay (paid: true) or without (false). 'rule' leaves it to the paid leaves of the month.
    Leave that an owner paid uses them up first, but never those of a later month. A month that is closed counts what was paid in it.
@@ -654,16 +655,18 @@ const rawRos = (D, id, date, a) => (a === 'L' || a === 'A' ? said(D, id, date) |
 const leaveEach = cfg => Math.max(0, num((cfg || {}).leaveMonth ?? DEFAULT_CFG.leaveMonth));
 // A month that was closed, or settled in a final pay: the row that was kept, with the days that were paid. A final pay counts only for the months after it, so it can still be worked out again itself.
 const shutRow = (D, id, m, over) => { const f = over && finalRow(D, id, m); if (f && f.at) return f; for (const k in D.closed || {}) if (k.endsWith(`_${m}`)) { const r = ((D.closed[k] || {}).rows || []).find(r => r.id === id); if (r && r.at) return r; } return null; };
-/* The paid leaves of one person in one salary month: {had: what was left from before and this month's own, used, left, days: the days of leave that they pay}. */
+// The first day on which a paid leave can be taken: one month after joining. Empty when nobody knows the day of joining, then it is no new person.
+export const leaveStart = s => (s && s.joined ? addMonthsTo(s.joined, 1) : '');
+/* The paid leaves of one person in one salary month: {had: what was left from before and this month's own, used, left, days: the days of leave that they pay, start: the day of the first paid leave}. */
 export function leaveIn(D, s, m) {
-  const st = storeOf(D, s.storeId) || {}, cfg = cfgOf(D, s), start = payFromOf(D, s), base = start || st.since || '', begin = base && s.joined > base ? s.joined : base, first = begin ? payMonth(cfg, begin) : m, each = leaveEach(cfg); let had = 0, used = 0, left = 0, days = new Set();
+  const st = storeOf(D, s.storeId) || {}, cfg = cfgOf(D, s), from = payFromOf(D, s), base = from || st.since || '', begin = base && s.joined > base ? s.joined : base, first = begin ? payMonth(cfg, begin) : m, start = leaveStart(s); let had = 0, used = 0, left = 0, days = new Set();
   for (let k = first < m ? first : m; k <= m; k = addMonths(k, 1)) {
-    const shut = shutRow(D, s.id, k, k < m), sp = paySpan(cfg, k); had = left + each;
+    const shut = shutRow(D, s.id, k, k < m), sp = paySpan(cfg, k); had = left + (sp.to >= start ? leaveEach(cfg) : 0);
     if (shut && k < m) { used = num(shut.at.L); left = Math.max(0, had - used); continue; }
-    const x = rawDays(D, s.id, [sp.from, s.joined || '', start].sort()[2], sp.to).days, of = a => Object.keys(x).filter(d => x[d] === a).sort(), own = of('L').length;
-    days = new Set(of('V').slice(0, Math.max(0, Math.floor((shut ? num(shut.at.L) : had) - own + 1e-9)))); used = own + days.size; left = Math.max(0, had - used);
+    const x = rawDays(D, s.id, [sp.from, s.joined || '', from].sort()[2], sp.to).days, of = a => Object.keys(x).filter(d => x[d] === a).sort(), own = of('L').length;
+    days = new Set(of('V').filter(d => d >= start).slice(0, Math.max(0, Math.floor((shut ? num(shut.at.L) : had) - own + 1e-9)))); used = own + days.size; left = Math.max(0, had - used);
   }
-  return { had, used, left, days };
+  return { had, used, left, days, start };
 }
 const settle = (D, id, date, a) => { if (a !== 'V') return a; const s = staffOf(D, id); return s && leaveIn(D, s, payMonth(cfgOf(D, s), date)).days.has(date) ? 'L' : 'U'; };
 // Unused leave is counted from the first month that is not closed, so the days from here on are needed. Empty when every month before this one is closed.
@@ -736,13 +739,14 @@ export const RATE = ['mode', 'amount', 'att', 'ot', 'extra', 'extraName', 'less'
 const rate = (p, from) => ({ from: from || '', ...Object.fromEntries(RATE.map(k => [k, p[k] ?? (k === 'mode' ? 'monthly' : k.endsWith('Name') ? '' : null)])) });
 // The attendance bonus inside a monthly salary: the person's own amount, or the usual one.
 export const attOf = (cfg, r) => (r.mode === 'daily' || !num(r.amount) || cfg.noAtt ? 0 : Math.min(num(r.amount), has(r.att) ? num(r.att) : num(cfg.attBonus)));
-// A shift incharge has no attendance bonus: the whole salary is base pay, also when a bonus was typed for the person before. An absence takes only the pay of that day.
+// A shift incharge has no attendance bonus: the whole salary is base pay, also when a bonus was typed for the person before.
 export const noBonus = s => !!s && s.team === 'si';
 // Housekeeping and security have no attendance bonus unless one is typed for the person, and their salary month is the month of the calendar (payEnd 0, see payFromOf). Always read a bonus or a salary month of a person with these settings, never with D.cfg.
 export const cfgOf = (D, s) => (noBonus(s) ? { ...D.cfg, attBonus: 0, noAtt: true } : isSupport(s) ? { ...D.cfg, attBonus: 0, payEnd: 0 } : D.cfg);
 /* What an absence takes, as the owner decided on 28 December 2026. Leave that is not paid is an absence, half a day of work is not.
-   - The pay of the day, always: 14 present and 1 absent are 15 working days, and 14 are paid.
-   - ABSENT_CUT from the attendance bonus for each of the first ABSENT_FEW absent days of a salary month, never more than the bonus.
+   - An absent day is never paid: ₹0.
+   - Each of the first ABSENT_FEW absent days of a salary month takes ABSENT_CUT from the attendance bonus, never more than the bonus, and nothing from the salary.
+   - From the next one on, each absent day takes one day of base pay from the salary (`absCut`, for `absN` days), never more than the base pay earned. This part is for everyone with a monthly salary, also without a bonus.
    The bonus is a whole one for the salary month, also for who joined in the middle of it: 1,000 with 1 absent leaves 500.
    It is the same in every month, also in the one that is running: the salary list has the whole bonus less the days absent so far. A day that nobody reported takes nothing from it.
    Only for who leaves in the month the bonus and what is cut from it go by the days. The cost of some days (`span`, `byDay`), for the profit so far, has the part of the bonus for those days.
@@ -750,6 +754,10 @@ export const cfgOf = (D, s) => (noBonus(s) ? { ...D.cfg, attBonus: 0, noAtt: tru
 export const ABSENT_CUT = 500, ABSENT_FEW = 2;
 // How many of these absent days take ABSENT_CUT, by salary month. A list for other days than the salary month (a month of the calendar) can have days of two salary months: each has its own first days.
 const bonusDays = (cfg, days) => { const n = {}; for (const d of days) { const m = payMonth(cfg, d); n[m] = Math.min(ABSENT_FEW, (n[m] || 0) + 1); } return n; };
+// The absent days of an attendance, the earliest first.
+const goneDays = ({ days }) => Object.keys(days).filter(d => days[d] === 'A' || days[d] === 'U').sort();
+// The absent days that take a day of pay: all after the first ABSENT_FEW of their salary month. `n` has the absent days that a month had before these.
+const overDays = (cfg, days, n = {}) => days.filter(d => { const m = payMonth(cfg, d); return (n[m] = (n[m] || 0) + 1) > ABSENT_FEW; });
 /* Which part of the month's bonus the days from..to give, by salary month. `f` is their part of the salary. In the month of joining the whole bonus belongs to the days from joining on. */
 const bonusShare = (cfg, s, from, to, f) => {
   const all = diffDays(from, to) + 1, out = {};
@@ -814,14 +822,16 @@ export function payrollRow(D, s, month, asOf, inc, since, span0, byDay = !!span0
   const mine = zepto === 1 ? [start, end] : ourDays(s, start0, [last, s.left || last].sort()[0]), later = zepto === 1 ? 0 : Math.max(0, (mine[1] < mine[0] ? 0 : diffDays(...mine) + 1) - days);
   const shareOf = n => (n >= dim ? 1 : Math.min(1, n / div)), share = shareOf(days), unmarked = Math.max(0, days - Object.keys(at.days).length);
   // While the month is running, someone who has not come yet still can. offN: how many absent days take ₹500 from the bonus.
-  const idle = !(at.P + at.H + at.L), none = idle && at.A > 0 && !later, offs = idle ? {} : bonusDays(cfg, Object.keys(at.days).filter(d => (at.days[d] === 'A' || at.days[d] === 'U') && parts.some(x => d >= x.from && d <= x.to && attOf(cfg, x.r) > 0))), offN = sum(Object.values(offs)), part = {};
-  let base = 0, cut = 0, came = 0, halfV = 0, awayV = 0, leaveV = 0, un = 0, unAtt = 0, ot = 0, extra = 0, less = 0, att = 0, attLost = 0;
+  const idle = !(at.P + at.H + at.L), none = idle && at.A > 0 && !later, gone = goneDays(at), offs = idle ? {} : bonusDays(cfg, gone.filter(d => parts.some(x => d >= x.from && d <= x.to && attOf(cfg, x.r) > 0))), offN = sum(Object.values(offs)), part = {};
+  // The cost of only some days of the month counts the absent days before them too, so the parts of a month cut the same days as the whole list.
+  const m0 = byDay && days ? payMonth(cfg, start) : '', own0 = m0 ? ourDays(s, [paySpan(cfg, m0).from, s.joined || '', payFromOf(D, s)].sort()[2], start)[0] : '', over = overDays(cfg, gone, own0 && own0 < start ? { [m0]: goneDays(attendance(D, s.id, own0, addDays(start, -1))).length } : {});
+  let base = 0, cut = 0, came = 0, leaveV = 0, absCut = 0, absN = 0, un = 0, unAtt = 0, ot = 0, extra = 0, less = 0, att = 0, attLost = 0;
   for (const { r, from, to } of parts) {
     const x = parts.length > 1 ? attendance(D, s.id, from, to) : at, long = diffDays(from, to) + 1, f = (share * long) / days, a = num(r.amount), away = Math.min((x.A + x.H * 0.5) / div, f), blank = Math.max(0, long - Object.keys(x.days).length); let hourly;
     // The share of the month that nobody reported. Days that were worked and paid leave are always paid, also when a day is the salary ÷ 26 or ÷ 30.
     const hole = blank ? Math.min(f - away - Math.min(f - away, (x.P + x.H * 0.5 + x.L) / div), Math.max(blank / div, (f * blank) / long)) : 0, open = hole > 1e-9 ? hole : 0;
     if (r.mode === 'daily') { const v = a * (x.P + x.H * 0.5 + x.L); base += v; hourly = a / 8; }
-    else { const bonus = attOf(cfg, r), b = a - bonus, c = Math.min((b / div) * (x.A + x.H * 0.5), b * f), pay = b * (f - open) - c, here = Math.min((b / div) * (x.P + x.H * 0.5), pay); base += pay; cut += c; un += b * open; came += here; halfV += Math.min((b / div) * x.H * 0.5, here); awayV += Math.min((b / div) * x.A, c); leaveV += Math.min((b / div) * x.L, pay - here); hourly = a / 26 / 8; }
+    else { const bonus = attOf(cfg, r), b = a - bonus, c = Math.min((b / div) * (x.A + x.H * 0.5), b * f), pay = b * (f - open) - c, here = Math.min((b / div) * (x.P + x.H * 0.5), pay); base += pay; cut += c; un += b * open; came += here; leaveV += Math.min((b / div) * x.L, pay - here); const k = over.filter(d => d >= from && d <= to).length; absN += k; absCut += (b / div) * k; hourly = a / 26 / 8; }
     ot += x.ot * (num(r.ot) > 0 ? num(r.ot) : hourly * num(cfg.otTimes));
     extra += num(r.extra) * (f - open); less += cfg.cuts ? num(r.less) * f : 0;
   }
@@ -835,11 +845,11 @@ export function payrollRow(D, s, month, asOf, inc, since, span0, byDay = !!span0
   const advance = of('advance'), bonus = of('bonus'), fine = of(cfg.cuts ? 'cut' : '-'); extra = Math.round(extra); less = Math.round(less);
   // Whole rupees that still add up: fix = base + cut + un and fixAtt = att + attLost + unAtt. Each one is rounded on its own. Only when they would be a rupee off together, the last one takes the rest.
   const split = (paid, lost, open) => { const a = Math.round(paid), b = Math.round(lost), c = Math.round(open), all = paid + lost + open; if (Math.abs(a + b + c - all) < 1 - 1e-6) return [a + b + c, a, b, c]; const t = Math.round(all); return open ? [t, a, b, t - a - b] : [t, a, t - a, 0]; };
-  const [fix, base1, cutR, unR] = split(base, cut, un), [fixAtt, att1, lostR, unAttR] = split(att, attLost, unAtt); base = base1; att = att1;
+  const [fix, base1, cut1, unR] = split(base, cut, un), [fixAtt, att1, lostR, unAttR] = split(att, attLost, unAtt); att = att1;
+  // What the absent days take is never more than the base pay earned. The base pay less this cut is right to the rupee too.
+  const cutAbs = Math.min(absCut, base), one = cutAbs > 0 ? Math.round(base - cutAbs) + Math.round(cutAbs) - base1 : 0, cutR = cut1 - one; absCut = Math.round(cutAbs); base = base1 + one;
   // What the days present, the paid leave and the weekly offs give. Together they are the base pay, so without a weekly off the rest belongs to the others.
-  came = Math.round(came); leaveV = Math.round(leaveV); if (!at.O) { if (at.L) leaveV = base - came; else came = base; }
-  // Of the days present: what the half days give. Of the cut: what the absent days take. The other half of a half day is no absence and no deduction, it is just not paid.
-  halfV = at.P ? Math.min(came, Math.round(halfV)) : came; awayV = at.A ? Math.min(cutR, Math.round(awayV)) : 0;
+  came = Math.min(base, Math.round(came)); leaveV = Math.min(base - came, Math.round(leaveV)); if (!at.O) { if (at.L) leaveV = base - came; else came = base; }
   ot = Math.round(ot); const gross = base + att + ot + incentive + extra + bonus;   // each line is rounded before they are added, so a slip always adds up
   const pfWage = Math.min(base, num(cfg.pfCeiling));
   const pf = p.pf ? Math.round(pfWage * cfg.pfEmp / 100) : 0, pfEr = p.pf ? Math.round(pfWage * cfg.pfEr / 100) : 0;
@@ -849,56 +859,55 @@ export function payrollRow(D, s, month, asOf, inc, since, span0, byDay = !!span0
   const seen = zepto === 1 ? attendance(D, s.id, start0, end0) : at;
   return {
     id: s.id, name: s.name, team: s.team, shift: s.shift || '', mode: now.mode || 'monthly', rate: amt, ...(zepto ? { zepto } : {}), at: { P: seen.P, H: seen.H, A: seen.A, L: seen.L, O: seen.O, U: seen.U, ot: seen.ot }, unmarked,
-    fix, fixAtt, ...(now.mode === 'daily' || zepto === 1 ? {} : { came, offN, ...(at.H ? { halfV, awayV } : {}), ...(at.L ? { leaveV } : {}) }), un: unR, unAtt: unAttR, ...(days && share < 1 && now.mode !== 'daily' && zepto !== 1 ? { ours: [start, end] } : {}), ...(later && amt && now.mode !== 'daily' ? { laterN: later } : {}),
+    fix, fixAtt, ...(now.mode === 'daily' || zepto === 1 ? {} : { came, offN, absN, absCut, ...(at.L ? { leaveV } : {}) }), un: unR, unAtt: unAttR, ...(days && share < 1 && now.mode !== 'daily' && zepto !== 1 ? { ours: [start, end] } : {}), ...(later && amt && now.mode !== 'daily' ? { laterN: later } : {}),
     base, cut: cutR, att, attLost: lostR, bon: bonusNow, day: now.mode === 'daily' ? amt : Math.round((baseNow / div) * 100) / 100, div, ot, incentive, incPaid, ...(inc && inc.list.length ? { weeks: inc.list } : {}), extra, extraName: now.extraName || '', bonus, less, lessName: now.lessName || '', fine, notes: once.filter(a => a.kind && a.kind !== 'advance' && a.note).map(a => a.note).join(', '), gross: Math.round(gross), pf, esi, pt, advance,
     ...(parts.some(({ r }) => num(r.amount) !== amt || r.mode !== now.mode || attOf(cfg, r) !== bonusNow) ? { rates: parts.map(({ r, from }) => [from, num(r.amount), r.mode, num(r.amount) - attOf(cfg, r)]) } : {}),
-    net: Math.round(gross) - pf - esi - pt - advance - less - fine - incPaid, cost: Math.round(gross) + pfEr + esiEr - less - fine, er: pfEr + esiEr, noPay: !amt && zepto !== 1,
+    net: Math.round(gross) - absCut - pf - esi - pt - advance - less - fine - incPaid, cost: Math.round(gross) - absCut + pfEr + esiEr - less - fine, er: pfEr + esiEr, noPay: !amt && zepto !== 1,
   };
 }
 const daysOf = n => `${n} day${n === 1 || n === 0.5 ? '' : 's'}`;
 // What the days present give. A month that was closed before 28 December 2026 does not have it, so it is worked out from its day.
-export const cameOf = r => (r.mode === 'daily' ? r.base : has(r.came) ? r.came : Math.min(r.base, Math.round(num(r.day) * (num(r.at.P) + num(r.at.H) / 2))));
-// Half a day of work is half a day present: it is paid for that half, and the other half is no absence and no deduction, as the owner said on 28 December 2026. halfOf is what the half days give, a part of cameOf. awayOf is what the absent days take off, without any half day.
-// Rows that were closed before have neither, so they are worked out from the pay of a day.
-const noAway = r => r.mode === 'daily' || r.zepto === 1, halves = r => Math.round(num(r.day) * num(r.at.H) / 2);
-export const halfOf = r => (noAway(r) || !num(r.at.H) ? 0 : has(r.halfV) ? r.halfV : num(r.at.P) ? Math.min(cameOf(r), halves(r)) : cameOf(r));
-export const awayOf = r => (noAway(r) || !num(r.at.A) ? 0 : !num(r.at.H) ? num(r.cut) : has(r.awayV) ? r.awayV : Math.max(0, num(r.cut) - halves(r)));
-// What all working days would give, before an absence is taken off: the days present with the half days, and the absent days. A list shows this and the absence beside it, so the absence is seen and is taken off only once.
-export const workOf = r => cameOf(r) + awayOf(r);
+export const cameOf = r => (r.mode === 'daily' ? r.base : has(r.came) ? r.came : Math.min(r.base, Math.round(num(r.day) * workDays(r))));
+// The days at work: half a day of work is half a day present. The other half is no absence and no deduction, it is just not paid.
+export const workDays = r => num(r.at.P) + num(r.at.H) / 2;
 // The base salary that was fixed for a whole month. With a raise in the month it is the new one.
 export const fixOf = r => (r.mode === 'daily' || r.zepto === 1 ? 0 : num(r.rate) - num(r.bon));
 // How many days a slip is for, when they are not a whole month.
 export const ownDays = r => (r.ours ? diffDays(r.ours[0], r.ours[1]) + 1 : 0);
 // The attendance bonus of the reported days, before an absence.
 export const bonusOf = r => num(r.att) + num(r.attLost);
-/* The days that a salary is paid for: present, weekly off and paid leave are one day each, a half day is half. 13 present, 1 weekly off and 1 half day are 14.5. Pay by the day has no weekly off.
+/* The paid days as the owner counts them since 28 December 2026: present, absent, weekly off and paid leave are one day each, a half day is half. 14 present, 1 absent and 2 weekly offs are 17. Days that nobody reported are not in it.
+   It is the number of days that the slip is about, and no amount: an absent day stands in it and has its own line with ₹0. Pay by the day has only the days that are paid.
    A list that was closed when days not reported were paid as well has those days in it too. */
-const paidParts = r => [['P', 1], ...(r.mode === 'daily' ? [] : [['O', 1]]), ['L', 1], ['H', 0.5]].map(([k, v]) => [k, num((r.at || {})[k]), v]).filter(x => x[1]);
+const paidParts = r => { const at = k => num((r.at || {})[k]), D = r.mode === 'daily'; return [['P', at('P'), 1], ['H', at('H'), 0.5], ...(D ? [] : [['A', at('A') - at('U'), 1], ['U', at('U'), 1], ['O', at('O'), 1]]), ['L', at('L'), 1]].filter(x => x[1]); };
 export const paidDays = r => sum(paidParts(r).map(([, n, v]) => n * v)) + (openPaid(r) ? num(r.unmarked) : 0);
-// '13 present + 1 weekly off + 0.5 (1 half day)'. `say` gives the words in another language.
-const PAID = { P: () => 'present', O: n => `weekly off${n === 1 ? '' : 's'}`, L: () => 'paid leave', H: n => `half day${n === 1 ? '' : 's'}`, NR: () => 'not reported' };
-export const paidText = (r, say = (k, n) => PAID[k](n)) => [...paidParts(r).map(([k, n, v]) => (v === 1 ? `${n} ${say(k, n)}` : `${n * v} (${n} ${say(k, n)})`)), ...(openPaid(r) ? [`${num(r.unmarked)} ${say('NR', num(r.unmarked))}`] : [])].join(' + ');
+// '13 present + 0.5 (1 half day) + 1 absent + 1 weekly off'. `say` gives the words in another language.
+const PAID = { P: () => 'present', H: n => `half day${n === 1 ? '' : 's'}`, A: () => 'absent', U: () => 'leave not paid', O: n => `weekly off${n === 1 ? '' : 's'}`, L: () => 'paid leave', NR: () => 'not reported' };
+const partText = say => ([k, n, v]) => (v === 1 ? `${n} ${say(k, n)}` : `${n * v} (${n} ${say(k, n)})`);
+export const paidText = (r, say = (k, n) => PAID[k](n)) => [...paidParts(r).map(partText(say)), ...(openPaid(r) ? [`${num(r.unmarked)} ${say('NR', num(r.unmarked))}`] : [])].join(' + ');
+// '13 present + 0.5 (1 half day)': what the working days are. Only needed when there is a half day.
+export const workText = (r, say = (k, n) => PAID[k](n)) => (num(r.at.H) ? paidParts(r).filter(([k]) => k === 'P' || k === 'H').map(partText(say)).join(' + ') : '');
 // Days that nobody reported were paid in a month that was closed before this rule (it has no `un`). Its numbers stay as they are.
 export const openPaid = r => !!num(r.unmarked) && !has(r.un);
-/* The lines of a payslip. First the base salary that was fixed: it is there to know and is never added (kind 'fixed'). Then the number of days that are paid, which is no amount (kind 'days'). Then the pay for all working days, weekly offs and paid leave, and what the absent days take off, so the lines add up to what is paid.
-   So an absence is a deduction that everyone can see, as the owner asked on 28 December 2026: 14 working days ₹9,800, 1 half day ₹350, a weekly off ₹700, absent 1 day −₹700. The working days have the absent one in them, so nothing is taken twice. A half day is paid for its half and is in no deduction.
-   Days that nobody reported stand there with 0 (kind 'zero').
+/* The lines of a payslip, in the order the owner asked for on 28 December 2026. First the base salary that was fixed: it is there to know and is never added (kind 'fixed'). Then the paid days, which are no amount (kind 'days').
+   Then the salary for the working days (present, and half for a half day), weekly offs, paid leave, the absent days, the attendance bonus and what is cut from it. They add up to what is paid:
+   14 working days ₹9,567, weekly off ₹1,366, absent 1 day ₹0, bonus ₹1,000, bonus cut −₹500: to pay ₹11,433.
+   An absent day stands there with 0 (kind 'zero'), like a day that nobody reported. From the 3rd one on it is a deduction of a day's pay (`absCut`).
    Only the person's own days are on it, from joining up to today or the last day. Days before joining, after the last day and still to come have no line, as the owner asked on 28 December 2026.
    One line is [words, rupees, kind, short words, note]. Paper takes the words, a screen the short words with the note in small letters below. */
 function slipAll(r) {
   const daily = r.mode === 'daily', zep = r.zepto === 1, L = [], add = (n, v, k, short, note) => { if (num(v)) L.push([n, v, k, short, note]); }, zero = (n, note, words) => L.push([words || `${n}, ${note}`, 0, 'zero', n, note]);
-  const at = k => num(r.at[k]), here = daysOf(at('P') + at('H') / 2), came = cameOf(r), leave = num(r.leaveV), day1 = r.day ? `${r.div ? `₹${fmt(num(r.rate) - num(r.bon))} ÷ ${r.div} days = ` : ''}₹${dayRs(r.day)} a day` : '';
-  if (zep) L.push(['Salary, paid by Zepto', r.base]); else if (daily) L.push([`Pay at ₹${fmt(r.rate)} a day, ${here}`, r.base]);
+  const at = k => num(r.at[k]), here = workDays(r), came = cameOf(r), leave = num(r.leaveV), day1 = r.day ? `${r.div ? `₹${fmt(num(r.rate) - num(r.bon))} ÷ ${r.div} days = ` : ''}₹${dayRs(r.day)} a day` : '';
+  if (zep) L.push(['Salary, paid by Zepto', r.base]); else if (daily) L.push([`Pay at ₹${fmt(r.rate)} a day, ${daysOf(here)}`, r.base]);
   else {
     const say = !r.rates ? day1 : r.rates.every(x => has(x[3]) && x[2] !== 'daily') ? r.rates.map((x, i) => `₹${fmt(x[3])}${i ? ` from ${nice(x[0])}` : ''}`).join(', then ') : `changed to ₹${fmt(r.rate)} from ${nice(r.rates[r.rates.length - 1][0])}`;
     const n = ownDays(r), part = n ? `${n === 1 ? nice(r.ours[0]) : `${nice(r.ours[0])} to ${nice(r.ours[1])}`}, ${daysOf(n)}${r.zepto === 2 ? ' on our payroll' : ''}` : '';
     L.push(['Base salary', fixOf(r), 'fixed', 'Base salary', [say, part].filter(Boolean).join('. ')]);
     if (paidDays(r)) L.push(['Paid days', paidDays(r), 'days', 'Paid days', paidText(r)]);
-    const P = at('P'), H = at('H'), A = at('A'), U = at('U'), away = awayOf(r), half = halfOf(r), what = `${U ? (U === A ? 'Leave, not paid,' : 'Absent or on leave, not paid,') : 'Absent'} ${daysOf(A)}`;
-    if (P || A || !H) L.push(away ? [`Salary for ${P + A} working day${P + A === 1 ? '' : 's'}`, workOf(r) - half, '', '', `${P} present + ${A} absent`] : [`Salary for ${daysOf(P)} present`, workOf(r) - half]);
-    const hd = `${H} half day${H === 1 ? '' : 's'} present`, pay = `${daysOf(H / 2)} of pay`; add(`${hd}, ${pay}`, half, '', hd, pay);
+    const A = at('A'), U = at('U'), off = num(r.absCut), k = num(r.absN), what = `${U ? (U === A ? 'Leave, not paid,' : 'Absent or on leave, not paid,') : 'Absent'} ${daysOf(A)}`;
+    L.push([`Salary for ${here} working ${daysOf(here).split(' ')[1]}`, came, '', '', workText(r)]);
     add(openPaid(r) ? 'Weekly offs and days not reported' : `Weekly off, ${daysOf(at('O'))}`, r.base - came - leave); add(`Paid leave, ${daysOf(at('L'))}`, leave);
-    if (away) add(what, -away, '', what, U ? '' : 'not paid'); else if (A) zero(what, 'no pay to cut');
+    if (off) add(`${what}, ${daysOf(k)} of pay cut`, -off, '', what, off < Math.floor(k * num(r.day)) && !r.rates ? 'never more than the salary earned' : `₹0 for the first ${ABSENT_FEW}, then a day of pay for each${r.rates ? '' : `: ${k} × ₹${dayRs(r.day)}`}`); else if (A) zero(what, 'no pay, no salary cut');
   }
   if (!zep && num(r.unmarked) && !openPaid(r)) zero(`Not reported ${daysOf(r.unmarked)}`, 'no pay, no cut');
   // The bonus of the days that count, and what the first absent days take from it. A list that was saved before this rule has no `offN`: then it was half or nothing.
@@ -918,15 +927,15 @@ export const slipLines = r => slipAll(r).filter(l => !toKnow(l)).map(([k, v]) =>
 export const slipCols = r => (L => ({ plus: L.filter(([, v, k]) => v > 0 || k === 'zero'), minus: L.filter(([, v]) => v < 0) }))(slipAll(r).filter(l => !toKnow(l)));
 // The fixed salary in words, for paper. Empty when there is none.
 export const slipBase = r => (l => (l ? `${l[3]} ₹${fmt(l[1])}${l[4] ? `. ${l[4]}` : ''}` : ''))(slipAll(r).find(l => l[2] === 'fixed'));
-// 'Paid for 14.5 days: 13 present + 1 weekly off + 0.5 (1 half day)', for paper. Empty when there are none.
-export const slipDays = r => (l => (l ? `Paid for ${daysOf(l[1])}: ${l[4]}` : ''))(slipAll(r).find(l => l[2] === 'days'));
+// 'Paid days 17: 14 present + 1 absent + 2 weekly offs', for paper. Empty when there are none.
+export const slipDays = r => (l => (l ? `Paid days ${l[1]}: ${l[4]}` : ''))(slipAll(r).find(l => l[2] === 'days'));
 // The same for a screen: [words, rupees, note, fixed]. The fixed salary and the paid days are marked, because they are never added. The paid days are words, '14.5 days', not rupees.
 export const slipView = r => slipAll(r).map(([k, v, kind, short, note]) => [short || k, kind === 'days' ? daysOf(v) : v, note || (kind === 'fixed' ? 'for a full month' : ''), toKnow([k, v, kind])]);
 export const payWord = r => (num(r.laterN) && !num(r.held) ? 'To pay so far' : 'To pay');
-// The first lines of a salary list, for everyone in it, in the same way and the same order. Without the fixed salaries they add up to the base pay and the attendance bonuses.
+// The first lines of a salary list, for everyone in it, in the same way and the same order. Without the fixed salaries they add up to the base pay and the attendance bonuses, less what the absent days take.
 export function listLines(rows) {
-  const T = f => sum(rows.map(r => num(f(r)))), gone = T(r => (noAway(r) ? 0 : r.at.A)), n = T(r => (openPaid(r) ? 0 : r.unmarked)), cut = T(awayOf);
-  return [['Base salaries', T(fixOf), 'fixed for a full month, for everyone', true], [cut ? 'Salary for the working days' : 'Salary for the days present', T(workOf)], ['Weekly offs and paid leave', T(r => r.base - cameOf(r))], ...(gone ? [[`Absent, ${daysOf(gone)} in all`, -cut, cut ? '' : 'no pay to cut']] : []), ...(n ? [[`Not reported, ${daysOf(n)} in all`, 0, 'no pay, no cut']] : []), ['Attendance bonuses', T(bonusOf)], ['Attendance bonus cut', -T(r => r.attLost), 'for absent days']].filter(x => x[1] || /^(Abs|Not)/.test(x[0])).map(x => [x[0], x[1], x[2] || '', !!x[3]]);
+  const T = f => sum(rows.map(r => num(f(r)))), gone = T(r => (r.mode === 'daily' || r.zepto === 1 ? 0 : r.at.A)), n = T(r => (openPaid(r) ? 0 : r.unmarked)), cut = T(r => r.absCut);
+  return [['Base salaries', T(fixOf), 'fixed for a full month, for everyone', true], ['Salary for the working days', T(cameOf)], ['Weekly offs and paid leave', T(r => r.base - cameOf(r))], ...(gone ? [[`Absent, ${daysOf(gone)} in all`, -cut, cut ? `₹0 for the first ${ABSENT_FEW} of a person, then a day of pay for each` : 'no pay, no salary cut']] : []), ...(n ? [[`Not reported, ${daysOf(n)} in all`, 0, 'no pay, no cut']] : []), ['Attendance bonuses', T(bonusOf)], ['Attendance bonus cut', -T(r => r.attLost), 'for absent days']].filter(x => x[1] || /^(Abs|Not)/.test(x[0])).map(x => [x[0], x[1], x[2] || '', !!x[3]]);
 }
 /* Who is in a salary list at all: nobody before the day the store's salary counts from. And someone who has left without a single mark,
    in a store that has attendance for those days, never worked in them: often the same person added twice. */
@@ -944,7 +953,7 @@ export function payroll(D, storeId, month, asOf, since, span, byDay) {
 const byTeam = (a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name);
 const totalsOf = rows => {
   const T = k => sum(rows.map(r => r[k]));
-  return { base: T('base'), cut: T('cut'), un: sum(rows.map(r => num(r.un) + num(r.unAtt))), att: T('att'), attLost: T('attLost'), extra: T('extra'), bonus: T('bonus'), less: T('less'), fine: T('fine'), ot: T('ot'), incentive: T('incentive'), incPaid: T('incPaid'), gross: T('gross'), net: T('net'), cost: T('cost'), pf: T('pf'), esi: T('esi'), pt: T('pt'), er: T('er'), advance: T('advance'), notice: T('notice'), held: T('held') };
+  return { base: T('base'), cut: T('cut'), absCut: T('absCut'), un: sum(rows.map(r => num(r.un) + num(r.unAtt))), att: T('att'), attLost: T('attLost'), extra: T('extra'), bonus: T('bonus'), less: T('less'), fine: T('fine'), ot: T('ot'), incentive: T('incentive'), incPaid: T('incPaid'), gross: T('gross'), net: T('net'), cost: T('cost'), pf: T('pf'), esi: T('esi'), pt: T('pt'), er: T('er'), advance: T('advance'), notice: T('notice'), held: T('held') };
 };
 /* A closed list with what came after it: someone in it who then left without the notice, before the salary was paid, or whose final pay was settled.
    A salary that was paid stays as it was. Null when the month is not closed. Every screen reads a closed list from here, never from D.closed.
@@ -1028,7 +1037,7 @@ function keepBack(D, s, month, r, part) {
   if (!part) { const h = heldIn(D, s, month); return h ? held(r, r.net - h.given, h.short) : r; }
   const { span, asOf, since } = part, cfg = cfgOf(D, s), a = payMonth(cfg, span.from), b = payMonth(cfg, span.to), M = []; for (let k = a; k <= b; k = addMonths(k, 1)) M.push([k, heldIn(D, s, k)]); const H = M.filter(x => x[1]); if (!H.length) return r;
   if (H.length === M.length) return held(r, r.net - sum(H.map(x => x[1].given)), H[0][1].short);
-  return held(r, sum(H.map(([k, h]) => { const q = paySpan(cfg, k), x = payrollRow(D, s, month, asOf && asOf < q.to ? asOf : q.to, null, since && since > q.from ? since : q.from, span); return Math.max(0, x.base + x.att + x.ot + x.extra - h.given); })), H[0][1].short);
+  return held(r, sum(H.map(([k, h]) => { const q = paySpan(cfg, k), x = payrollRow(D, s, month, asOf && asOf < q.to ? asOf : q.to, null, since && since > q.from ? since : q.from, span); return Math.max(0, x.base - num(x.absCut) + x.att + x.ot + x.extra - h.given); })), H[0][1].short);
 }
 // A row as it was before a final pay or the notice touched it. The same row when nothing did.
 const bare = r => (num(r.notice) || num(r.held) || num(r.part) || r.final ? (({ final, nil, held, part, notice, noticeDays, ...x }) => ({ ...x, net: r.net - num(notice) + num(part), cost: r.cost - num(notice) }))(r) : r);
@@ -1047,7 +1056,7 @@ export function finalPay(D, s, last, { cut = null, before = true, lieu = null, p
     const q = rest(payrollRow(D, who, mm, mm === m ? last : null, incentives(D, s.storeId, mm, last)[s.id])); if (mm === m || !q.part || q.net > 0) rows[mm] = q;
   }
   const x = exitOf(D, s.active === false && s.left === last ? s : { ...s, active: true, exit: { ...(s.exit || {}), last } }, last), row = rows[m], day = row ? num(row.day) : 0, short = x && !zeptoPaid(s) ? x.short : 0, full = Math.round(short * day), ours = !!x && x.how === 'store';
-  const other = row ? num(row.pf) + num(row.esi) + num(row.pt) + num(row.advance) + num(row.less) + num(row.fine) : 0, most = row && !ours ? Math.max(0, Math.min(full, Math.floor(num(row.gross) / 2) - other, num(row.net))) : 0;
+  const other = row ? num(row.absCut) + num(row.pf) + num(row.esi) + num(row.pt) + num(row.advance) + num(row.less) + num(row.fine) : 0, most = row && !ours ? Math.max(0, Math.min(full, Math.floor(num(row.gross) / 2) - other, num(row.net))) : 0;
   const off = ours ? 0 : Math.max(0, Math.min(most, cut == null ? most : num(cut))), plus = ours && lieu !== false ? full : 0, notice = plus - off;
   // Everything that is not paid yet is kept back. If an advance is more than one month's salary, the other month settles it first.
   if (pay === 'none' && short && !ours) {
@@ -1651,11 +1660,11 @@ export function buildFeeds(D, today) {
         id: s.id, name: s.name, team: s.team, job: jobOf(D, s), shift: now0.name, home: s.shift ? shift.name : '', time: [now0.start, now0.end], ...(day0.set ? { offNow: day0.off } : {}), ...(ros.length ? { ros } : {}), hours: Object.fromEntries(shiftsOf(st).map(x => [x.name, [x.start, x.end]])), store: st.name, storeId: st.id, off: has(s.off) && s.off !== '' ? num(s.off) : null, joined: s.joined || '', confirmed: !!s.confirmed,
         ...(s.team === 'si' ? { lead: { ...lead, ros: [w0, addDays(w0, 7)].filter(w => rosterSet(D, st.id, w)), miss: rosterMissing(D, st, addDays(today, -1)).length, crew: crewOf(now0.name), targets: (({ orders, ipp, ontime, defects }) => ({ orders, ipp, ontime, defects }))(targets(st)) } } : {}),
         ipp: targets(st).ipp, pm: m0, days: marks[s.id] || {}, ...(hrs[s.id] ? { hrs: hrs[s.id] } : {}), ...(whole[s.id] ? { whole: whole[s.id] } : {}), ...(own[s.id] ? { own: own[s.id] } : {}), ...(zeptoPaid(s) ? { zepto: 1 } : {}), terms: (p => (num(p.amount) && !zeptoPaid(s) ? { ...rateOn(p, today), att: attOf(cfgOf(D, s), rateOn(p, today)), next: ratesOf(p).filter(r => r.from > today).map(r => [r.from, num(r.amount)])[0] || null } : null))(D.pay[s.id] || {}), week: W.map(([w, g, x]) => ({ from: w, ...(mine(g, x) || { none: 1 }) })),
-        months: Object.fromEntries(months.map((m, i) => { const p = P[i].rows.find(r => r.id === s.id); return [m, { ...(({ from, to }) => ({ span: [from, to], mine: [[from, s.joined || '', payFrom(D, st.id)].sort()[2], [to, s.left || to].sort()[0]] }))(paySpan(cfg, m)), by: payDate(cfg, m), pay: p ? { base: p.base, cut: p.cut, ...Object.fromEntries(['fix', 'fixAtt', 'came', 'unmarked', 'ours', 'laterN', 'leaveV', 'halfV', 'awayV', 'offN', 'un', 'unAtt'].filter(k => p[k] || (has(p[k]) && ['fix', 'fixAtt', 'came', 'un'].includes(k))).map(k => [k, p[k]])), att: p.att || 0, attLost: p.attLost || 0, bon: p.bon || 0, day: p.day || 0, ot: p.ot, incentive: p.incentive, incPaid: p.incPaid || 0, weeks: p.weeks || [], extra: p.extra || 0, extraName: p.extraName || '', bonus: p.bonus || 0, less: p.less || 0, lessName: p.lessName || '', fine: p.fine || 0, notes: p.notes || '', gross: p.gross, pf: p.pf, esi: p.esi, pt: p.pt || 0, advance: p.advance, net: p.net, rate: p.rate, mode: p.mode, at: p.at, ...(p.zepto ? { zepto: p.zepto } : {}), ...(p.rates ? { rates: p.rates } : {}), ...(num(p.notice) ? { notice: p.notice, noticeDays: p.noticeDays, ...(p.held ? { held: p.held } : {}) } : {}) } : null, final: !!P[i].shut, ...((y, r) => ({ paid: (P[i].shut && p && r.done && r.at) || null, ...(y.length ? { pays: y.map(x => [num(x.a), x.d, x.how, x.ref || '']), left: P[i].shut ? r.left : 0 } : {}) }))(paidList(D, st.id, m, s.id), p ? payState(D, st.id, m, p) : {}) }]; })),
+        months: Object.fromEntries(months.map((m, i) => { const p = P[i].rows.find(r => r.id === s.id); return [m, { ...(({ from, to }) => ({ span: [from, to], mine: [[from, s.joined || '', payFrom(D, st.id)].sort()[2], [to, s.left || to].sort()[0]] }))(paySpan(cfg, m)), by: payDate(cfg, m), pay: p ? { base: p.base, cut: p.cut, ...Object.fromEntries(['fix', 'fixAtt', 'came', 'unmarked', 'ours', 'laterN', 'leaveV', 'offN', 'absN', 'absCut', 'un', 'unAtt'].filter(k => p[k] || (has(p[k]) && ['fix', 'fixAtt', 'came', 'un'].includes(k))).map(k => [k, p[k]])), att: p.att || 0, attLost: p.attLost || 0, bon: p.bon || 0, day: p.day || 0, ot: p.ot, incentive: p.incentive, incPaid: p.incPaid || 0, weeks: p.weeks || [], extra: p.extra || 0, extraName: p.extraName || '', bonus: p.bonus || 0, less: p.less || 0, lessName: p.lessName || '', fine: p.fine || 0, notes: p.notes || '', gross: p.gross, pf: p.pf, esi: p.esi, pt: p.pt || 0, advance: p.advance, net: p.net, rate: p.rate, mode: p.mode, at: p.at, ...(p.zepto ? { zepto: p.zepto } : {}), ...(p.rates ? { rates: p.rates } : {}), ...(num(p.notice) ? { notice: p.notice, noticeDays: p.noticeDays, ...(p.held ? { held: p.held } : {}) } : {}) } : null, final: !!P[i].shut, ...((y, r) => ({ paid: (P[i].shut && p && r.done && r.at) || null, ...(y.length ? { pays: y.map(x => [num(x.a), x.d, x.how, x.ref || '']), left: P[i].shut ? r.left : 0 } : {}) }))(paidList(D, st.id, m, s.id), p ? payState(D, st.id, m, p) : {}) }]; })),
         warnings: D.warnings.filter(w => w.staffId === s.id && !w.cleared).sort((a, b) => a.date.localeCompare(b.date)).map(w => ({ id: w.id, type: w.type, date: w.date, note: w.note || '' })),
         letter: L && L.sentAt && (got || !zeptoPaid(s)) ? { id: L.id, sentAt: L.sentAt, fields: L.fields, done: got ? got.ts : null } : null,
         ...(x => (x ? { exit: { how: x.how, on: x.on, need: x.need, served: x.served, absent: x.absent, due: x.due, last: x.last || '' } } : {}))(exitOf(D, s, today)), notice: noticeDays(D, s, today).days,
-        docs: s.docs || {}, ...(b => (b.length ? { blank: b } : {}))(selfBlank(s)), leave: (x => ({ of: x.had, used: x.used, each: leaveEach(cfg) }))(leaveIn(D, s, m0)),
+        docs: s.docs || {}, ...(b => (b.length ? { blank: b } : {}))(selfBlank(s)), leave: (x => ({ of: x.had, used: x.used, each: leaveEach(cfg), ...(x.start > today ? { from: x.start } : {}) }))(leaveIn(D, s, m0)),
         ...(e => (e.owner ? { owner: e.owner } : {}))(employer(D, st.id)), emp: employer(D, st.id), ...(s.parent ? { parent: s.parent, parentOf: s.parentOf || 'S' } : {}),
         ...(RANKED.includes(s.team) ? (g => (g ? { target: { by: g.by === 'shift' ? 'shift' : 'week', list: GOALS[s.team].filter(([k]) => has(g[k])).map(([k, kind]) => [k, kind === 'sum' ? Math.ceil(num(g[k]) * (s.team === 'packer' ? splitOf(st, shift.name) ?? 1 : 1) - 1e-9) : num(g[k]), kind, ...(s.team === 'packer' && w0 >= POINTS_FROM && PT[k] ? [PT[k]] : [])]) } } : {}))(goalFor(D, st, cfgShift(D, w0) ? shift.name : 'All shifts', s.team, w0)) : {}),
         rules: { ...(cfgShift(D, w0) ? {} : { all: 1 }), prizes: RANKED.includes(s.team) ? prizesFor(D, st, cfgShift(D, w0) ? hn : 'All shifts', s.team) : [], minScore: num(cfg.minScore), weekShifts: num(cfg.weekShifts), night: s.team === 'packer' && bothJobs(st, shift.name) && (st.closes || '1') || '', warnLimit: num(cfg.warnLimit), payDay: num(cfg.payDay), payEnd: payEnd(cfg), ...(noSalaryRule(D) && !zeptoPaid(s) ? { nosal: 1 } : {}) },
