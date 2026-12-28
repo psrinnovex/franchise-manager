@@ -3,7 +3,7 @@
 import * as C from './core.js';
 import * as B from './bill.js';
 import { box, put, patch, remove, removeAll, unhandle, newId, needMonth, hasMonth } from './data.js';
-import { V, A, ui, $, esc, inr, n0, ic, day, stores, oneStore, empty, form, open, close, confirm, go, render, save, toast, today, opt, hint, monthName, spanText, profitOf, download, fileOf, plural, notHere } from './ui.js';
+import { V, A, ui, $, esc, inr, n0, ic, day, stores, oneStore, empty, form, open, close, confirm, go, render, save, toast, today, opt, hint, monthName, listSpan, profitOf, download, fileOf, plural, notHere } from './ui.js';
 import { pathCard, finalCard } from './bank.js';
 import { dress } from './kit.js';
 import { readerNews, stopReading, mb } from './reader.js';
@@ -37,10 +37,12 @@ function invoiceCard(s, m, b) {
   ${v ? `<div class="invno"><span class="ic1 g">${ic('check')}</span><span><b>${esc(v.no)}</b><br><span class="mut sm">${B.dmyLong(v.date)}${v.sent ? `, sent to Zepto on ${day(C.iso(new Date(v.sent)))}` : ', not marked as sent'}</span></span></div><div class="acts"><button class="btn main" data-do="invpdf" data-id="${esc(v.id)}">${ic('down')}Save PDF</button><button class="btn" data-do="invshare" data-id="${esc(v.id)}">${ic('send')}Share</button>${v.sent ? `<button class="btn line" data-do="invvoid" data-id="${esc(v.id)}">Cancel this invoice</button>` : `<button class="btn" data-do="invsent" data-id="${esc(v.id)}">Mark as sent</button><button class="btn line" data-do="invform" data-s="${esc(s.id)}" data-m="${m}">Number or date</button>`}<button class="btn bad" data-do="invdel" data-id="${esc(v.id)}">Delete</button></div>`
     : `<div class="acts"><button class="btn main" data-do="invmake" data-s="${esc(s.id)}" data-m="${m}"${c.ok ? '' : ' disabled'}>${ic('down')}Make the invoice PDF</button><button class="btn line" data-do="invform" data-s="${esc(s.id)}" data-m="${m}">Choose number and date</button></div>${miss.length ? `<p class="mut sm" style="margin-top:10px">Needed once before the first invoice: ${esc(miss.join(', '))}.</p>` : `<p class="mut sm" style="margin-top:10px">It will be ${esc(proposed(s, m).no)}, dated ${B.dmyLong(proposed(s, m).date)}, and saved in Downloads.</p>`}`}</div></section>`;
 }
+// The days that all salaries of a month are for. Housekeeping and security have the month of the calendar.
+const allSpan = (s, m) => listSpan(m, [{ team: 'packer' }, ...C.supportOf(box.D, s, true)]);
 /* The final profit: the final net payout, less the salaries, less the costs. It is the first thing after the bill is in. */
 function profitCard(s, m) {
   const got = hasMonth(m); if (got !== true) return `<section class="sec">${notHere(got)}</section>`; const p = profitOf(s, m), at = `data-s="${esc(s.id)}" data-m="${m}"`;
-  return `<section class="sec">${finalCard(s, m, `${p.noSal ? `<p class="note"><b class="watch">The salaries of ${monthName(m, true)} are not in the app.</b> Write what you paid all staff together for ${spanText(m)}, and the final profit is worked out.</p>` : ''}<div class="acts"><button class="btn ${p.noSal ? 'main' : 'line'}" data-do="handform" ${at}>Type the salaries</button>${p.noSal ? '' : `<button class="btn line" data-do="billsal" ${at}>Open salaries</button>`}<button class="btn" data-do="onecost" ${at}>${ic('plus')}Add a cost</button></div>`, p)}</section>`;
+  return `<section class="sec">${finalCard(s, m, `${p.noSal ? `<p class="note"><b class="watch">The salaries of ${monthName(m, true)} are not in the app.</b> Write what you paid all staff together for ${allSpan(s.id, m)}, and the final profit is worked out.</p>` : ''}<div class="acts"><button class="btn ${p.noSal ? 'main' : 'line'}" data-do="handform" ${at}>Type the salaries</button>${p.noSal ? '' : `<button class="btn line" data-do="billsal" ${at}>Open salaries</button>`}<button class="btn" data-do="onecost" ${at}>${ic('plus')}Add a cost</button></div>`, p)}</section>`;
 }
 /* What reaches the bank, what goes out of it, and what is really the owner's: the same lines as on the Profit page, with the buttons to mark each one. */
 function bankCard(s, m, b) {
@@ -124,7 +126,7 @@ A.gotform = el => {
     done: async v => { if (await save(() => patch('bills', `${s}_${m}`, { got: { amount: v.amount, tds: v.tds || 0, date: v.date, ref: v.ref } }), 'Saved')) { close(); render(true); } } });
 };
 A.gstdone = el => { const { s, m } = el.dataset, b = C.billOf(box.D, s, m); if (b.gstDone) return save(() => patch('bills', `${s}_${m}`, { gstDone: null, gstPaid: null }), 'Saved').then(() => render(true)); const t = C.billGst(box.D, s, b.net); form({ title: 'GST paid to the government', intro: 'Write what your CA paid for this invoice. It can be lower than the invoice GST when you have bills with GST of your own.', v: { amount: t.gst, date: today() }, f: [{ k: 'amount', l: 'Paid ₹', t: 'number', req: true }, { k: 'date', l: 'Date', t: 'date', req: true }], done: async v => { if (await save(() => patch('bills', `${s}_${m}`, { gstDone: v.date, gstPaid: v.amount }), 'Saved')) { close(); render(true); } } }); };
-A.handform = el => { const { s, m } = el.dataset, b = C.billOf(box.D, s, m); form({ title: `Salaries for ${monthName(m, true)}`, intro: `What you paid for ${spanText(m)}. Only for a month that was paid before you used this app. Leave it empty to use the salaries in the app. The profit is the final net payout on the bill, less this and less your costs.`, v: { hand: b.hand }, f: [{ k: 'hand', l: 'All salaries together ₹', t: 'number', wide: true }], done: async v => { if (await save(() => patch('bills', `${s}_${m}`, { hand: v.hand }), 'Saved')) { close(); render(true); } } }); };
+A.handform = el => { const { s, m } = el.dataset, b = C.billOf(box.D, s, m); form({ title: `Salaries for ${monthName(m, true)}`, intro: `What you paid for ${allSpan(s, m)}. Only for a month that was paid before you used this app. Leave it empty to use the salaries in the app. The profit is the final net payout on the bill, less this and less your costs.`, v: { hand: b.hand }, f: [{ k: 'hand', l: 'All salaries together ₹', t: 'number', wide: true }], done: async v => { if (await save(() => patch('bills', `${s}_${m}`, { hand: v.hand }), 'Saved')) { close(); render(true); } } }); };
 
 /* ---------- the invoice ---------- */
 const allInv = () => Object.entries(box.D.invoices).map(([id, v]) => ({ ...v, id }));
