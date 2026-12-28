@@ -733,10 +733,18 @@ export const cfgOf = (D, s) => (noBonus(s) ? { ...D.cfg, attBonus: 0, noAtt: tru
 /* What an absence takes, as the owner decided on 28 December 2026. Leave that is not paid is an absence, half a day of work is not.
    - The pay of the day, always: 14 present and 1 absent are 15 working days, and 14 are paid.
    - ABSENT_CUT from the attendance bonus for each of the first ABSENT_FEW absent days of a salary month, never more than the bonus.
+   The bonus is a whole one for the salary month, also for who joined in the middle of it: 1,000 with 1 absent leaves 500.
+   While the month is running, and for who leaves in it, the bonus and what is cut from it both go by the days so far.
    Someone who did not work a single day of the month has not earned any of the bonus. */
 export const ABSENT_CUT = 500, ABSENT_FEW = 2;
-// How many of these absent days take ABSENT_CUT. A list for other days than the salary month (a month of the calendar) can have days of two salary months: each has its own first days.
-const bonusDays = (cfg, days) => { const n = {}; for (const d of days) { const m = payMonth(cfg, d); n[m] = Math.min(ABSENT_FEW, (n[m] || 0) + 1); } return sum(Object.values(n)); };
+// How many of these absent days take ABSENT_CUT, by salary month. A list for other days than the salary month (a month of the calendar) can have days of two salary months: each has its own first days.
+const bonusDays = (cfg, days) => { const n = {}; for (const d of days) { const m = payMonth(cfg, d); n[m] = Math.min(ABSENT_FEW, (n[m] || 0) + 1); } return n; };
+/* Which part of the month's bonus the days from..to give, by salary month. `f` is their part of the salary. In the month of joining the whole bonus belongs to the days from joining on. */
+const bonusShare = (cfg, s, from, to, f) => {
+  const all = diffDays(from, to) + 1, out = {};
+  for (let a = from; a <= to;) { const m = payMonth(cfg, a), q = paySpan(cfg, m), b = q.to < to ? q.to : to, n = diffDays(a, b) + 1; out[m] = s.joined > q.from && s.joined <= q.to ? n / (diffDays(s.joined, q.to) + 1) : (f * n) / all; a = addDays(b, 1); }
+  return out;
+};
 // The pay of one day with its paise: 677.42, or 700.
 export const dayRs = n => (Math.round(num(n) * 100) / 100).toLocaleString('en-IN', num(n) % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
 export const ratesOf = p => [...((p && p.hist) || []), rate(p || {}, (p && p.from) || '')].sort((a, b) => a.from.localeCompare(b.from));
@@ -794,18 +802,18 @@ export function payrollRow(D, s, month, asOf, inc, since, span = paySpan(D.cfg, 
   const mine = zepto === 1 ? [start, end] : ourDays(s, start0, [last, s.left || last].sort()[0]), later = zepto === 1 ? 0 : Math.max(0, (mine[1] < mine[0] ? 0 : diffDays(...mine) + 1) - days);
   const shareOf = n => (n >= dim ? 1 : Math.min(1, n / div)), share = shareOf(days), unmarked = Math.max(0, days - Object.keys(at.days).length);
   // While the month is running, someone who has not come yet still can. offN: how many absent days take ₹500 from the bonus.
-  const none = at.A > 0 && !(at.P + at.H + at.L + later), offN = none ? 0 : bonusDays(cfg, Object.keys(at.days).filter(d => (at.days[d] === 'A' || at.days[d] === 'U') && parts.some(x => d >= x.from && d <= x.to && attOf(cfg, x.r) > 0)));
+  const none = at.A > 0 && !(at.P + at.H + at.L + later), offs = none ? {} : bonusDays(cfg, Object.keys(at.days).filter(d => (at.days[d] === 'A' || at.days[d] === 'U') && parts.some(x => d >= x.from && d <= x.to && attOf(cfg, x.r) > 0))), offN = sum(Object.values(offs)), part = {};
   let base = 0, cut = 0, came = 0, halfV = 0, awayV = 0, leaveV = 0, un = 0, unAtt = 0, ot = 0, extra = 0, less = 0, att = 0, attLost = 0;
   for (const { r, from, to } of parts) {
     const x = parts.length > 1 ? attendance(D, s.id, from, to) : at, long = diffDays(from, to) + 1, f = (share * long) / days, a = num(r.amount), away = Math.min((x.A + x.H * 0.5) / div, f), blank = Math.max(0, long - Object.keys(x.days).length); let hourly;
     // The share of the month that nobody reported. Days that were worked and paid leave are always paid, also when a day is the salary ÷ 26 or ÷ 30.
     const hole = blank ? Math.min(f - away - Math.min(f - away, (x.P + x.H * 0.5 + x.L) / div), Math.max(blank / div, (f * blank) / long)) : 0, open = hole > 1e-9 ? hole : 0;
     if (r.mode === 'daily') { const v = a * (x.P + x.H * 0.5 + x.L); base += v; hourly = a / 8; }
-    else { const bonus = attOf(cfg, r), b = a - bonus, c = Math.min((b / div) * (x.A + x.H * 0.5), b * f), pay = b * (f - open) - c, here = Math.min((b / div) * (x.P + x.H * 0.5), pay); base += pay; cut += c; un += b * open; came += here; halfV += Math.min((b / div) * x.H * 0.5, here); awayV += Math.min((b / div) * x.A, c); leaveV += Math.min((b / div) * x.L, pay - here); att += bonus * (f - open); unAtt += bonus * open; hourly = a / 26 / 8; }
+    else { const bonus = attOf(cfg, r), b = a - bonus, c = Math.min((b / div) * (x.A + x.H * 0.5), b * f), pay = b * (f - open) - c, here = Math.min((b / div) * (x.P + x.H * 0.5), pay); base += pay; cut += c; un += b * open; came += here; halfV += Math.min((b / div) * x.H * 0.5, here); awayV += Math.min((b / div) * x.A, c); leaveV += Math.min((b / div) * x.L, pay - here); const g = bonusShare(cfg, s, from, to, f), all = sum(Object.values(g)), openG = f > 0 ? (all * open) / f : 0; if (bonus) for (const m in g) part[m] = (part[m] || 0) + g[m]; att += bonus * (all - openG); unAtt += bonus * openG; hourly = a / 26 / 8; }
     ot += x.ot * (num(r.ot) > 0 ? num(r.ot) : hourly * num(cfg.otTimes));
     extra += num(r.extra) * (f - open); less += cfg.cuts ? num(r.less) * f : 0;
   }
-  attLost = none ? att : Math.min(att, offN * ABSENT_CUT); att -= attLost;
+  attLost = none ? att : Math.min(att, sum(Object.keys(offs).map(m => offs[m] * ABSENT_CUT * (part[m] || 0)))); att -= attLost;
   const bonusNow = attOf(cfg, now), baseNow = now.mode === 'daily' ? 0 : amt - bonusNow;
   const once = D.advances.filter(a => a.staffId === s.id && a.month === month), of = k => sum(once.filter(a => (a.kind || 'advance') === k).map(a => a.amount));
   const advance = of('advance'), bonus = of('bonus'), fine = of(cfg.cuts ? 'cut' : '-'); extra = Math.round(extra); less = Math.round(less);
@@ -880,7 +888,7 @@ function slipAll(r) {
   // The bonus of the days that count, and what the first absent days take from it. A list that was saved before this rule has no `offN`: then it was half or nothing.
   const bonus = bonusOf(r), some = bonus < num(r.bon) ? `₹${fmt(num(r.bon))} for a full month` : '', half = num(r.att) > 0, A = daysOf(at('A')), lost = num(r.attLost), n = num(r.offN);
   add(`Attendance bonus${some ? `, ${some}` : ''}`, bonus, '', 'Attendance bonus', some); 
-  if (n) add(`Attendance bonus cut, absent ${A}`, -lost, '', 'Attendance bonus cut', lost < n * ABSENT_CUT ? `all of it, for ${A} absent` : n > 1 ? `₹${ABSENT_CUT} for each of ${at('A') > n ? 'the first ' : ''}${n} days absent` : `₹${ABSENT_CUT} for 1 day absent`);
+  if (n) add(`Attendance bonus cut, absent ${A}`, -lost, '', 'Attendance bonus cut', lost < n * ABSENT_CUT ? (half ? `₹${fmt(n * ABSENT_CUT)} in a full month, for ${A} absent` : `all of it, for ${A} absent`) : n > 1 ? `₹${ABSENT_CUT} for each of ${at('A') > n ? 'the first ' : ''}${n} days absent` : `₹${ABSENT_CUT} for 1 day absent`);
   else add(half ? `Half of the attendance bonus, absent ${A}` : 'Attendance bonus not earned, absent this month', -lost, '', 'Attendance bonus cut', half ? `half of it, for ${A} absent` : at('A') ? `all of it, for ${A} absent` : 'no day worked this month');
   add(`Overtime, ${r.at.ot} hours`, r.ot); add(r.weeks && r.weeks.length > 1 ? `Incentive, ${r.weeks.length} weeks` : 'Incentive', r.incentive); add('Incentive already paid', -r.incPaid); add(r.extraName || 'Fixed extra', r.extra); add('Bonus', r.bonus);
   add('PF', -r.pf); add('ESI', -r.esi); add('Professional tax', -r.pt); add('Advance taken back', -r.advance); add(r.lessName || 'Fixed cut', -r.less); add('Other cut', -r.fine);

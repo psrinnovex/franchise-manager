@@ -63,7 +63,7 @@ export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' sele
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
 // The rule for paid leave, in words.
 // What an absence takes from the attendance bonus, in words. The rule itself is ABSENT_CUT in core.js.
-export const bonusText = `The first ${C.ABSENT_FEW} days absent in a salary month also take ₹${C.ABSENT_CUT} each from the attendance bonus. A shift incharge has no attendance bonus, so the whole salary is base pay.`;
+export const bonusText = `The first ${C.ABSENT_FEW} days absent in a salary month also take ₹${C.ABSENT_CUT} each from the attendance bonus. Someone who joins during the month has the whole bonus too. A shift incharge has no attendance bonus, so the whole salary is base pay.`;
 export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
 // '21 Nov to 20 Dec 2026'
 // One day of salary is the base ÷ this: the real number of days from the 21st to the 20th, or a fixed number if an owner chose one.
