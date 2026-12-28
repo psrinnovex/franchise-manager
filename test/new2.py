@@ -41,7 +41,7 @@ with sync_playwright() as pw:
         try:
             with o.expect_download(timeout=30000) as dl:
                 o.click(sel)
-                if kk in('details','bank'): o.click('#dlg .main')
+                if kk in('details','bank','salary'): o.click('#dlg .main')
             n=dl.value.suggested_filename; dl.value.save_as(f'/tmp/new/{kk}.{h}'); ok(f'download: {n}',n.endswith(h) and os.path.getsize(f'/tmp/new/{kk}.{h}')>2000)
         except Exception as e: ok(f'download {kk} {h}',False,o.inner_text('#toast')+str(e)[:120])
     k.click('.mnav [data-v=pay]')

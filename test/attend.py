@@ -57,7 +57,9 @@ with sync_playwright() as pw:
     f=f'{OUT}/att.xlsx'; dn.value.save_as(f); ws=openpyxl.load_workbook(f).active; hd=[c for c in next(x for x in ws.iter_rows(values_only=True) if x[0]=='Name')]; ok('attendance file runs from the 21st to the 20th',str(hd[3]).startswith('21') and str(hd[32]).startswith('20'),hd)
     for k in ('salary','registers','support','scores','bank','paid'):
         if k in('support','bank','paid','scores'): continue
-        with o.expect_download() as dn: o.click(f'.files [data-k={k}]:not([data-h])')
+        with o.expect_download() as dn:
+            o.click(f'.files [data-k={k}]:not([data-h])')
+            if k=='salary': o.click('#dlg .main')
         dn.value.save_as(f'{OUT}/{k}.xlsx')
     with o.expect_download() as dn: o.click('.files [data-k=attend][data-h=pdf]')
     dn.value.save_as(f'{OUT}/att.pdf'); tx=' '.join(str(c) for x in openpyxl.load_workbook(f'{OUT}/registers.xlsx').worksheets[1].iter_rows(max_row=3,values_only=True) for c in x if c); ok('registers name the dates',f'{beg.day} {beg.strftime("%b")} to {end.day} {end.strftime("%b")}' in tx,tx[:300])
