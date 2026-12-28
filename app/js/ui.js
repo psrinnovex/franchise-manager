@@ -62,6 +62,8 @@ export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img 
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
 // The rule for paid leave, in words.
+// What an absence takes from the attendance bonus, in words. The rule itself is bonusCut in core.js.
+export const bonusText = 'Absent for 1 or 2 days in the month: half of the attendance bonus is cut. More than 2 days: all of it. A shift incharge has no attendance bonus, so the whole salary is base pay.';
 export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
 // '21 Nov to 20 Dec 2026'
 // One day of salary is the base ÷ this: the real number of days from the 21st to the 20th, or a fixed number if an owner chose one.

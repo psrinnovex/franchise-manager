@@ -15,19 +15,19 @@ export const NEED = [['name', 'Full name'], ['parent', 'Parent’s name'], ['add
 
 // Everything the letter needs, from the person, the store and the owner's settings. `own` holds what was typed for this letter.
 export function lettersFields(D, s, own = {}, today) {
-  const st = C.storeOf(D, s.storeId) || {}, set = { ...LETTER_DEFAULTS, ...(D.cfg.letter || {}) }, sl = st.letter || {}, pay = C.rateOn(D.pay[s.id] || {}, s.joined && s.joined > today ? s.joined : today), sh = C.shiftsOf(st).find(x => x.name === s.shift) || C.shiftsOf(st)[0], amt = C.num(pay.amount) * (pay.mode === 'daily' ? 26 : 1), att = C.attOf(D.cfg, pay);
+  const st = C.storeOf(D, s.storeId) || {}, set = { ...LETTER_DEFAULTS, ...(D.cfg.letter || {}) }, sl = st.letter || {}, pay = C.rateOn(D.pay[s.id] || {}, s.joined && s.joined > today ? s.joined : today), sh = C.shiftsOf(st).find(x => x.name === s.shift) || C.shiftsOf(st)[0], amt = C.num(pay.amount) * (pay.mode === 'daily' ? 26 : 1), att = C.attOf(C.cfgOf(D, s), pay);
   const f = {
     title: s.title || (s.parentOf === 'D' || s.parentOf === 'W' || s.gender === 'F' ? 'Ms.' : 'Mr.'), name: s.name, parent: s.parent ? `${C.REL[s.parentOf] || 'S/o'} ${s.parent}` : '', address: s.address || '', phone: s.phone || '',
     designation: s.job || (C.isManager(D, s) ? C.jobOf(D, s) : JOB_OF[s.team]), reporting: set.reporting, date: dmy(today), ref: '', interview: '', joining: dmy(s.joined), reportTime: s.shift ? time(sh.start) : set.reportTime, lastDate: s.joined ? dmy(C.addDays(s.joined, 7)) : '',
-    probation: set.probation, extend: set.extend, basic: amt ? rs(amt - att) : '', attbonus: att ? rs(att) : '', ...(att && C.keepsBonus(s) ? { attname: 'Attendance Bonus' } : {}), gross: amt ? rs(amt) : '', incentive: set.incentive, payDay: C.ordinal(D.cfg.payDay), shift: s.shift ? `${sh.name}, ${time(sh.start)} to ${time(sh.end)}` : 'as given in the roster', hours: set.hours, break: set.break, days: set.days, off: C.has(s.off) && s.off !== '' ? WD[C.num(s.off)] : 'by roster',
+    probation: set.probation, extend: set.extend, basic: amt ? rs(amt - att) : '', attbonus: att ? rs(att) : '', ...(att ? { attname: ATT2 } : {}), gross: amt ? rs(amt) : '', incentive: set.incentive, payDay: C.ordinal(D.cfg.payDay), shift: s.shift ? `${sh.name}, ${time(sh.start)} to ${time(sh.end)}` : 'as given in the roster', hours: set.hours, break: set.break, days: set.days, off: C.has(s.off) && s.off !== '' ? WD[C.num(s.off)] : 'by roster',
     casual: set.casual, earned: set.earned, absent: set.absent, notice1: set.notice1, notice2: set.notice2, owner: C.employer(D, s.storeId).owner || set.owner, court: set.court, branch: sl.branch || st.name || '', branchAddress: sl.address || '', city: sl.city || 'Bengaluru', pin: sl.pin || '', sealed: '',
   };
   for (const k in own) if (own[k] !== undefined && own[k] !== '') f[k] = own[k];
   f.first = (own.first || f.name || '').split(' ')[0]; if (!f.interview) f.interview = f.date;
   return f;
 }
-// A shift incharge keeps the bonus, so that letter has no condition on it (`attname`). A letter that was made before keeps its words.
-const ATT = 'Attendance Bonus (not earned in a month with an absence)';
+// The line of the attendance bonus. A new letter says the rule of today in its own field (`attname`). A letter without that field was made before 28 December 2026 and keeps its words.
+const ATT = 'Attendance Bonus (not earned in a month with an absence)', ATT2 = 'Attendance Bonus (half if absent for 1 or 2 days in the month, none if absent for more)';
 export const missing = f => NEED.filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
 const put = (t, f, blank) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => (k === 'sealed' ? '' : String(f[k] ?? '').trim() || blank(k)));
 

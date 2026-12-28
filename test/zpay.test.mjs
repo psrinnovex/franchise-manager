@@ -14,7 +14,7 @@ for (const [team, pay, want] of [['putaway', 18000, 600], ['ret', 26000, -7400],
 { const r = one(full, 'other', 15000); ok('no rate for this work: the whole salary is a cost', [r.kind, ...num(r)], ['none', 0, 15000, -15000]); }
 
 // By attendance: 18,000 ÷ 30 = 600 a day from Zepto, and (17,500 − 1,000) ÷ 30 = 550 from us.
-{ const r = one({ ...full, '2026-12-01': 'A' }); ok('one absence: 600 for the day and the bonus of 600 are gone, and we do not pay that day or the 1,000', [r.z.base, r.z.att, r.z.lost, r.give, r.cost], [17400, 0, 600, 17400, 17500 - 1000 - 550]); }
+{ const r = one({ ...full, '2026-12-01': 'A' }); ok('one absence: 600 for the day and the bonus of 600 are gone, and we do not pay that day or half of the 1,000', [r.z.base, r.z.att, r.z.lost, r.give, r.cost], [17400, 0, 600, 17400, 17500 - 500 - 550]); }
 ok('weekly offs are paid', one({ ...full, '2026-11-29': 'O', '2026-12-06': 'O' }).give, 18600);
 { const r = one({ ...full, '2026-12-01': 'H' }); ok('half a day is half, and keeps the bonus', [r.z.base, r.z.att, r.z.paid], [17700, 600, 29.5]); }
 { const x = { ...full }; delete x['2026-12-01']; const r = one(x); ok('a day without a mark is not paid, and takes only its part of the bonus', [r.z.base, r.z.att, r.z.lost], [17400, 580, 0]); }
@@ -41,13 +41,13 @@ ok('no rates: said so', (x => [x.on, x.give])(save(D([P('a', 'packer')], { a: fu
 // The running month: only the days so far.
 { const d = D([P('a', 'packer')], { a: run(SP.from, '2026-12-05', 'P') }, { a: { mode: 'monthly', amount: 18000 } }), x = save(d, '2026-12', '2026-12-05'); ok('the salary month is running: 15 of 30 days on both sides', [x.run, x.give, x.cost], [true, 9300, 9000]); }
 
-// Many random months: with our own salary as Zepto's rate and paid leave paid by Zepto, both engines must agree to the rupee.
+// Many random months: with our own salary as Zepto's rate and paid leave paid by Zepto, both engines must agree to the rupee. Only the bonus differs after 1 or 2 days away: Zepto gives none of it, and we still pay half.
 { let seed = 11; const r = k => { seed = (seed * 16807) % 2147483647; return seed % k; }; let same = 0, sums = 0; const N = 400;
   for (let i = 0; i < N; i++) {
     const amount = 12000 + r(20) * 500, att = r(3) * 500, M = {}, x = { joined: r(3) ? '2026-01-01' : C.addDays(SP.from, r(25)) }; if (!r(4)) { x.left = C.addDays(SP.to, -r(20)); x.active = false; } if (x.left && x.left < x.joined) { delete x.left; x.active = true; }
     for (const d of C.datesIn(SP)) { const a = 'PPPPPPPPPPOHAL-'[r(15)]; if (a !== '-') M[d] = a; } const ups = r(3) === 0, day = C.addDays(SP.from, 1 + r(28)), p1 = { mode: 'monthly', amount, att }, p2 = { mode: 'monthly', amount: amount + 1500, att }, rt = (p, a) => ({ packer: { pay: p - a, att: a } });
     const pay = ups ? C.newPay(p1, p2, day) : p1, m1 = Z.newRates(null, rt(amount, att), true, ''), m2 = ups ? Z.newRates(m1, rt(amount + 1500, att), true, day) : m1, d = D([P('a', 'packer', x)], { a: M }, { a: pay }, { money: { s1: { man: m2 } } }), L = save(d); if (!L.rows.length) { same++; sums++; continue; } const q = L.rows[0];
-    if (Math.abs(q.z.base - q.r.base) <= 1 && Math.abs(q.z.att - q.r.att) <= 1) same++; else if (same + 5 > i) console.log('   differs', JSON.stringify({ x, M, amount, att, ups, day, z: q.z, r: q.r }).slice(0, 900)); if (Math.abs(q.left) <= 2 && L.left === L.give - L.cost) sums++;
+    const half = C.bonusCut(q.r.at) === 0.5; if (Math.abs(q.z.base - q.r.base) <= 1 && (half ? q.z.att === 0 && Math.abs(q.z.lost - 2 * q.r.att) <= 1 : Math.abs(q.z.att - q.r.att) <= 1)) same++; else if (same + 5 > i) console.log('   differs', JSON.stringify({ x, M, amount, att, ups, day, z: q.z, r: q.r }).slice(0, 900)); if (Math.abs(q.left + (half ? q.r.att : 0)) <= 2 && L.left === L.give - L.cost) sums++;
   } ok(`${N} random months: the same rules as the salary list`, [same, sums], [N, N]); }
 
 // Everyone together, by the work they do.
