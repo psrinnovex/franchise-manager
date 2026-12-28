@@ -79,6 +79,7 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 
 - Owners with full control: everything. Owners set to view only have an app of their own, with Home, Store, Staff, Attendance and Money: the numbers of the store, everyone who works there, who came, salary and profit. They can send messages and download files, but cannot add, change or delete. See “The app of the other owners”. Only the main account (the first owner) adds, changes or removes owners, in Data or on the Stores page. An owner can be tied to some stores: then the database gives them only those (see Several stores).
 - Store managers (Staff ID, in the Staff app): their own store, without costs or profit. They see salary only for housekeeping and security.
+- What Zepto pays for each person, and what is left of it: only the owners. No staff, shift incharge or store manager ever gets it (see Saving on salaries).
 - PAN and bank details: the owners, that store's manager and the person. Aadhaar is kept as the last 4 digits only.
 - A person's own Zepto screenshot: that person, the shift incharges and the manager of that store, and the owners.
 - Proof photos and files are in the private Supabase folder `proof`. Only the service opens it, with links that end after 15 minutes.
@@ -122,6 +123,17 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - 21 to 30 November 2026 were filled from the roster of 21 December, at the owner's request, because Zepto's report started on 1 December. These marks are in `rosters`, so the report replaces them as soon as it is uploaded.
 - 21 November to 20 December is the December salary, paid on 6 January. `test/core7.test.mjs` checks the days, the pay day, the reminder and the Staff app.
 - An advance comes off the next salary that is paid (`nextPay`): one approved on 25 December comes off the salary of 6 January. A new salary in an offer letter starts on the 21st, not on the 1st.
+
+## Saving on salaries
+- The owner writes for each store what Zepto pays for one person a month: an amount and an attendance bonus for each kind of work (Money, Saving, or Money, Costs, What Zepto pays for staff). One tick gives all stores the same. The app puts it next to what each person costs and shows what is left: each person, by the work they do, each store and all stores. There is an Excel file and a PDF.
+- `zpay.js` works it out and `saving.js` is the screen, the same one in both owner apps. Only an owner with full control can change the amounts.
+- **By attendance** is a salary month, 21st to 20th. One day is the monthly amount ÷ the days of that month. Worked days and weekly offs are paid, a half day is half. An absence, a paid leave or a day without a mark is not, and it takes Zepto's attendance bonus of that person. If Zepto pays for leave, the owner switches that on in the form. The cost of a person is `cost` of the salary sheet, to the rupee, with prizes, overtime and the PF and ESI share.
+- **A full month** is everyone of today at work every day, without prizes and overtime. It shows if the salaries themselves fit the amounts.
+- Someone on Zepto's payroll brings nothing and costs only their prizes. Someone without a salary in the app is left out on both sides, and the screen says so.
+- New amounts start on a day, and the days before keep the old ones (`hist`). With no day they are corrected from the beginning.
+- These amounts never change the profit. The profit comes from Zepto's bill, or from the payment terms before there is a bill. On the Profit page a box shows the saving of the calendar month, and with a bill how far its manpower, incentive and recovery are from these amounts.
+- The amounts are in `money/<store>.man`, which the database gives only to owners. The files of the app are public, so no real amount is in the code, not even as a first value of the form.
+- `test/zpay.test.mjs` checks the sums, and `test/attack15.mjs` that nobody but an owner can read or change the amounts. The second needs only the database (`online/db/up.sh`).
 
 ## Days with no mark
 - A day that nobody marked is not paid, since 27 December 2026, as the owner asked. Before that it was paid in full. A mark comes from Zepto's report, the uploaded roster, or a day set by hand. Pending in Zepto's report is no mark.

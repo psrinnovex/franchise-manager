@@ -20,7 +20,7 @@ export function sample(now) {
   const start = daysFrom(today), skill = {};
   for (const s of S) {
     D.stores.push({ id: s.id, name: s.name, active: true, since: start, shifts: DEFAULT_SHIFTS, targets: { orders: s.orders, ipp: s.ipp, ontime: 95, stockLoss: 500, chillerMax: 5, freezerMax: -18 } });
-    D.money[s.id] = { perOrder: s.id === 's3' ? 26 : 24, pct: 0, fixed: 0, minimum: s.id === 's3' ? 710000 : 0, lossShare: 100, costs: [{ name: 'Rent', amount: s.id === 's1' ? 165000 : s.id === 's2' ? 140000 : 95000 }, { name: 'Electricity', amount: s.id === 's1' ? 88000 : s.id === 's2' ? 76000 : 52000 }, { name: 'Security', amount: 32000 }, { name: 'Packing and cleaning', amount: 18000 }] };
+    D.money[s.id] = { perOrder: s.id === 's3' ? 26 : 24, pct: 0, fixed: 0, minimum: s.id === 's3' ? 710000 : 0, lossShare: 100, costs: [{ name: 'Rent', amount: s.id === 's1' ? 165000 : s.id === 's2' ? 140000 : 95000 }, { name: 'Electricity', amount: s.id === 's1' ? 88000 : s.id === 's2' ? 76000 : 52000 }, { name: 'Security', amount: 32000 }, { name: 'Packing and cleaning', amount: 18000 }], man: { r: { packer: { pay: 16500, att: 600 }, putaway: { pay: 16500, att: 600 }, si: { pay: 22500, att: 0 }, other: { pay: 12500, att: 0 } }, leave: false, from: '', hist: [] } };
     DEFAULT_SHIFTS.forEach((sh, i) => {
       const put = (team, amount) => { const id = `p${D.staff.length + 1}`; D.staff.push({ id, name: name(), storeId: s.id, team, shift: sh.name, active: true, joined: start }); D.pay[id] = { mode: 'monthly', amount, pf: true, esi: amount <= 21000 }; skill[id] = 0.9 + r() * 0.2; };
       for (let j = 0; j < s.n[i]; j++) put('packer', 15500 + Math.round(r() * 3) * 500);

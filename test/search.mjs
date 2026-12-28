@@ -18,7 +18,7 @@ const type = async (p, t) => { for (const ch of t) { await p.keyboard.type(ch); 
 const done = async (p, t) => { ok(`${t}: no errors`, p.errs, []); await p.context().close(); };
 
 // The last two are in the app of the owners who only look.
-const LOOK = async () => { (await import('./js/data.js')).box.view = true; }, BOX = [['#pfind', 'staff', { staffTab: 'list' }, 'people'], ['#dfind', 'details', {}, 'ids'], ['#lfind', 'letters', {}, 'letters'], ['#apfind', 'apps', {}, 'apps'], ['#exfind', 'exits', {}, 'exits'], ['#dkfind', 'desk', {}, 'desk'], ['#sfind', 'money', { moneyTab: 'salary' }, 'slips'], ['#wfind', 'paidlist', {}, 'paidlist'], ['#lg-q', 'logs', {}, 'logs'], ['#lsrch', 'people', { lt: 'list' }, 'lpeople', LOOK], ['#lwfind', 'cash', { moneyTab: 'salary' }, 'lwages', LOOK]];
+const LOOK = async () => { (await import('./js/data.js')).box.view = true; }, BOX = [['#pfind', 'staff', { staffTab: 'list' }, 'people'], ['#dfind', 'details', {}, 'ids'], ['#lfind', 'letters', {}, 'letters'], ['#apfind', 'apps', {}, 'apps'], ['#exfind', 'exits', {}, 'exits'], ['#dkfind', 'desk', {}, 'desk'], ['#sfind', 'money', { moneyTab: 'salary' }, 'slips'], ['#wfind', 'paidlist', {}, 'paidlist'], ['#lg-q', 'logs', {}, 'logs'], ['#svfind', 'money', { moneyTab: 'saving' }, 'saving'], ['#lsrch', 'people', { lt: 'list' }, 'lpeople', LOOK], ['#lwfind', 'cash', { moneyTab: 'salary' }, 'lwages', LOOK]];
 const each = async ([s, view, o, list, before]) => {
   const p = await open(PHONE, view, o, before), t = `${view} ${s}`; if (!await p.locator(s).count()) { ok(`${t}: is on the screen`, false); return done(p, t); }
   await p.evaluate(s => { window.box0 = document.querySelector(s); window.lost = 0; box0.addEventListener('blur', () => { lost++; }); }, s); await p.tap(s);
