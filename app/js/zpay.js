@@ -10,6 +10,7 @@
    - Someone on Zepto's payroll is paid by Zepto directly: nothing comes to us for those days, and their prizes are still our cost.
    Our side is the `cost` of the salary list, to the rupee. */
 import * as C from './core.js';
+import { earned } from './books.js';
 const { num, has, sum, addDays, diffDays, datesIn, monthRange, paySpan, payMonth, addMonths, TEAMS } = C;
 
 /* ---------- the rates of a store ---------- */
@@ -74,10 +75,10 @@ export function wholeMonth(D, storeId, today) {
   const rows = staff.map(s => lineOf(E, storeId, C.payrollRow(E, s, m, null, null, undefined, span), span, null)).sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name)); return { storeId, m, span, on: !!v, rows, ...totals(rows) };
 }
 
-/* The same for a month of the calendar, which is what Zepto's bill and the profit are about. `p` is the profit of books.js: its salary is already the one for these days.
+/* The same for a month of the calendar, which is what Zepto's bill and the profit are about. `p` is the profit of books.js. With a bill its salary is the whole list of the 21st to the 20th, so the salary for the days of this month is worked out here (`earned`).
    Null when it cannot be said: no rates, a salary list typed by hand, or no salary in the app. `bill`: what Zepto's own bill has for staff, next to what the rates give. */
 export function inMonth(D, storeId, m, today, p) {
-  const cost = p && p.work ? p.work.sum : 0; if (!p || (p.bill && has(p.bill.hand)) || !(cost > 0) || p.noSal) return null; const { from, to: last } = monthRange(m); if (!versions(manOf(D, storeId)).some(v => (v.from || '') <= last)) return null;
+  if (!p || !p.work || (p.bill && has(p.bill.hand)) || p.noSal) return null; const { from, to: last } = monthRange(m); if (!versions(manOf(D, storeId)).some(v => (v.from || '') <= last)) return null; const cost = p.bill ? earned(D, p, today).sum : p.work.sum; if (!(cost > 0)) return null;
   const upto = p.current ? (p.bill ? today : p.asOf) : null, since = !p.bill && p.begin > from ? p.begin : undefined, L = C.payroll(D, storeId, m, upto, since, { from, to: last }).rows.map(r => lineOf(D, storeId, r, { from, to: last }, upto, since)), t = totals(L); if (!t.give) return null;
   const start = [from, since || '', C.payFrom(D, storeId)].sort()[2], b = p.bill, plus = (b && b.plus) || {}, minus = (b && b.minus) || {}, on = num(plus.man) + num(plus.inc) - num(minus.manr);
   return { from: start, to: upto && upto < last ? upto : last, give: t.give, base: t.base, att: t.att, cost, left: t.give - cost, open: t.open, bill: b && num(plus.man) ? { man: num(plus.man), inc: num(plus.inc), back: num(minus.manr), sum: on, gap: on - t.give, part: start > from } : null };
