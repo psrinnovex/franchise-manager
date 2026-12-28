@@ -4,13 +4,13 @@ let n = 0, bad = 0; const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const cfg = C.mergeCfg({ ptOn: false, divisor: 'month' }), st = { id: 's1', name: 'Test Store', active: true, since: '2026-11-21', payFrom: '2026-11-21', shifts: C.DEFAULT_SHIFTS }, SP = { from: '2026-11-21', to: '2026-12-20' }, late = '2027-01-25';   // 30 days
 const RATES = { packer: { pay: 18000, att: 600 }, putaway: { pay: 18000, att: 600 }, ret: { pay: 18000, att: 600 }, si: { pay: 24000 }, house: { pay: 10500 }, guard: { pay: 16500 } }, man = Z.newRates(null, RATES, false, '');
 const P = (id, team, x = {}) => ({ id, name: id, team, shift: '', storeId: 's1', active: true, joined: '2026-01-01', ...x });
-const run = (from, to, a) => Object.fromEntries(C.datesIn({ from, to }).map(d => [d, a])), full = run(SP.from, SP.to, 'P');
+const run = (from, to, a) => Object.fromEntries(C.datesIn({ from, to }).map(d => [d, a])), full = run(SP.from, SP.to, 'P'), long = run(SP.from, '2026-12-31', 'P');   // `long` has all of December too, the month of housekeeping and security
 const D = (staff, marks, pay, x = {}) => { const by = {}; for (const [id, M] of Object.entries(marks)) for (const [d, a] of Object.entries(M)) (by[d] ||= {})[id] = { a, z: a === 'O' ? 'WO' : a, p: a === 'P' ? 1 : a === 'H' ? 0.5 : 0 }; return { stores: [st], staff, days: Object.keys(by).sort().map(d => ({ id: `s1_${d}`, storeId: 's1', date: d, att: by[d] })), pay, money: { s1: { man } }, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, letters: {}, replies: [], wages: {}, final: {}, wins: {}, rosters: {}, bills: {}, invoices: {}, biz: {}, ids: {}, managers: {}, tickets: [], cfg, ...x }; };
 const save = (d, m = '2026-12', today = late) => Z.saving(d, 's1', m, today, C.payroll(d, 's1', m, m >= C.payMonth(cfg, today) ? today : null)), one = (marks, team = 'packer', amount = 17500, x = {}, dx = {}) => save(D([P('a', team, x)], { a: marks }, { a: { mode: 'monthly', amount } }, dx)).rows[0], num = r => [r.give, r.cost, r.left];
 
 // A full month.
 ok('a packer on 17,500, there every day: 18,600 comes, 1,100 is left', num(one(full)), [18600, 17500, 1100]);
-for (const [team, pay, want] of [['putaway', 18000, 600], ['ret', 26000, -7400], ['si', 24000, 0], ['house', 13000, -2500], ['guard', 17000, -500]]) ok(`${team}: what is left in a full month`, one(full, team, pay).left, want);
+for (const [team, pay, want] of [['putaway', 18000, 600], ['ret', 26000, -7400], ['si', 24000, 0], ['house', 13000, -2500], ['guard', 17000, -500]]) ok(`${team}: what is left in a full month`, one(C.SUPPORT.includes(team) ? long : full, team, pay).left, want);
 { const r = one(full, 'other', 15000); ok('no rate for this work: the whole salary is a cost', [r.kind, ...num(r)], ['none', 0, 15000, -15000]); }
 
 // By attendance: 18,000 ÷ 30 = 600 a day from Zepto, and (17,500 − 1,000) ÷ 30 = 550 from us.
@@ -54,7 +54,7 @@ ok('no rates: said so', (x => [x.on, x.give])(save(D([P('a', 'packer')], { a: fu
   } ok(`${N} random months: the same rules as the salary list`, [same, sums], [N, N]); }
 
 // Everyone together, by the work they do.
-{ const team = [P('a', 'packer'), P('b', 'packer'), P('c', 'ret'), P('d', 'house'), P('e', 'si', { roll: 'zepto' })], marks = Object.fromEntries(team.map(s => [s.id, full])), pay = { a: { amount: 17000 }, b: { amount: 18600 }, c: { amount: 26000 }, d: { amount: 13000 } }, d = D(team, marks, pay), x = save(d), t = Z.byTeam(x.rows);
+{ const team = [P('a', 'packer'), P('b', 'packer'), P('c', 'ret'), P('d', 'house'), P('e', 'si', { roll: 'zepto' })], marks = Object.fromEntries(team.map(s => [s.id, C.isSupport(s) ? long : full])), pay = { a: { amount: 17000 }, b: { amount: 18600 }, c: { amount: 26000 }, d: { amount: 13000 } }, d = D(team, marks, pay), x = save(d), t = Z.byTeam(x.rows);
   ok('the parts add up', [x.give, x.cost, x.left, x.base + x.att, x.sal + x.prize + x.ot + x.more + x.er - x.less, x.short, x.zepto], [66300, 74600, -8300, 66300, 74600, 2, 1]); ok('by the work they do, in the usual order', t.map(y => [y.team, y.n, y.left]), [['packer', 2, 1600], ['si', 1, 0], ['ret', 1, -7400], ['house', 1, -2500]]);
   ok('what we pay is the salary list, to the rupee', x.cost, C.payroll(d, 's1', '2026-12', null).cost);
   const w = Z.wholeMonth({ ...d, days: [], staff: [...team, P('f', 'packer'), P('g', 'packer', { active: false, left: '2026-12-01' }), P('h', 'packer', { joined: '2027-03-01' })] }, 's1', '2026-12-20'); ok('a whole month, from the people and salaries of today and without any day', [w.n, w.open, w.give, w.cost, w.left], [6, 1, 66300, 74600, -8300]);

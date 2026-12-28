@@ -7,8 +7,8 @@ const D = (x = {}, s = {}) => ({ stores: [{ id: 's1', name: 'Test Store', active
 const day = (d, att, shifts) => ({ id: `s1_${d}`, storeId: 's1', date: d, ...(att ? { att } : {}), ...(shifts ? { shifts } : {}) }), net = (d, m, id = 'a') => (C.payroll(presentIn(d, m), 's1', m, null).rows.find(r => r.id === id) || {}).net, F = { payFrom: '2026-11-21' };
 
 // ---- nothing before the day the salary counts from
-ok('without the date every month counts', net(D(), '2026-11'), 16000); ok('with it, nobody is in the month before', C.payroll(D({}, F), 's1', '2026-11', null).rows.length, 0); ok('and the month that starts on it is whole', net(D({}, F), '2026-12'), 16000);
-ok('a date inside a month pays the part after it', net(D({}, { payFrom: '2026-12-06' }), '2026-12'), 8000); ok('guards too', [C.supportRows(D({}, F), 's1', '2026-11', '2026-12-25').length, C.supportRows(D({}, F), 's1', '2026-12', '2026-12-25').length], [0, 1]);
+ok('without the date every month counts', net(D(), '2026-11'), 16000); ok('with it, nobody is in the month before, only the guard, whose month starts on 1 November', C.payroll(D({}, F), 's1', '2026-11', null).rows.map(r => r.id), ['g']); ok('and the month that starts on it is whole', net(D({}, F), '2026-12'), 16000);
+ok('a date inside a month pays the part after it', net(D({}, { payFrom: '2026-12-06' }), '2026-12'), 8000); ok('guards count from the 1st of that month, and from the day itself when it is inside a salary month', [F, { payFrom: '2026-12-06' }].map(s => ['2026-10', '2026-11', '2026-12'].map(m => C.supportRows(D({}, s), 's1', m, '2026-12-25').length)), [[0, 1, 1], [0, 0, 1]]);
 ok('no missing days before it', C.daysMissing(D({ days: [day('2026-12-01', { a: { a: 'P', z: 'P' } })] }, { payFrom: '2026-11-29' }), 's1', { from: '2026-11-21', to: '2026-12-02' }), ['2026-11-29', '2026-11-30', '2026-12-02']); ok('final pay does not go back before it', Object.keys(C.finalPay(D({ days: [day('2026-11-15', { a: { a: 'P', z: 'P' } })] }, F), D().staff[0], '2026-12-10').rows), ['2026-12']);
 
 // ---- the same person added twice, one of them closed at once

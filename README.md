@@ -119,12 +119,21 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - `test/core4.test.mjs`, `test/new6.py` and `test/attack6.mjs` check all of this with made-up data.
 
 ## The salary month
-- A salary month runs from the 21st to the 20th and has the name of the month it ends in: 21 October to 20 November is November, paid on 6 December. `payEnd` (20) and `payDay` (6) are in More, Rules, Salary. 0 is the calendar month.
+- For everyone except housekeeping and security, a salary month runs from the 21st to the 20th and has the name of the month it ends in: 21 October to 20 November is November, paid on 6 December. `payEnd` (20) and `payDay` (6) are in More, Rules, Salary. 0 is the calendar month.
 - One day of salary is the base ÷ the real days from the 21st to the 20th: 30, 31, 28 or 29 (`divisor: 'month'`, set in the live rules and confirmed by the owner). `payDays` in `ui.js` gives the number to the screens.
 - A store's salary counts from `store.payFrom` (Stores and targets, "Salary counts from"). Nothing before that day is paid, listed or asked for. BLR-DNKN counts from 21 November 2026.
 - 21 to 30 November 2026 were filled from the roster of 21 December, at the owner's request, because Zepto's report started on 1 December. These marks are in `rosters`, so the report replaces them as soon as it is uploaded.
 - 21 November to 20 December is the December salary, paid on 6 January. `test/core7.test.mjs` checks the days, the pay day, the reminder and the Staff app.
 - An advance comes off the next salary that is paid (`nextPay`): one approved on 25 December comes off the salary of 6 January. A new salary in an offer letter starts on the 21st, not on the 1st.
+
+### Housekeeping and security: the month of the calendar
+- Since 28 December 2026, as the owner asked, housekeeping and security guards (`house` and `guard`, "FR_Loss Prevention Associate" in Zepto's files) are paid from the 1st to the last day of the month: 1 to 30 November, 1 to 31 December. The pay day is the same, the 6th of the next month. Everyone else stays on 21st to 20th.
+- `cfgOf` in `core.js` gives these two teams `payEnd: 0`, and every calculation asks it for the person. One day is the base ÷ the days of that month: 31, 30, 28 or 29. Absences, paid leave, a raise, an advance, joining, leaving and the final pay go by their own month too.
+- When a store's salaries count from the first day of a salary month, theirs count from the 1st of that month (`payFromOf`): 21 November for the others is 1 November for them. Any other day is the same for all.
+- The December list has everyone's 21 November to 20 December and their 1 to 31 December. The list can be closed from 21 December. Their month still runs then, so they are left out of it (`closeList`, `open: 1`). They stand in the list with the salary up to today, which cannot be paid yet. After the 31st **Close housekeeping and security too** adds them (`closeRest`), and a reminder asks for it (`salary-sup-…`). If the list is closed after the 31st, everyone is closed at once.
+- A month that was closed before this rule keeps its numbers.
+- A screen or file with both groups names both spans (`salName`, `listSpan`), and attendance and Form IX have a sheet of their own for these two teams. In `ui.js`, `spanOf(m, p)` gives the days of a month for one person, and `payMonthOn(d, p)` the month of a day.
+- `test/calmonth.test.mjs` checks this, and `node test/calmonth.browser.mjs` the screens. It needs no database.
 
 ### The day a salary starts
 - `pay.from` is the first day of the newest salary, and `pay.hist` has the ones before it. Each day is paid at the salary of that day (`rateOn`), so any day works: in the past, in the middle of a month, or later.
@@ -138,7 +147,7 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 ## Saving on salaries
 - The owner writes for each store what Zepto pays for one person a month: an amount and an attendance bonus for each kind of work (Money, Saving, or Money, Costs, What Zepto pays for staff). One tick gives the same to all stores that have no other amounts. A store with amounts of its own is named on a tick of its own, and keeps them unless that is switched on. The app puts it next to what each person costs and shows what is left: each person, by the work they do, each store and all stores. There is an Excel file and a PDF.
 - `zpay.js` works it out and `saving.js` is the screen, the same one in both owner apps. Only an owner with full control can change the amounts.
-- **By attendance** is a salary month, 21st to 20th. One day is the monthly amount ÷ the days of that month. Worked days and weekly offs are paid, a half day is half. An absence or a paid leave is not, and it takes Zepto's attendance bonus of that person. A day that nobody reported counts on neither side. If Zepto pays for leave, the owner switches that on in the form. The cost of a person is `cost` of the salary sheet, to the rupee, with prizes, overtime and the PF and ESI share.
+- **By attendance** is a salary month, 21st to 20th (housekeeping and security: the month of the calendar). One day is the monthly amount ÷ the days of that month. Worked days and weekly offs are paid, a half day is half. An absence or a paid leave is not, and it takes Zepto's attendance bonus of that person. A day that nobody reported counts on neither side. If Zepto pays for leave, the owner switches that on in the form. The cost of a person is `cost` of the salary sheet, to the rupee, with prizes, overtime and the PF and ESI share.
 - **A full month** is everyone of today at work every day, without prizes and overtime. It shows if the salaries themselves fit the amounts.
 - Someone on Zepto's payroll brings nothing and costs only their prizes. Someone without a salary in the app is left out on both sides, and the screen says so.
 - New amounts start on a day, and the days before keep the old ones (`hist`). With no day they are corrected from the beginning.
@@ -180,7 +189,7 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - Absent is never turned into leave. An owner can: choose Paid leave on the day, or approve a leave request. An approval has three choices: only the paid leaves they have (`paid: 'rule'`), pay every day (`true`), do not pay (`false`).
 - A month that is closed counts the leave that was paid in it. The days of older months that are not closed are loaded too (`leaveFrom`, `leaveDays` in `data.js`, `load` in the service), because the leave left depends on them.
 - The store report has no attendance of its own. Attendance comes from Zepto's report, the roster and marks set by hand.
-- `paySpan`, `payMonth` and `payDate` in `core.js` are the only places that know the dates. Salary, payslips, registers, weekly incentives (by their Sunday), final pay, housekeeping and the staff app all use them. Every day is in one salary month only.
+- `paySpan`, `payMonth` and `payDate` in `core.js` are the only places that know the dates, with `cfgOf(D, person)` for housekeeping and security. Salary, payslips, registers, weekly incentives (by their Sunday), final pay, housekeeping and the staff app all use them. Every day is in one salary month only.
 - Zepto's bill, GST, the profit and the monthly store report stay on the calendar month. The two calendars meet in `app/js/books.js`, and `bank.js` shows it in both apps:
   - **Final profit of November**, with the bill = the final net payout for 1 to 30 November, less the whole salary list of November (21 October to 20 November, paid on 6 December), less the costs of November. The days after the 20th are in the next list and come off the next bill, so each list comes off one bill only. If the salaries were not in the app, the total that was typed by hand is taken.
   - The whole list counts from the start, also while a part of it is not paid yet. The card says how much is paid, if the list is not closed yet, and if someone in it has no salary.
@@ -280,6 +289,7 @@ There is no report for each shift any more. Once a day the packers' list and the
 ## Housekeeping and security
 
 - They have no login and are not in scores, prizes or reports. The manager marks their days, and the owners set their salary.
+- Their salary is for the month of the calendar, the 1st to the last day (see The salary month).
 
 ## Leaving and final pay
 
