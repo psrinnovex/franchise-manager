@@ -63,7 +63,7 @@ export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img 
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
 // What an absence takes, in words. The rule itself is ABSENT_CUT and ABSENT_FEW in core.js.
-export const absentText = `A day absent is not paid. The first ${C.ABSENT_FEW} in a salary month take ₹${C.ABSENT_CUT} each from the attendance bonus and nothing from the salary. From the ${C.ordinal(C.ABSENT_FEW + 1)} on, each one also takes one day of salary. Someone who joins during the month has the whole bonus too. A shift incharge has no attendance bonus, so the whole salary is base pay.`;
+export const absentText = `The first ${C.ABSENT_FEW} days absent in a salary month take ₹${C.ABSENT_CUT} each from the attendance bonus and nothing from the salary. From the ${C.ordinal(C.ABSENT_FEW + 1)} on, each one takes one day of salary. Someone who did not come at all gets nothing. Someone who joins during the month has the whole bonus too. A shift incharge has no attendance bonus and is paid for the days present and the weekly offs. Housekeeping and security are paid only for the days they come.`;
 // The rule for paid leave, in words.
 export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. Someone new gets the first one after a month of work. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
 // '21 Nov to 20 Dec 2026'
@@ -77,7 +77,7 @@ export const lineRows = (L, red) => L.map(([k, v, note, fixed]) => `<tr${fixed ?
 export const slipRows = (r, red) => lineRows(C.slipView(r), red);
 // '14.5 paid days', for a person in a salary list. For someone whom Zepto pays it is the days they worked.
 export const paidDaysText = r => (n => (r.zepto === 1 ? `${n} ${n === 1 ? 'day' : 'days'} worked` : `<b>${n} paid ${n === 1 ? 'day' : 'days'}</b>`))(r.zepto === 1 ? r.at.P + r.at.H / 2 : C.paidDays(r));
-export const offText = 'A weekly off is paid like a day at work, also one that only the roster has.';
+export const offText = 'A weekly off is paid like a day at work, also one that only the roster has. Housekeeping and security have no paid weekly off.';
 /* Who has days that nobody reported in a salary list, and what waits for a report of them: nothing is paid for these days. Days on which most people have no mark are named once: Zepto's report of those days is not in yet. */
 export const blanks = (rows, m) => {
   const { from, to } = C.paySpan(box.D.cfg, m), t = today(), L = C.noMarks(box.D, rows, { from, to: to < t ? to : t }), n = {}; for (const x of L) for (const d of x.days) n[d] = (n[d] || 0) + 1;
