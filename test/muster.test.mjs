@@ -14,7 +14,7 @@ for (const [t, v, a, i] of [
   ['0.5 is half a day, the bonus stays', { a: 'H', z: 'HD', p: 0.5, h: 4.8, w: 8 }, 21650, 24583], ['0.5 is half a day also when the status says present', { a: 'H', z: 'P', p: 0.5, h: 8, w: 9 }, 21650, 24583],
   ['0.0 on a weekly off is paid', { a: 'O', z: 'WO', p: 0 }, 22000, 25000], ['0.0 on leave is paid, one is left', { a: 'L', z: 'L', p: 0 }, 22000, 25000], ['0.0 absent is not paid, and takes half of the bonus', { a: 'A', z: 'A', p: 0 }, 20800, 24167],
   ['a missed punch-out is not paid, with little work', missed(0.7), 20800, 24167], ['nor with 7 hours of work and more', missed(7.85), 20800, 24167], ['nor F with a real but short punch', { a: 'A', z: 'F', p: 0, h: 3, w: 3.3 }, 20800, 24167],
-  ['pending is not reported: nothing is cut', { a: '', z: 'Pending', p: 0 }, 22000, 25000], ['no line in the report: nothing is cut', gone(), 22000, 25000], ['also for a day saved as absent under the old rule', gone('A'), 22000, 25000],
+  ['pending is not reported: not paid, not cut', { a: '', z: 'Pending', p: 0 }, Math.round(22000 / 30 * 29), Math.round(25000 / 30 * 29)], ['no line in the report: not paid, not cut', gone(), Math.round(22000 / 30 * 29), Math.round(25000 / 30 * 29)], ['also for a day saved as absent under the old rule', gone('A'), Math.round(22000 / 30 * 29), Math.round(25000 / 30 * 29)],
 ]) { const d = one(v); ok(t, [net(d), net(d, 'i'), adds(row(d)), adds(row(d, 'i'))], [a, i, true, true]); }
 
 // ---- the days are counted right
@@ -38,7 +38,7 @@ ok('the owner is told who has a day without a line', C.noMarks(one(gone('A')), [
 { const H = ['scheduled_date', 'full_name', 'employee_code', 'muster_status', 'muster_payable', 'packman_work_hours', 'thor_work_hours'], L = [['2026-12-01', 'P', '1.0', 9, 7.5], ['2026-12-02', 'HD', '0.5', 8, 4.5], ['2026-12-03', 'F', '0.0', 15, 7.1], ['2026-12-05', 'WO', '0.0', '', ''], ['2026-12-06', 'L', '0.0', '', ''], ['2026-12-07', 'A', '0.0', '', ''], ['2026-12-08', 'Pending', '0.0', '', ''], ['2026-12-09', 'P', '1.0', 9, 7.5]];
   const d = D({}, {}, []), p = planAtt(d, st, readAtt([H, ...L.map(([a, z, pay, w, h]) => [a, 'Asha Rao', 'EMP1', z, pay, w, h])], '2026-12-25'), { today: '2026-12-25' }), x = p.people[0];
   ok('the file: each day, and the one without a line', [Object.fromEntries(Object.entries(x.days).sort().map(([k, v]) => [k.slice(8), v.a])), x.n, p.gone, p.wait], [{ '01': 'P', '02': 'H', '03': 'A', '04': '', '05': 'O', '06': 'L', '07': 'A', '09': 'P' }, { P: 2, H: 1, A: 2, L: 1, O: 1 }, 1, 1]);
-  for (const q of d.days) if (x.days[q.date]) q.att.a = x.days[q.date]; const r = row(d); ok('and the salary: two days and a half are cut, and half of the bonus', [r.net, r.at.A, r.at.H, r.unmarked, adds(r)], [22000 - 1750 - 500, 2, 1, 23, true]);
+  for (const q of d.days) if (x.days[q.date]) q.att.a = x.days[q.date]; const r = row(d); ok('and the salary: four days and a half of the seven reported, and half of their bonus', [r.net, r.at.A, r.at.H, r.unmarked, adds(r)], [700 * 4.5 + Math.round(1000 / 30 * 7 / 2), 2, 1, 23, true]);
   const f = C.buildFeeds(d, '2026-12-25').a; ok('the staff app has the same pay, and no mark on the day without a line', [f.months[DEC].pay.net, f.days['2026-12-04'], f.days['2026-12-03'][0], f.hrs['2026-12-03']], [r.net, undefined, 'A', 7.1]); }
 
 console.log(`${n - bad} of ${n} right`); if (bad) process.exit(1);

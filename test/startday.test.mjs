@@ -1,9 +1,9 @@
 // The day on which a salary starts. Whatever day is picked, the days before it are paid at the old salary and the days from it at the new one, also when only the day is changed. All names are made up.
-import * as C from '../app/js/core.js'; import * as Z from '../app/js/zpay.js';
+import * as C from '../app/js/core.js'; import * as Z from '../app/js/zpay.js'; import { presentIn } from './present.mjs';
 let n = 0, bad = 0; const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), ok = (t, a, b = true) => { n++; if (eq(a, b)) return console.log('ok', t); bad++; console.log('FAIL', t, '\n   got ', JSON.stringify(a), '\n   want', JSON.stringify(b)); };
 const cfg = C.mergeCfg({ ptOn: false, divisor: 'month' }), M = a => ({ mode: 'monthly', amount: a, att: 1000 }), L = p => C.ratesOf(p).map(r => [r.from, r.amount]);
 const D = (pay, x = {}, st = {}, days = []) => ({ stores: [{ id: 's1', name: 'Test Store', active: true, since: '', payFrom: '', shifts: C.DEFAULT_SHIFTS, ...st }], staff: [{ id: 'a', name: 'Asha Rao', team: 'packer', shift: '', storeId: 's1', active: true, joined: '2026-01-01', ...x }], days, pay: { a: pay }, advances: [], closed: {}, wins: {}, rosters: {}, replies: [], final: {}, wages: {}, managers: {}, money: {}, letters: {}, cfg });
-const net = (d, m) => C.payrollRow(d, d.staff[0], m, null, null).net;
+const net = (d, m) => C.payrollRow(presentIn(d, m), d.staff[0], m, null, null).net;
 
 /* 1. the day alone is changed */
 const up = C.newPay(M(21000), M(22000), '2026-12-21');
@@ -32,7 +32,7 @@ ok('what is paid on each day', ['2026-12-20', '2026-12-21', '2027-01-20', '2027-
 const x = { joined: '2026-12-04' }, st = { payFrom: '2026-11-21' }, moved = C.newPay(up, M(22000), '2026-11-01');
 ok('from the 21st: the December salary is at 21,000, the January one at 22,000', ['2026-12', '2027-01'].map(m => net(D(up, x, st), m)), [Math.round(20000 / 30 * 17) + Math.round(1000 / 30 * 17), 22000]);
 ok('from 1 November: both are at 22,000', ['2026-12', '2027-01'].map(m => net(D(moved, x, st), m)), [Math.round(21000 / 30 * 17) + Math.round(1000 / 30 * 17), 22000]);
-{ const r = C.payrollRow(D(moved, x, st), D(moved, x, st).staff[0], '2026-12', null, null); ok('the slip has one salary', [r.rate, r.rates, C.sum(C.slipLines(r).map(l => l[1])) === r.net], [22000, undefined, true]); }
+{ const r = C.payrollRow(presentIn(D(moved, x, st), '2026-12'), D(moved, x, st).staff[0], '2026-12', null, null); ok('the slip has one salary', [r.rate, r.rates, C.sum(C.slipLines(r).map(l => l[1])) === r.net], [22000, undefined, true]); }
 
 /* 4. every day from October to February as the start, with and without days absent: against a sum made day by day */
 { let wrong = [], checked = 0; const away = ['2026-11-10', '2026-12-05', '2026-12-28', '2027-01-15'], days = [...away.map(d => ({ id: `s1_${d}`, storeId: 's1', date: d, shifts: {}, checks: {}, att: { a: { a: 'A', z: 'A', p: 0 } } }))];
@@ -40,7 +40,7 @@ ok('from 1 November: both are at 22,000', ['2026-12', '2027-01'].map(m => net(D(
     const sp = C.paySpan(cfg, m), all = C.datesIn(sp), mine = all.filter(d => d >= joined); if (!mine.length) continue;
     const gone = mark.filter(q => q.date >= sp.from && q.date <= sp.to && q.date >= joined).length, keep = gone > 2 ? 0 : gone ? 0.5 : 1; let sum = 0;
     for (const d of mine) { const a = d < from ? 21000 : 23500; sum += (mark.some(q => q.date === d) ? 0 : (a - 1000) / all.length) + (1000 / all.length) * keep; }
-    const r = C.payrollRow(D(p, { joined }, {}, mark), { ...D(p).staff[0], joined }, m, null, null); checked++; if (Math.abs(r.net - sum) > 1 || C.sum(C.slipLines(r).map(l => l[1])) !== r.net) wrong.push([name, from, joined, m, gone, r.net, sum]);
+    const r = C.payrollRow(presentIn(D(p, { joined }, {}, mark), m), { ...D(p).staff[0], joined }, m, null, null); checked++; if (Math.abs(r.net - sum) > 1 || C.sum(C.slipLines(r).map(l => l[1])) !== r.net) wrong.push([name, from, joined, m, gone, r.net, sum]);
   }
   ok(`each start day, to the rupee, ${checked} salaries`, [wrong.length, wrong[0]], [0, undefined]); }
 

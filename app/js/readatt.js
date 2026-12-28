@@ -53,7 +53,7 @@ export function planAtt(D, st, R, { today, only = '', who = {} } = {}) {
     for (const s of S) {
       if (taken.has(s.id)) continue; taken.add(s.id); const days = {}, n = { P: 0, H: 0, A: 0, L: 0, O: 0 };
       for (const r of g.rows) { const a = C.dayMark(r); if (a) days[r.d] = { a, p: r.pay, h: r.h, w: r.w, z: r.z }; }   // the payable decides, never the hours. Which leave is paid is settled in core.js, over all months
-      // Not in the report between two of their own days: there is no payable, so the day is not reported and takes nothing off. It is kept to be named among the days to look at.
+      // Not in the report between two of their own days: there is no payable, so the day is not reported: nothing is paid for it and nothing is cut. It is kept to be named among the days to look at.
       for (let d = g.rows[0].d; d < last.d; d = C.addDays(d, 1)) if (!g.rows.some(r => r.d === d)) days[d] = { a: '', p: null, h: null, w: null, z: '-' };
       for (const d in days) if (days[d].a) n[days[d].a]++; const came = Object.keys(days).filter(d => days[d].a === 'P' || days[d].a === 'H').sort()[0] || '';
       // A joining date is filled when it is empty. One that is later than a day they already worked cannot be right.
