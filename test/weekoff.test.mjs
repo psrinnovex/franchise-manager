@@ -10,7 +10,7 @@ const row = (d, m = DEC, asOf = null) => C.payrollRow(d, d.staff[0], m, asOf, nu
 
 // ---- the owner's own example: joined on 5 December, 16 days. 21,000 ÷ 30 = 700 a day.
 const OFF = '2026-12-08', J = { joined: '2026-12-05' }, ex = { ...run('2026-12-05', T), '2026-12-10': 'A', '2026-12-12': 'H' }, week = { '2026-12-07': SH, [OFF]: 'O', '2026-12-09': SH };
-const same = (t, x) => { const r = row(D({ s: J, ...x })); ok(t, [at(r), C.paidDays(r), C.paidText(r), r.base, r.net, adds(r)], [[13, 1, 1, 1, 0], 14.5, '13 present + 1 weekly off + 0.5 (1 half day)', 700 * 14.5, 700 * 14.5 + 267, true]); };
+const same = (t, x) => { const r = row(D({ s: J, ...x })); ok(t, [at(r), C.paidDays(r), C.paidText(r), r.base, r.net, adds(r)], [[13, 1, 1, 1, 0], 14.5, '13 present + 1 weekly off + 0.5 (1 half day)', 700 * 14.5, 700 * 14.5 + 500, true]); };
 same('13 present + 1 weekly off + half a day are 14.5 paid days: the report has the weekly off', { marks: { ...ex, [OFF]: 'O' } });
 same('the uploaded roster has it', { marks: without(ex, OFF), ros: { [OFF]: 'O' } });
 same('only the plan of the roster has it, and the day has no record at all', { marks: without(ex, OFF), plan: week });
@@ -22,11 +22,11 @@ same('it is the usual weekly off of someone without a roster', { marks: without(
 // ---- an absent day is a deduction that everyone can see, taken off once. A half day is paid for half and is in no deduction
 { const r = row(D({ s: J, marks: { ...ex, [OFF]: 'O' } })), L = C.slipLines(r), c = C.slipCols(r), of = w => L.filter(l => l[0].includes(w)).map(l => l[1]), list = C.listLines([r, r]), full = { ...run('2026-12-05', T), [OFF]: 'O' };
   ok('1 absent and 1 half day: one day is taken off, once, and the half day is paid for its half', [of('Absent'), of('half day'), r.base, 700 * 15 + 350 - 700], [[-700], [350], 10150, 10150]);
-  ok('on a screen', C.slipView(r).filter(l => /half day|^Absent/.test(l[0])), [['1 half day present', 350, '0.5 day of pay', false], ['Absent 1 day', -700, '', false]]);
-  ok('on paper: the half day is earned, the absent day is the first deduction', [c.minus.map(l => l.slice(0, 2)), c.plus.map(l => l.slice(0, 2))], [[['Absent 1 day', -700], ['Half of the attendance bonus, absent 1 day', -267]], [['Salary for 14 working days', 9800], ['1 half day present, 0.5 day of pay', 350], ['Weekly off, 1 day', 700], ['Attendance bonus, ₹1,000 for a full month', 534]]]);
+  ok('on a screen', C.slipView(r).filter(l => /half day|^Absent/.test(l[0])), [['1 half day present', 350, '0.5 day of pay', false], ['Absent 1 day', -700, 'not paid', false]]);
+  ok('on paper: the half day is earned, the absent day is the first deduction', [c.minus.map(l => l.slice(0, 2)), c.plus.map(l => l.slice(0, 2))], [[['Absent 1 day', -700], ['Attendance bonus cut, absent 1 day', -500]], [['Salary for 14 working days', 9800], ['1 half day present, 0.5 day of pay', 350], ['Weekly off, 1 day', 700], ['Attendance bonus', 1000]]]);
   ok('the total of the list: 2 absent days, no half ones', list.filter(l => /working|Weekly|Absent/.test(l[0])).map(l => l.slice(0, 2)), [['Salary for the working days', 20300], ['Weekly offs and paid leave', 1400], ['Absent, 2 days in all', -1400]]);
-  ok('nobody absent: no deduction and no such line', C.slipLines(row(D({ s: J, marks: full }))).map(l => l[0]), ['Salary for 15 days present', 'Weekly off, 1 day', 'Attendance bonus, ₹1,000 for a full month']);
-  const h = row(D({ s: J, marks: { ...full, '2026-12-12': 'H', '2026-12-13': 'H', '2026-12-14': 'H' } })); ok('only half days: nothing is deducted, not even the bonus', [C.slipLines(h), C.awayOf(h), C.paidDays(h)], [[['Salary for 12 days present', 8400], ['3 half days present, 1.5 days of pay', 1050], ['Weekly off, 1 day', 700], ['Attendance bonus, ₹1,000 for a full month', 533]], 0, 14.5]);
+  ok('nobody absent: no deduction and no such line', C.slipLines(row(D({ s: J, marks: full }))).map(l => l[0]), ['Salary for 15 days present', 'Weekly off, 1 day', 'Attendance bonus']);
+  const h = row(D({ s: J, marks: { ...full, '2026-12-12': 'H', '2026-12-13': 'H', '2026-12-14': 'H' } })); ok('only half days: nothing is deducted, not even the bonus', [C.slipLines(h), C.awayOf(h), C.paidDays(h)], [[['Salary for 12 days present', 8400], ['3 half days present, 1.5 days of pay', 1050], ['Weekly off, 1 day', 700], ['Attendance bonus', 1000]], 0, 14.5]);
   const o = row(D({ s: { joined: '2026-12-20' }, marks: { [T]: 'H' } })); ok('one half day and nothing else', [C.slipLines(o)[0], adds(o)], [['1 half day present, 0.5 day of pay', 350], true]);
   const { halfV, awayV, came, ...old } = r; ok('a month that was closed before these lines has them too, with the same pay', C.slipLines(old), L); const f = C.addDaysOf({ '2026-12-10': ['A'], '2026-12-11': ['P'], '2026-12-12': ['H'] }, '2026-12-10', '2026-12-12'); ok('the numbers in the Staff app: a half day is no absence', [f.came, f.absent], [1.5, 1]); }
 

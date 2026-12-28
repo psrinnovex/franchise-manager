@@ -22,7 +22,7 @@ ok('the staff app says the same', (f => [f.months[DEC].span, f.months[DEC].by, f
 
 // ---- the payable decides
 { const x = { '2026-11-24': ['WO', 0], '2026-12-01': ['WO', 0], '2026-12-08': ['WO', 1] }, d = D({ days: days([DEC], x) }); ok('weekly offs with 0 are paid', [at(d, DEC), net(d, DEC)], [{ P: 28, H: 0, A: 0, L: 0, U: 0, O: 2 }, 16000]); }
-ok('half a day costs half a day, the bonus stays', net(D({ days: days([DEC], { '2026-12-02': ['P', 0.5] }) }), DEC), 15750); ok('absent costs the day and half of the bonus', net(D({ days: days([DEC], { '2026-12-02': ['A', 0] }) }), DEC), 15000); ok('0 for someone marked present is not paid', net(D({ days: days([DEC], { '2026-12-02': ['P', 0] }) }), DEC), 15000);
+ok('half a day costs half a day, the bonus stays', net(D({ days: days([DEC], { '2026-12-02': ['P', 0.5] }) }), DEC), 15750); ok('absent costs the day and 500 of the bonus', net(D({ days: days([DEC], { '2026-12-02': ['A', 0] }) }), DEC), 15000); ok('0 for someone marked present is not paid', net(D({ days: days([DEC], { '2026-12-02': ['P', 0] }) }), DEC), 15000);
 { const d = D({ days: days([DEC]) }); for (const x of d.days) x.att.a.h = 0.2; ok('hours in Thor change nothing', net(d, DEC), 16000); for (const x of d.days) x.att.a = { a: 'A', h: 0.2, w: 9, z: 'P' }; ok('nor on days saved under the old rule: they are worked out again', net(d, DEC), 16000); }
 { const d = D({ days: days([DEC]) }); d.days[5].att.a = { ...rep('P', 1), fix: 'A' }; ok('a mark set by hand still wins', net(d, DEC), 15000); }
 

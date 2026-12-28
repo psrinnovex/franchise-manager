@@ -25,7 +25,7 @@ export const listOf = (D, storeId, m, today) => C.shutList(D, storeId, m) || C.p
    `before` is the part of that list which was earned in the month before, and is counted there. A list typed by hand is used as it is. */
 function salaryOf(D, p, today) {
   const { cfg } = D, id = p.st.id, m = p.month, sp = paySpan(cfg, m), open = p.current && !p.bill, part = !p.bill && p.begin > `${m}-01`, upto = open ? p.asOf : p.current ? today : null, since = part ? p.begin : undefined, short = !!upto && upto <= sp.to;
-  const hand = !!p.bill && has(p.bill.hand), L = hand ? null : !part && !(open && short) ? listOf(D, id, m, today) : C.payroll(D, id, m, short ? upto : null, since), list = hand ? num(p.bill.hand) : num(L.cost);
+  const hand = !!p.bill && has(p.bill.hand), L = hand ? null : !part && !(open && short) ? listOf(D, id, m, today) : C.payroll(D, id, m, short ? upto : null, since, undefined, true), list = hand ? num(p.bill.hand) : num(L.cost);
   const old = part || !payEnd(cfg) ? 0 : Math.min(list, owed(D, id, addMonths(m, -1)).sum), last = owed(D, id, m, upto, since);
   return { list, before: old, last, first: { from: part ? p.begin : old || !payEnd(cfg) ? `${m}-01` : sp.from, to: short ? upto : sp.to, by: payDate(cfg, m), sum: list - old }, sum: list - old + last.sum };
 }
