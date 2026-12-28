@@ -32,7 +32,8 @@ ok('Zepto pays the incharge directly: nothing comes to us and nothing is due', (
 // The rates change.
 { const v = Z.newRates(man, { ...RATES, packer: { pay: 21000, att: 700 } }, false, '2026-12-06'), d = m => D([P('a', 'packer')], { a: full }, { a: { mode: 'monthly', amount: 17500 } }, { money: { s1: { man: m } } }); ok('new rates from the 6th: the days before keep the old ones', [v.hist.length, v.from, save(d(v)).rows[0].z.base, save(d(v)).rows[0].z.att], [1, '2026-12-06', 9000 + 10500, 650]);
   ok('the rate of a day', ['2026-12-05', '2026-12-06'].map(x => Z.rateFor(d(v), 's1', 'packer', x).pay), [18000, 21000]);
-  ok('saved again without a change: nothing new is kept', Z.newRates(v, { ...RATES, packer: { pay: 21000, att: 700 } }, false, '2027-01-01'), v);
+  ok('saved again without a change: nothing new is kept', Z.newRates(v, { ...RATES, packer: { pay: 21000, att: 700 } }, false, '2026-12-06'), v);
+  ok('only the day is changed: the same amounts start on the new day', (w => [w.from, w.hist.length, w.r.packer.pay])(Z.newRates(v, { ...RATES, packer: { pay: 21000, att: 700 } }, false, '2027-01-01')), ['2027-01-01', 1, 21000]);
   ok('a correction without a date holds from the beginning', (w => [w.from, w.hist.length, w.r.packer.pay])(Z.newRates(v, RATES, false, '')), ['', 0, 18000]);
   ok('a second change on the same day replaces the first', (w => [w.from, w.hist.length, w.r.packer.pay])(Z.newRates(v, { ...RATES, packer: { pay: 22000, att: 0 } }, false, '2026-12-06')), ['2026-12-06', 1, 22000]);
   const turned = m => ({ leave: m.leave, r: Object.fromEntries(Object.entries(m.r).reverse().map(([t, x]) => [t, { att: x.att, pay: x.pay }])) });
