@@ -11,7 +11,7 @@ const all = { ...bill('2026-10', 5000), ...bill('2026-11', 200000), ...bill('202
 
 ok('dates of November: the money by 5 Dec, the salaries by 6 Dec, the last ten days by 6 Jan', [w.zepto.by, w.pay.from, w.pay.to, w.pay.by, w.last.from, w.last.to, w.last.by], ['2026-12-05', '2026-10-21', '2026-11-20', '2026-12-06', '2026-11-21', '2026-11-30', '2027-01-06']);
 ok('the salary in the profit is for 1 to 30 November, in two parts', [p.work.first.from, p.work.first.to, p.work.last.from, p.work.last.to, p.salary === p.work.first.sum + p.work.last.sum], ['2026-11-01', '2026-11-20', '2026-11-21', '2026-11-30', true]);
-ok('the last ten days: two people for ten days and a new one for six, less one absence', p.work.last.sum, 23000);
+ok('the last ten days: two people for ten days and a new one for six, less one absence. The bonus of the new one is for their 26 days', p.work.last.sum, 23000 - 200 + 231);
 { const lists = C.sum(M.map(m => K.listOf(d, 's1', m, late).cost)), worked = C.sum(M.map(m => K.profit(d, 's1', m, late).salary)); ok('no rupee twice and none lost: the lists, plus what is owed at the end, less what was owed at the start', worked, lists + K.owed(d, 's1', '2027-01').sum - K.owed(d, 's1', '2026-10').sum); }
 ok('what is left in the bank is the profit, once GST and the next salaries are kept', M.map(m => K.path(d, 's1', m, late).keep), M.map(m => K.profit(d, 's1', m, late).profit));
 ok('income tax cut by Zepto is not in the bank, and is no loss', (x => [x.keep, x.p.profit])(K.path({ ...d, bills: bill('2026-11', 200000, { got: { amount: 234000, tds: 2000, date: '2026-12-05' } }) }, 's1', '2026-11', late)), [w.keep - 2000, p.profit]);

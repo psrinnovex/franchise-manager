@@ -30,8 +30,8 @@ ok('what is paid on each day', ['2026-12-20', '2026-12-21', '2027-01-20', '2027-
 
 /* 3. the salary of the month: joined on 4 December, the raise was from the 21st and is moved to 1 November */
 const x = { joined: '2026-12-04' }, st = { payFrom: '2026-11-21' }, moved = C.newPay(up, M(22000), '2026-11-01');
-ok('from the 21st: the December salary is at 21,000, the January one at 22,000', ['2026-12', '2027-01'].map(m => net(D(up, x, st), m)), [Math.round(20000 / 30 * 17) + Math.round(1000 / 30 * 17), 22000]);
-ok('from 1 November: both are at 22,000', ['2026-12', '2027-01'].map(m => net(D(moved, x, st), m)), [Math.round(21000 / 30 * 17) + Math.round(1000 / 30 * 17), 22000]);
+ok('from the 21st: the December salary is at 21,000, the January one at 22,000', ['2026-12', '2027-01'].map(m => net(D(up, x, st), m)), [Math.round(20000 / 30 * 17) + 1000, 22000]);
+ok('from 1 November: both are at 22,000', ['2026-12', '2027-01'].map(m => net(D(moved, x, st), m)), [Math.round(21000 / 30 * 17) + 1000, 22000]);
 { const r = C.payrollRow(presentIn(D(moved, x, st), '2026-12'), D(moved, x, st).staff[0], '2026-12', null, null); ok('the slip has one salary', [r.rate, r.rates, C.sum(C.slipLines(r).map(l => l[1])) === r.net], [22000, undefined, true]); }
 
 /* 4. every day from October to February as the start, with and without days absent: against a sum made day by day */
@@ -39,7 +39,7 @@ ok('from 1 November: both are at 22,000', ['2026-12', '2027-01'].map(m => net(D(
   for (const from of C.datesIn({ from: '2026-10-01', to: '2027-02-28' })) for (const [name, p] of [['typed', C.newPay(M(21000), M(23500), from)], ['moved', C.newPay(C.newPay(M(21000), M(23500), '2026-12-21'), M(23500), from)]]) for (const joined of ['2026-01-01', '2026-12-04']) for (const mark of [[], days]) for (const m of ['2026-11', '2026-12', '2027-01', '2027-02']) {
     const sp = C.paySpan(cfg, m), all = C.datesIn(sp), mine = all.filter(d => d >= joined); if (!mine.length) continue;
     const gone = mark.filter(q => q.date >= sp.from && q.date <= sp.to && q.date >= joined).length, off = Math.min(2, gone) * 500; let sum = 0, bonus = 0;
-    for (const d of mine) { const a = d < from ? 21000 : 23500; bonus += 1000 / all.length; sum += mark.some(q => q.date === d) ? 0 : (a - 1000) / all.length; } sum += Math.max(0, bonus - off);
+    for (const d of mine) { const a = d < from ? 21000 : 23500; bonus += 1000 / mine.length; sum += mark.some(q => q.date === d) ? 0 : (a - 1000) / all.length; } sum += Math.max(0, bonus - off);
     const r = C.payrollRow(presentIn(D(p, { joined }, {}, mark), m), { ...D(p).staff[0], joined }, m, null, null); checked++; if (Math.abs(r.net - sum) > 1 || C.sum(C.slipLines(r).map(l => l[1])) !== r.net) wrong.push([name, from, joined, m, gone, r.net, sum]);
   }
   ok(`each start day, to the rupee, ${checked} salaries`, [wrong.length, wrong[0]], [0, undefined]); }

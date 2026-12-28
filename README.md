@@ -161,13 +161,14 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 - The amount typed for a person has the attendance bonus inside it: 22,000 is 21,000 base and 1,000 bonus. One day is the base ÷ the days of the salary month, 21st to 20th: 21,000 ÷ 30 = 700, and 21,000 ÷ 31 = 677.42 (`cfg.divisor` is `'month'`). The screens show the paise and how the day is worked out (`dayRs`, `div` in the row).
 - Since 28 December 2026, as the owner asked, for packers, putaway, return associates and everyone else who has the bonus: a day absent is not paid. 1 day absent in a salary month also takes ₹500 off the bonus, 2 days take ₹1,000. From the 3rd on, only the pay of the day is lost, because the bonus is gone. `ABSENT_CUT` (500) and `ABSENT_FEW` (2) in `core.js` are the rule. The count starts again on the 21st.
 - A salary of 22,000 in a month of 30 days: 1 absent 20,800, 2 absent 19,600, 3 absent 18,900, 4 absent 18,200.
-- Never more than the bonus is taken from it. Someone who joined in the month has a smaller share of the bonus, for example ₹567 for 17 days, and 2 days absent take all of it. A bonus larger than ₹1,000 keeps the rest.
+- What is left of the bonus is added to the salary: ₹1,000 with nobody absent, ₹500 for 1 day, nothing for 2 or more. Someone who joined during the month has the whole bonus too, not a part of it by the days (`bonusShare`), as the owner decided the same day. Never more than the bonus is taken from it, and a bonus larger than ₹1,000 keeps the rest.
+- While the month is running, and for someone who leaves in it, the bonus and the ₹500 both go by the days so far, like the base pay. So on the 8th of 31 days 1 absent shows ₹258 and −₹129, and on the last day ₹1,000 and −₹500.
 - `offN` in a salary row is how many days took ₹500. A row without it was saved under the rule before (half of the bonus for 1 or 2 days, none for more), and its slip keeps those words and numbers.
 - Leave that is not paid (`U`) is an absence. Half a day of work is not: it costs half a day and leaves the bonus. Someone who was absent or off on every day of the month gets no bonus.
 - A shift incharge has no attendance bonus. The whole salary is base pay, so an absence costs one day of it and nothing else, also when a bonus was typed for the person before (`noBonus`, `cfgOf`). Housekeeping and security have none unless one is typed.
-- Part of a month (joined, left, or moved to or from Zepto's payroll) has its part of the bonus, and the same rule for it. A month that was closed before keeps its numbers.
+- Who left, or moved to or from Zepto's payroll, has the part of the bonus for their days, and the same rule for it. A month that was closed before keeps its numbers.
 - A new offer letter says this rule (`attname` in `letter.js`). A letter that was made before has no `attname` and keeps its words.
-- What Zepto gives the franchise (`zpay.js`) has Zepto's own rule and did not change: one absence loses all of Zepto's bonus.
+- What Zepto gives the franchise (`zpay.js`) has Zepto's own rule and did not change: one absence loses all of Zepto's bonus, and who joined during the month brings only a part of it.
 - `test/attbonus.test.mjs` checks this, and `node test/absent.browser.mjs` the screens of the owner and the staff app. It needs no database.
 
 ## Paid leave
