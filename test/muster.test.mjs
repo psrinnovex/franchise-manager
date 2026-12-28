@@ -14,7 +14,7 @@ for (const [t, v, a, i] of [
   ['0.5 is half a day, the bonus stays', { a: 'H', z: 'HD', p: 0.5, h: 4.8, w: 8 }, 21650, 24583], ['0.5 is half a day also when the status says present', { a: 'H', z: 'P', p: 0.5, h: 8, w: 9 }, 21650, 24583],
   ['0.0 on a weekly off is paid', { a: 'O', z: 'WO', p: 0 }, 22000, 25000], ['0.0 on leave is paid, one is left', { a: 'L', z: 'L', p: 0 }, 22000, 25000], ['0.0 absent is not paid, and takes 500 of the bonus', { a: 'A', z: 'A', p: 0 }, 20800, 24167],
   ['a missed punch-out is not paid, with little work', missed(0.7), 20800, 24167], ['nor with 7 hours of work and more', missed(7.85), 20800, 24167], ['nor F with a real but short punch', { a: 'A', z: 'F', p: 0, h: 3, w: 3.3 }, 20800, 24167],
-  ['pending is not reported: not paid, not cut', { a: '', z: 'Pending', p: 0 }, Math.round(22000 / 30 * 29), Math.round(25000 / 30 * 29)], ['no line in the report: not paid, not cut', gone(), Math.round(22000 / 30 * 29), Math.round(25000 / 30 * 29)], ['also for a day saved as absent under the old rule', gone('A'), Math.round(22000 / 30 * 29), Math.round(25000 / 30 * 29)],
+  ['pending is not reported: not paid, not cut', { a: '', z: 'Pending', p: 0 }, 700 * 29 + 1000, Math.round(25000 / 30 * 29)], ['no line in the report: not paid, not cut', gone(), 700 * 29 + 1000, Math.round(25000 / 30 * 29)], ['also for a day saved as absent under the old rule', gone('A'), 700 * 29 + 1000, Math.round(25000 / 30 * 29)],
 ]) { const d = one(v); ok(t, [net(d), net(d, 'i'), adds(row(d)), adds(row(d, 'i'))], [a, i, true, true]); }
 
 // ---- the days are counted right
@@ -32,7 +32,7 @@ ok('three missed punch-outs take the whole bonus', net(D({ '2026-12-02': missed(
 // ---- the days to look at, and the words
 ok('named to look at: no line, a missed punch-out', [C.attCheck(gone()), C.attCheck(missed(7)), C.attCheck({ ...gone(), fix: 'A' }), C.attCheck({ ...gone(), a: 'L' }), C.attCheck(full)], ['gone', 'fail', '', '', '']);
 ok('a missed punch-out is F with 15 hours between the punches', [missed(7), { z: 'F', w: 3.3 }, { z: 'P', w: 15 }, { z: 'F' }, null].map(C.noOut), [true, false, false, false, false]);
-ok('the owner is told who has a day without a line', C.noMarks(one(gone('A')), [row(one(gone('A')))], C.paySpan(cfg, DEC)).map(x => [x.name, x.days, x.sum]), [['Asha Rao', [X], 733]]);
+ok('the owner is told who has a day without a line', C.noMarks(one(gone('A')), [row(one(gone('A')))], C.paySpan(cfg, DEC)).map(x => [x.name, x.days, x.sum]), [['Asha Rao', [X], 700]]);
 
 // ---- from the file to the salary
 { const H = ['scheduled_date', 'full_name', 'employee_code', 'muster_status', 'muster_payable', 'packman_work_hours', 'thor_work_hours'], L = [['2026-12-01', 'P', '1.0', 9, 7.5], ['2026-12-02', 'HD', '0.5', 8, 4.5], ['2026-12-03', 'F', '0.0', 15, 7.1], ['2026-12-05', 'WO', '0.0', '', ''], ['2026-12-06', 'L', '0.0', '', ''], ['2026-12-07', 'A', '0.0', '', ''], ['2026-12-08', 'Pending', '0.0', '', ''], ['2026-12-09', 'P', '1.0', 9, 7.5]];

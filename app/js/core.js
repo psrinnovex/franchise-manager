@@ -734,7 +734,8 @@ export const cfgOf = (D, s) => (noBonus(s) ? { ...D.cfg, attBonus: 0, noAtt: tru
    - The pay of the day, always: 14 present and 1 absent are 15 working days, and 14 are paid.
    - ABSENT_CUT from the attendance bonus for each of the first ABSENT_FEW absent days of a salary month, never more than the bonus.
    The bonus is a whole one for the salary month, also for who joined in the middle of it: 1,000 with 1 absent leaves 500.
-   While the month is running, and for who leaves in it, the bonus and what is cut from it both go by the days so far.
+   It is the same in every month, also in the one that is running: the salary list has the whole bonus less the days absent so far. A day that nobody reported takes nothing from it.
+   Only for who leaves in the month the bonus and what is cut from it go by the days. The cost of some days (`span`, `byDay`), for the profit so far, has the part of the bonus for those days.
    Someone who did not work a single day of the month has not earned any of the bonus. */
 export const ABSENT_CUT = 500, ABSENT_FEW = 2;
 // How many of these absent days take ABSENT_CUT, by salary month. A list for other days than the salary month (a month of the calendar) can have days of two salary months: each has its own first days.
@@ -787,32 +788,37 @@ export const rollOpen = (D, s) => canRoll(D, s) && s.active !== false && s.roll 
 export const nothingDue = s => zeptoPaid(s) && !RANKED.includes(s.team);
 // The days from..to on which the salary is ours. An empty span (to before from) when Zepto pays all of them.
 export function ourDays(s, from, to) { const d = (s && s.rollFrom) || ''; return zeptoPaid(s) ? [from, d > from ? (d <= to ? addDays(d, -1) : to) : addDays(from, -1)] : [d > from ? d : from, to]; }
-export function payrollRow(D, s, month, asOf, inc, since, span = paySpan(D.cfg, month)) {
+export function payrollRow(D, s, month, asOf, inc, since, span0, byDay = !!span0 || !!since) {
+  const span = span0 || paySpan(D.cfg, month);
   const incentive = inc ? inc.sum : 0, incPaid = inc ? inc.paid : 0, cfg = cfgOf(D, s), last = span.to, dim = diffDays(span.from, last) + 1, first = [span.from, since || '', payFrom(D, s.storeId)].sort()[2];
   const end0 = [last, asOf || last, s.left || last].sort()[0], start0 = s.joined && s.joined > first ? s.joined : first, [start, end] = ourDays(s, start0, end0);
   // 1: Zepto pays the salary of all these days, so there are only incentives. 2: of some of them.
   const zepto = start0 > end0 ? (zeptoPaid(s) ? 1 : 0) : end < start ? 1 : start !== start0 || end !== end0 ? 2 : 0;
   const p = cfg.cuts ? D.pay[s.id] || {} : { ...D.pay[s.id], pf: 0, esi: 0 }, at = attendance(D, s.id, start, end), days = end < start ? 0 : diffDays(start, end) + 1;
   // One part for each rate that applied during the month. Most months have just one.
-  const parts = !days ? [] : ratesOf(p).map((r, i, a) => ({ r, from: r.from > start ? r.from : start, to: a[i + 1] && a[i + 1].from <= end ? addDays(a[i + 1].from, -1) : end })).filter(x => x.from <= x.to);
+  const partsTo = z => (!days ? [] : ratesOf(p).map((r, i, a) => ({ r, from: r.from > start ? r.from : start, to: a[i + 1] && a[i + 1].from <= z ? addDays(a[i + 1].from, -1) : z })).filter(x => x.from <= x.to)), parts = partsTo(end);
   const now = parts.length ? parts[parts.length - 1].r : zepto === 1 ? rate({}) : rateOn(p, last), amt = num(now.amount), div = cfg.divisor === 'month' ? dim : num(cfg.divisor) || dim;
   // A whole month pays the whole salary, however many days it has. Part of a month pays by the day.
-  // A day that nobody reported does not count: nothing is paid for it, no base pay and no share of the bonus or of a fixed extra, and nothing is cut. It is no absence and no day of work. `un` and `unAtt` are the base and the bonus of such days, so an owner can see what waits for a report.
+  // A day that nobody reported does not count: nothing is paid for it, no base pay and no share of a fixed extra, and nothing is cut, also not from the bonus. It is no absence and no day of work. `un` is the base of such days, so an owner can see what waits for a report. `unAtt` is the bonus of someone who has no day of work yet.
   // The slip counts only the person's own days: from joining, up to today or the last day. later: own days of the month that have not come yet. They are on no line.
   const mine = zepto === 1 ? [start, end] : ourDays(s, start0, [last, s.left || last].sort()[0]), later = zepto === 1 ? 0 : Math.max(0, (mine[1] < mine[0] ? 0 : diffDays(...mine) + 1) - days);
   const shareOf = n => (n >= dim ? 1 : Math.min(1, n / div)), share = shareOf(days), unmarked = Math.max(0, days - Object.keys(at.days).length);
   // While the month is running, someone who has not come yet still can. offN: how many absent days take ₹500 from the bonus.
-  const none = at.A > 0 && !(at.P + at.H + at.L + later), offs = none ? {} : bonusDays(cfg, Object.keys(at.days).filter(d => (at.days[d] === 'A' || at.days[d] === 'U') && parts.some(x => d >= x.from && d <= x.to && attOf(cfg, x.r) > 0))), offN = sum(Object.values(offs)), part = {};
+  const idle = !(at.P + at.H + at.L), none = idle && at.A > 0 && !later, offs = idle ? {} : bonusDays(cfg, Object.keys(at.days).filter(d => (at.days[d] === 'A' || at.days[d] === 'U') && parts.some(x => d >= x.from && d <= x.to && attOf(cfg, x.r) > 0))), offN = sum(Object.values(offs)), part = {};
   let base = 0, cut = 0, came = 0, halfV = 0, awayV = 0, leaveV = 0, un = 0, unAtt = 0, ot = 0, extra = 0, less = 0, att = 0, attLost = 0;
   for (const { r, from, to } of parts) {
     const x = parts.length > 1 ? attendance(D, s.id, from, to) : at, long = diffDays(from, to) + 1, f = (share * long) / days, a = num(r.amount), away = Math.min((x.A + x.H * 0.5) / div, f), blank = Math.max(0, long - Object.keys(x.days).length); let hourly;
     // The share of the month that nobody reported. Days that were worked and paid leave are always paid, also when a day is the salary ÷ 26 or ÷ 30.
     const hole = blank ? Math.min(f - away - Math.min(f - away, (x.P + x.H * 0.5 + x.L) / div), Math.max(blank / div, (f * blank) / long)) : 0, open = hole > 1e-9 ? hole : 0;
     if (r.mode === 'daily') { const v = a * (x.P + x.H * 0.5 + x.L); base += v; hourly = a / 8; }
-    else { const bonus = attOf(cfg, r), b = a - bonus, c = Math.min((b / div) * (x.A + x.H * 0.5), b * f), pay = b * (f - open) - c, here = Math.min((b / div) * (x.P + x.H * 0.5), pay); base += pay; cut += c; un += b * open; came += here; halfV += Math.min((b / div) * x.H * 0.5, here); awayV += Math.min((b / div) * x.A, c); leaveV += Math.min((b / div) * x.L, pay - here); const g = bonusShare(cfg, s, from, to, f), all = sum(Object.values(g)), openG = f > 0 ? (all * open) / f : 0; if (bonus) for (const m in g) part[m] = (part[m] || 0) + g[m]; att += bonus * (all - openG); unAtt += bonus * openG; hourly = a / 26 / 8; }
+    else { const bonus = attOf(cfg, r), b = a - bonus, c = Math.min((b / div) * (x.A + x.H * 0.5), b * f), pay = b * (f - open) - c, here = Math.min((b / div) * (x.P + x.H * 0.5), pay); base += pay; cut += c; un += b * open; came += here; halfV += Math.min((b / div) * x.H * 0.5, here); awayV += Math.min((b / div) * x.A, c); leaveV += Math.min((b / div) * x.L, pay - here); hourly = a / 26 / 8; }
     ot += x.ot * (num(r.ot) > 0 ? num(r.ot) : hourly * num(cfg.otTimes));
     extra += num(r.extra) * (f - open); less += cfg.cuts ? num(r.less) * f : 0;
   }
+  // The bonus: of the whole month, up to the last day of who leaves, or only of these days.
+  const upTo = byDay || mine[1] < end ? end : mine[1], own = days ? diffDays(start, upTo) + 1 : 0;
+  for (const { r, from, to } of partsTo(upTo)) if (r.mode !== 'daily' && attOf(cfg, r)) { const g = bonusShare(cfg, s, from, to, (shareOf(own) * (diffDays(from, to) + 1)) / own); for (const m in g) { part[m] = (part[m] || 0) + g[m]; att += attOf(cfg, r) * g[m]; } }
+  if (idle && !none) { unAtt = att; att = 0; }
   attLost = none ? att : Math.min(att, sum(Object.keys(offs).map(m => offs[m] * ABSENT_CUT * (part[m] || 0)))); att -= attLost;
   const bonusNow = attOf(cfg, now), baseNow = now.mode === 'daily' ? 0 : amt - bonusNow;
   const once = D.advances.filter(a => a.staffId === s.id && a.month === month), of = k => sum(once.filter(a => (a.kind || 'advance') === k).map(a => a.amount));
@@ -916,10 +922,10 @@ export function listLines(rows) {
    in a store that has attendance for those days, never worked in them: often the same person added twice. */
 export const counts = (D, s, from, to) => payFrom(D, s.storeId) <= to && (s.active !== false || !!s.joined || attendance(D, s.id, from, to).marked > 0 || !D.days.some(d => d.storeId === s.storeId && d.att && d.date >= from && d.date <= to));
 // `span` is given only to share costs out over other days than the salary month. Then a final pay that was fixed for the salary month is not used.
-export function payroll(D, storeId, month, asOf, since, span) {
+export function payroll(D, storeId, month, asOf, since, span, byDay) {
   const own = !span, { from, to } = (span ||= paySpan(D.cfg, month)), inc = incentives(D, storeId, month, asOf, span);
   const rows = D.staff.filter(s => s.storeId === storeId && counts(D, s, from, to) && (!s.joined || s.joined <= to) && (!s.left || s.left >= from) && (s.active !== false || s.left))
-    .map(s => (own && finalRow(D, s.id, month)) || keepBack(D, s, month, payrollRow(D, s, month, asOf, inc[s.id], since, span), own ? null : { span, asOf, since }))
+    .map(s => (own && finalRow(D, s.id, month)) || keepBack(D, s, month, payrollRow(D, s, month, asOf, inc[s.id], since, own ? undefined : span, byDay), own ? null : { span, asOf, since }))
     .sort((a, b) => TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team) || a.name.localeCompare(b.name));
   return { rows, ...totalsOf(rows) };
 }
