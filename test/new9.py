@@ -31,7 +31,9 @@ with sync_playwright() as pw:
     if o.locator('#stbar [data-v=x1]').count(): o.click('#stbar [data-v=x1]'); o.wait_for_timeout(300)
     for k,h in (('salary','xlsx'),('salary','pdf'),('slips','pdf'),('staff','xlsx'),('month','pdf')):
         o.wait_for_timeout(1100)
-        with o.expect_download(timeout=30000) as dl: o.click(f"[data-do=file][data-k={k}]"+('[data-h=pdf]' if h=='pdf' else ':not([data-h])'))
+        with o.expect_download(timeout=30000) as dl:
+            o.click(f"[data-do=file][data-k={k}]"+('[data-h=pdf]' if h=='pdf' else ':not([data-h])'))
+            if k=='salary': o.click('#dlg .main')
         dl.value.save_as(f'{OUT}/{k}.{h}')
     import openpyxl; w=openpyxl.load_workbook(f'{OUT}/salary.xlsx').worksheets[0]; rows=[[c.value for c in r] for r in w.iter_rows()]; hd=next(r for r in rows if 'To pay' in r); me=next(r for r in rows if r[0]==ids['p']['name']); ok('the Excel has no PF, ESI or tax column and its amounts sit under the right headings',not any(x in hd for x in ('PF','ESI','Professional tax','Your PF and ESI share')) and me[hd.index('Own pay')] in (30000,31000) and me[hd.index('Absent')]==1 and me[hd.index('To pay')]==me[hd.index('Total earned')],(hd,me))
     w=openpyxl.load_workbook(f'{OUT}/staff.xlsx').worksheets[0]; rows=[[c.value for c in r] for r in w.iter_rows()]; hd=next(r for r in rows if 'Offer letter' in r); ok('nor has the staff list','PF' not in hd and all(len([x for x in r if x is not None])<=len([x for x in hd if x]) for r in rows),hd)

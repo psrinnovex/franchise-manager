@@ -1,6 +1,7 @@
 // Housekeeping and security in the app itself, on a phone: paid from the 1st to the last day of the month, everyone else from the 21st to the 20th. The month is closed in two steps.
 // Needs no database. Run: node test/calmonth.browser.mjs [folder for pictures]
-import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs';
+import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import { unzipSync, strFromU8 } from '../app/vendor/fflate.js';
 const { chromium } = createRequire(import.meta.url)('playwright'), DIR = process.argv[2] || '', APP = new URL('../app', import.meta.url).pathname, TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp' };
 let n = 0, bad = 0; const errs = [], ok = (t, a, b = true) => { n++; const same = JSON.stringify(a) === JSON.stringify(b); if (!same) bad++; console.log(same ? 'ok  ' : 'FAIL', t, ...(same ? [] : ['\n   got ', JSON.stringify(a), '\n   want', JSON.stringify(b)])); };
 const srv = http.createServer((q, s) => { const p = `${APP}${q.url === '/' ? '/index.html' : q.url.split('?')[0]}`; fs.readFile(p, (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': TYPE[p.split('.').pop()] || 'application/octet-stream' }); s.end(b || ''); }); }); await new Promise(r => srv.listen(0, r));
@@ -37,6 +38,12 @@ await go('person', { person: 'g1' }); await p.click('[data-do=payform]'); await 
 
 /* the files */
 const S = await run(`(async () => { const keep = {}; box.saveFile = (n, d) => { keep[n] = d.length ?? d.size; }; u.ui.store = 's1'; for (const [k, h] of [['salary', 'xlsx'], ['salary', 'pdf'], ['attend', 'xlsx'], ['attend', 'pdf'], ['support', 'xlsx'], ['support', 'pdf'], ['registers', 'xlsx'], ['slips', 'pdf']]) await F.make(k, h, k, undefined, '2026-12'); return Object.values(keep).filter(x => x > 2000).length; })()`); ok('all eight files are made', S, 8);
+// What the salary list says about the days: in the Excel, and on both pages of the PDF. Then the payslips: each one has the days of its own person.
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'calmonth-')), file = async (k, h) => { const b64 = await run(`(async () => { let out = ''; box.saveFile = (n, d) => { let t = ''; for (let i = 0; i < d.length; i += 8192) t += String.fromCharCode(...d.subarray(i, i + 8192)); out = btoa(t); }; await F.make(x[0], x[1], x[0], undefined, '2026-12'); return out; })()`, [k, h]), f = path.join(TMP, `${k}.${h}`); fs.writeFileSync(f, Buffer.from(b64, 'base64')); return f; };
+const words = f => (f.endsWith('pdf') ? execFileSync('pdftotext', ['-layout', f, '-']).toString().split('\f').map(flat) : [flat(Object.entries(unzipSync(fs.readFileSync(f))).filter(([k]) => /sharedStrings|sheet\d+\.xml$/.test(k)).map(([, v]) => strFromU8(v)).join(' ').replace(/<[^>]*>/g, ' '))]);
+const XL = words(await file('salary', 'xlsx'))[0], PD = words(await file('salary', 'pdf')), SL = words(await file('slips', 'pdf')), at = (L, k) => L.find(q => q.includes(k)) || '';
+ok('Excel: the salary list says both months', /December 2026 \(21 Nov to 20 Dec 2026, housekeeping and security 1 to 31 Dec 2026\)/.test(XL)); ok('PDF: every page says both, the one with PAN and bank details too', [PD.filter(q => /^Salary, December 2026/.test(q)).length > 0, PD.filter(q => /^PAN and bank details/.test(q)).length > 0, PD.filter(q => q && !/\(21 Nov to 20 Dec 2026\).*Housekeeping and security: 1 to 31 Dec 2026\./.test(q)).length], [true, true, 0]);
+ok('payslips: a guard has 1 to 31 December, a packer 21 November to 20 December', [/1 Dec 2026 to 31 Dec 2026/.test(at(SL, 'Gopal Test')), /1 Dec 2026 to 31 Dec 2026/.test(at(SL, 'Hema Test')), /21 Nov 2026 to 20 Dec 2026/.test(at(SL, 'Asha Naidu'))], [true, true, true]);
 
 /* after the 31st */
 await run(`mark('2026-12-28', '2026-12-31')`); await c.clock.setFixedTime(new Date('2027-01-02T10:00:00+05:30')); await go('money', { moneyTab: 'salary' }); await pick('2026-12'); t = await view(); await pic('6-over'); ok('their month is over: close it for them too', /Their month is over\. Check it, then close it for them too: ₹27,900\./.test(t));
