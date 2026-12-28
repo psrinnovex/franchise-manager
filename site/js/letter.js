@@ -20,7 +20,7 @@ export function lettersFields(D, s, own = {}, today) {
     title: s.title || (s.parentOf === 'D' || s.parentOf === 'W' || s.gender === 'F' ? 'Ms.' : 'Mr.'), name: s.name, parent: s.parent ? `${C.REL[s.parentOf] || 'S/o'} ${s.parent}` : '', address: s.address || '', phone: s.phone || '',
     designation: s.job || (C.isManager(D, s) ? C.jobOf(D, s) : JOB_OF[s.team]), reporting: set.reporting, date: dmy(today), ref: '', interview: '', joining: dmy(s.joined), reportTime: s.shift ? time(sh.start) : set.reportTime, lastDate: s.joined ? dmy(C.addDays(s.joined, 7)) : '',
     probation: set.probation, extend: set.extend, basic: amt ? rs(amt - att) : '', attbonus: att ? rs(att) : '', ...(att ? { attname: ATT2 } : {}), gross: amt ? rs(amt) : '', incentive: set.incentive, payDay: C.ordinal(D.cfg.payDay), shift: s.shift ? `${sh.name}, ${time(sh.start)} to ${time(sh.end)}` : 'as given in the roster', hours: set.hours, break: set.break, days: set.days, off: C.has(s.off) && s.off !== '' ? WD[C.num(s.off)] : 'by roster',
-    casual: set.casual, earned: set.earned, absent: set.absent, notice1: set.notice1, notice2: set.notice2, owner: C.employer(D, s.storeId).owner || set.owner, court: set.court, branch: sl.branch || st.name || '', branchAddress: sl.address || '', city: sl.city || 'Bengaluru', pin: sl.pin || '', sealed: '',
+    casual: set.casual, earned: set.earned, absent: set.absent, notice1: set.notice1, notice2: set.notice2, ...(C.noSalaryRule(D) && !C.zeptoPaid(s) ? { nonotice: NONOTICE } : {}), owner: C.employer(D, s.storeId).owner || set.owner, court: set.court, branch: sl.branch || st.name || '', branchAddress: sl.address || '', city: sl.city || 'Bengaluru', pin: sl.pin || '', sealed: '',
   };
   for (const k in own) if (own[k] !== undefined && own[k] !== '') f[k] = own[k];
   f.first = (own.first || f.name || '').split(' ')[0]; if (!f.interview) f.interview = f.date;
@@ -28,6 +28,8 @@ export function lettersFields(D, s, own = {}, today) {
 }
 // The line of the attendance bonus. A new letter says the rule of today in its own field (`attname`). A letter without that field was made before 28 December 2026 and keeps its words.
 const ATT = 'Attendance Bonus (not earned in a month with an absence)', ATT2 = 'Attendance Bonus (half if absent for 1 or 2 days in the month, none if absent for more)';
+// Leaving without the notice. A new letter says it in its own field (`nonotice`), as one more line of clause 12, after CLAUSE. A letter without that field keeps its words.
+const CLAUSE = 'We may terminate your services without notice for serious misconduct', NONOTICE = 'If you leave without serving this notice in full, salary that has not been paid to you by then will not be paid, as far as the law allows.';
 export const missing = f => NEED.filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
 const put = (t, f, blank) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => (k === 'sealed' ? '' : String(f[k] ?? '').trim() || blank(k)));
 
@@ -39,7 +41,7 @@ export function letterHTML(f, esc, done) {
     const v = k === 't' ? v0.flatMap(r => (r[1] === '{{incentive}}' && f.attbonus ? [[f.attname || ATT, '{{attbonus}}'], r] : [r])) : v0;
     if (k === 'li' && !li) { h += '<ul>'; li = true; } if (k !== 'li' && li) { h += '</ul>'; li = false; }
     if (k === 't') h += `<table>${v.map((r, i) => `<tr>${r.map((c, j) => `<${i ? 'td' : 'th'}${j ? ' class="n"' : ''}>${cell(c)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
-    else if (k === 'li') h += `<li>${run(v)}</li>`;
+    else if (k === 'li') h += `<li>${run(v)}</li>${f.nonotice && String(v[0][0]).startsWith(CLAUSE) ? `<li>${cell('{{nonotice}}')}</li>` : ''}`;
     else if (v[0] && String(v[0][0]).startsWith('Signature:')) h += done ? `<p class="signed">${done.sign ? `<svg viewBox="0 0 300 110" aria-label="Signature"><path d="${esc(done.sign)}"/></svg>` : ''}<b>${esc(done.name)}</b><br>${done.paper ? 'Signed on paper' : 'Accepted in the staff app'} on ${esc(done.when)}</p>` : `<p>${run(v)}</p>`;
     else h += k === 'h' ? `<h3>${run(v)}</h3>` : `<p>${run(v)}</p>`;
   }
@@ -53,6 +55,7 @@ export async function letterDocx(f, done) {
   const safe = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, x(v)]));
   let w = strFromU8(z['word/document.xml']);
   if (f.attbonus) { const i = w.indexOf('{{incentive}}'), a = w.lastIndexOf('<w:tr ', i), e = w.indexOf('</w:tr>', i) + 7, row = w.slice(a, e); w = w.slice(0, a) + row.replace('Performance Incentive (if applicable)', f.attname ? '{{attname}}' : ATT).replace('{{incentive}}', '{{attbonus}}').replace(/ w14:(paraId|textId)="[^"]*"/g, '') + w.slice(a); }
+  if (f.nonotice) { const i = w.indexOf(CLAUSE), a = w.lastIndexOf('<w:p ', i), e = w.indexOf('</w:p>', i) + 6; if (i > 0 && a > 0) w = w.slice(0, e) + w.slice(a, e).replace(/(<w:t[^>]*>)[^<]*(?=<\/w:t>)/, '$1{{nonotice}}').replace(/ w14:(paraId|textId)="[^"]*"/g, '') + w.slice(e); }
   let d = put(w, safe, () => '____________');
   if (done) d = d.replace(/Signature: _{5,}/, `Signature: ${done.paper ? 'Signed on paper' : 'Accepted in the staff app'}`).replace(/Date: _{5,}/, `Date: ${x(done.when)}`).replace(/Place: _{5,}/, `Place: ${x(f.city)}`);
   z['word/document.xml'] = strToU8(d);
