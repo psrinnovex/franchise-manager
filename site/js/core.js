@@ -615,6 +615,7 @@ export const shiftNo = (D, x) => { const i = shiftsOf(storeOf(D, x.storeId)).fin
 /* ---------- the attendance report from Zepto ----------
    days['store_date'].att = {person: {a: how the day counts, p: muster payable, z: muster status, h: hours worked in Thor, w: hours between the punches, fix: a mark set by hand, note, ot: overtime hours written by hand}}
    The payable column decides for everyone: 1 is a full day, 0.5 is half a day. At 0 the status says why: a weekly off is paid, leave follows the paid leaves of the month, anything else is not paid.
+   That is also so for F, a day with a punch-in and no valid punch-out, however many hours were worked (the owner's choice, 28 December 2026).
    The hours are only shown. A day that was saved before the payable was kept, or a file without that column, follows the status. */
 const ZM = [['O', /^(wo|w o|week(ly)? ?off|off|wfo)$/], ['L', /^(l|cl|sl|pl|el|al|(paid |casual |sick |earned )?leave)$/], ['H', /^(hd|h|half( ?day)?|p\/?2)$/], ['P', /^(p|pr|present|full( ?day)?)$/], ['A', /^(a|ab|abs|absent|f|lop|lwp|no ?show)$/], ['', /^(pending|na|n a|not marked|-|)$/]];
 export const zeptoMark = z => { const w = String(z ?? '').trim().toLowerCase().replace(/[._]+/g, ' '), m = ZM.find(([, re]) => re.test(w)); return m ? m[0] : null; };
@@ -623,12 +624,14 @@ export function dayMark({ z, pay }) {
   if (m === 'L' && (n <= 0 || n >= 1)) return 'L'; if (n >= 1) return 'P'; if (m === 'O') return 'O';
   return n > 0 ? 'H' : m === '' ? '' : 'A';   // pending stays open
 }
-// What the report itself says about a day. '-' is a day between two of their own that is not in the report.
-const repMark = x => (x.z === '-' ? 'A' : dayMark({ z: x.z, pay: x.p }) || x.a || '');
+// What the report itself says about a day. '-' is a day between two of their own that is not in the report: there is no payable, so nobody reported it and nothing is cut. Days saved before 28 December 2026 have an A there, which no longer counts.
+const repMark = x => (x.z === '-' ? '' : dayMark({ z: x.z, pay: x.p }) || x.a || '');
+// Someone who punched in and not out: Zepto's file has F, and 15 hours between the punches.
+export const noOut = x => !!x && /^f$/i.test(String(x.z || '').trim()) && num(x.w) >= 15;
 /* Why a day should be looked at: the payable is not what the status says, a status nobody knows, leave that is not paid, or a day that was not in the report. A mark set by hand is settled. */
 export function attCheck(x) {
-  if (!x || x.fix || !x.a) return ''; const m = zeptoMark(x.z), n = { P: 1, H: 0.5, A: 0 }[m];
-  if (x.z === '-') return 'gone'; if (x.a === 'L') return ''; if (x.a === 'U') return 'leave'; if (m === null) return x.z ? 'new' : '';
+  if (x && !x.fix && !x.a && x.z === '-') return 'gone'; if (!x || x.fix || !x.a) return ''; const m = zeptoMark(x.z), n = { P: 1, H: 0.5, A: 0 }[m];
+  if (x.a === 'L') return ''; if (x.a === 'U') return 'leave'; if (m === null) return x.z ? 'new' : '';
   if (has(x.p) && n !== undefined && num(x.p) !== n) return num(x.p) < n ? 'less' : 'more'; return /^f$/i.test(x.z || '') && x.a === 'A' ? 'fail' : '';
 }
 
@@ -639,7 +642,7 @@ export function attCheck(x) {
    Leave that an owner paid uses them up first, but never those of a later month. A month that is closed counts what was paid in it.
    Only inside this part, V is a day of leave that is not settled yet. */
 const said = (D, id, date) => { const q = onLeave(D, id, date); return !q ? '' : q.data.paid === false ? 'U' : q.data.paid === 'rule' ? 'V' : 'L'; };
-const rawAtt = (D, d, id) => { const x = d && d.att && d.att[id]; if (!x) return ''; if (x.fix) return x.fix; const a = repMark(x); return a === 'A' || a === 'L' ? said(D, id, d.date) || (a === 'A' ? 'A' : num(x.p) >= 1 ? 'L' : 'V') : a; };
+const rawAtt = (D, d, id) => { const x = d && d.att && d.att[id]; if (!x) return ''; if (x.fix) return x.fix; if (x.z === '-') return said(D, id, d.date); const a = repMark(x); return a === 'A' || a === 'L' ? said(D, id, d.date) || (a === 'A' ? 'A' : num(x.p) >= 1 ? 'L' : 'V') : a; };
 const rawRos = (D, id, date, a) => (a === 'L' || a === 'A' ? said(D, id, date) || (a === 'L' ? 'V' : 'A') : a);
 const leaveEach = cfg => Math.max(0, num((cfg || {}).leaveMonth ?? DEFAULT_CFG.leaveMonth));
 // A month that was closed, or settled in a final pay: the row that was kept, with the days that were paid. A final pay counts only for the months after it, so it can still be worked out again itself.
