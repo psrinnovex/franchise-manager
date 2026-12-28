@@ -36,7 +36,7 @@ export function newRates(old, r, leave, from) {
 /* What Zepto gives for one person in these days: base + att = give. `rate` is the newest amount, or null when Zepto has none for this work.
    lost: the bonus that went with an absence. paid, away, off: days that Zepto pays, days away, and those of them that are leave which we pay. */
 export function fromZepto(D, s, span, asOf, since, whole) {
-  const dim = diffDays(span.from, span.to) + 1, L = versions(manOf(D, s.storeId)), first = [span.from, since || '', C.payFrom(D, s.storeId), s.joined || ''].sort()[3], end0 = [span.to, asOf || span.to, s.left || span.to].sort()[0], [from, to] = first <= end0 ? C.ourDays(s, first, end0) : [first, end0];
+  const dim = diffDays(span.from, span.to) + 1, L = versions(manOf(D, s.storeId)), first = [span.from, since || '', C.payFromOf(D, s), s.joined || ''].sort()[3], end0 = [span.to, asOf || span.to, s.left || span.to].sort()[0], [from, to] = first <= end0 ? C.ourDays(s, first, end0) : [first, end0];
   const out = { rate: ((L.filter(v => (v.from || '') <= (to < from ? end0 : to)).pop() || {}).r || {})[s.team] || null, base: 0, att: 0, lost: 0, give: 0, paid: 0, away: 0, off: 0, dim, from, to }; if (from > to || !L.length) return out;
   const { days } = C.attendance(D, s.id, from, to); let bonus = 0, i = -1;
   for (const d of datesIn({ from, to })) {
@@ -60,9 +60,9 @@ export const totals = L => ({ n: L.length, give: T(L, 'give'), base: Z(L, 'base'
 // The same people by the work they do, in the usual order.
 export const byTeam = L => TEAMS.map(t => ({ team: t, L: L.filter(x => x.team === t) })).filter(x => x.L.length).map(x => ({ team: x.team, ...totals(x.L) }));
 
-/* A salary month: `list` is the salary list as the Salary page has it, so what we pay is the same there and here. */
+/* A salary month: `list` is the salary list as the Salary page has it, so what we pay is the same there and here. Each person has the days of their own salary month: housekeeping and security the month of the calendar. */
 export function saving(D, storeId, m, today, list) {
-  const span = paySpan(D.cfg, m), asOf = m >= payMonth(D.cfg, today) ? today : null, rows = list.rows.map(r => lineOf(D, storeId, r, span, asOf, null, true)); return { storeId, m, span, run: !!asOf && asOf <= span.to, on: versions(manOf(D, storeId)).some(v => (v.from || '') <= span.to), rows, ...totals(rows) };
+  const span = paySpan(D.cfg, m), asOf = m >= payMonth(D.cfg, today) ? today : null, rows = list.rows.map(r => lineOf(D, storeId, r, paySpan(C.cfgOf(D, r), m), today, null, true)); return { storeId, m, span, run: !!asOf && asOf <= span.to, on: versions(manOf(D, storeId)).some(v => (v.from || '') <= span.to), rows, ...totals(rows) };
 }
 
 /* A whole month in which everyone comes every day, with the people, salaries and rates of today. Worked out by the same salary rules, on a made-up month: at work each day, and off on Sundays.

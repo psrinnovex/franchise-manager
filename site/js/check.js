@@ -1,7 +1,7 @@
 // Checking the store report of a day: its numbers, its people and its proof. Shift reports from before can still be read here.
 import * as C from './core.js';
 import { box, saveDay, hasDays } from './data.js';
-import { V, A, ui, esc, inr, lostText, n0, n1, day, dayName, ic, stores, scope, oneStore, empty, message, go, render, save, toast, today, now, team, opt, plural, $, hint, paged, notHere } from './ui.js';
+import { V, A, ui, esc, inr, lostText, n0, n1, day, dayName, ic, stores, scope, oneStore, empty, message, go, render, save, toast, today, now, team, opt, plural, $, hint, paged, notHere, SUP } from './ui.js';
 import { strip, fill, view } from './proof.js';
 import { compareHTML } from './compare.js';
 import { dayLines, wholeLists } from './daybox.js';
@@ -60,11 +60,11 @@ A.okall = () => { const L = scope().flatMap(s => C.toCheck(box.D, s, today()).ma
 // Who was there: Zepto's attendance report, the roster, and the marks of housekeeping and security, counted as on the Attendance page.
 const cap = t => t[0].toUpperCase() + t.slice(1), hrsOf = h => `${String(h).replace(/\.0+$/, '')} h`;
 function attCard(s, d, rec, open) {
-  const att = rec.att || {}, sup = rec.support || {}, early = !!s.payFrom && d < s.payFrom, k = `${s.id}|${d}|att`;
-  const all = box.D.staff.filter(p => p.storeId === s.id || att[p.id] || sup[p.id]).map(p => ({ p, a: C.attendance(box.D, p.id, d, d).days[d] || '', x: att[p.id], m: sup[p.id] })), L = all.filter(r => r.a).map(r => (early && r.a === 'U' ? { ...r, a: 'L' } : r)).sort((a, b) => C.TEAMS.indexOf(a.p.team) - C.TEAMS.indexOf(b.p.team) || a.p.name.localeCompare(b.p.name)), n = a => L.filter(r => a.includes(r.a)).length;
+  const att = rec.att || {}, sup = rec.support || {}, early = !!s.payFrom && d < s.payFrom, y4 = { day: 'numeric', month: 'short', year: 'numeric' }, from1 = early && Object.keys(sup).length ? C.payFromOf(box.D, { ...SUP, storeId: s.id }) : '', k = `${s.id}|${d}|att`;
+  const all = box.D.staff.filter(p => p.storeId === s.id || att[p.id] || sup[p.id]).map(p => ({ p, a: C.attendance(box.D, p.id, d, d).days[d] || '', x: att[p.id], m: sup[p.id] })), L = all.filter(r => r.a).map(r => (r.a === 'U' && d < C.payFromOf(box.D, r.p) ? { ...r, a: 'L' } : r)).sort((a, b) => C.TEAMS.indexOf(a.p.team) - C.TEAMS.indexOf(b.p.team) || a.p.name.localeCompare(b.p.name)), n = a => L.filter(r => a.includes(r.a)).length;
   const none = all.filter(r => !r.a && r.p.active !== false && !(r.p.joined && d < r.p.joined)).length, sum = [[n('P'), 'came'], [n('H'), 'half day'], [n('A'), 'absent'], [n('LU'), 'on leave'], [n('O'), 'weekly off'], [L.length ? none : 0, 'not reported']].filter(x => x[0]).map(x => `${x[0]} ${x[1]}`).join(', ');
   if (!L.length) return `<div class="shc"><b>Attendance</b><br><span class="sm mut">Nobody is marked for this day</span></div>`;
-  return `<details class="shc" data-k="${esc(k)}"${(kept[k] ?? open) ? ' open' : ''}><summary><span class="row"><span><b>Attendance</b><br><span class="mut sm" style="font-weight:400">${sum}</span></span></span></summary>${early ? `<p class="note" style="margin-top:10px">Salary counts from ${day(s.payFrom, { day: 'numeric', month: 'short', year: 'numeric' })}. This day is only to look at.</p>` : ''}
+  return `<details class="shc" data-k="${esc(k)}"${(kept[k] ?? open) ? ' open' : ''}><summary><span class="row"><span><b>Attendance</b><br><span class="mut sm" style="font-weight:400">${sum}</span></span></span></summary>${early ? `<p class="note" style="margin-top:10px">Salary counts from ${day(s.payFrom, y4)}${from1 && from1 < s.payFrom ? `, for housekeeping and security from ${day(from1, y4)}` : ''}. ${from1 && d >= from1 ? 'For everyone else this day is only to look at.' : 'This day is only to look at.'}</p>` : ''}
   <div class="cwrap"><table class="ctab ppl vmid"><thead><tr><th>Name</th><th>Mark</th><th>Hours</th></tr></thead><tbody>${L.map(({ p, a, x, m }) => { const more = [C.num((x || {}).ot) + C.num((m || {}).ot) ? `${C.num((x || {}).ot) + C.num((m || {}).ot)}h overtime` : '', (m || {}).note || '', x && x.fix ? 'Changed by hand' : ''].filter(Boolean).join(', '); return `<tr><th scope="row"><button class="link nm2" data-do="person" data-id="${esc(p.id)}">${team(p.team)}${esc(p.name)}</button>${more ? `<small>${esc(cap(more))}</small>` : ''}</th><td><button data-do="attday" data-id="${esc(p.id)}" data-d="${d}" aria-label="${esc(`${p.name}: ${C.MARK_SAY[a] || a}`)}"><span class="mk ${a}">${a}</span></button></td><td>${x && C.has(x.h) ? hrsOf(x.h) : '–'}</td></tr>`; }).join('')}</tbody></table></div><p class="mut sm" style="margin-top:10px">P came, H half day, A absent, L leave, ${n('U') ? 'U leave not paid, ' : ''}O weekly off. Tap a mark to see why.</p></details>`;
 }
 V.day = () => {

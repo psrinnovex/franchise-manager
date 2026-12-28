@@ -60,8 +60,10 @@ await t('the payslip says why', () => { const D = go(mk(), { on: '2026-12-01' },
   const c = C.slipCols(row(D)); eq([C.sum(c.plus.map(x => x[1])), c.minus.map(x => x[1])], [12000, [-12000]]); const v = C.slipView(row(D)); assert.equal(C.sum(v.filter(x => !x[3]).map(x => x[1])), 0); });
 await t('days that nobody reported are not paid and not cut, and nobody asks about them when there is no salary', () => {
   // Nobody reported the 9th to the 14th, 6 of 24 days. With the notice served 18 days are paid, and the list asks about the 6. Without it nothing is paid, and the list does not ask.
-  const gap = () => mk({ days: days('2026-10-21', '2026-12-28', (id, d) => (id === 'r' && d > '2026-12-08' ? null : 'P')) }), list = D => C.noMarks(D, C.payroll(D, 'A', '2026-12', null).rows, C.paySpan(D.cfg, '2026-12')).map(x => [x.id, x.days.length, x.sum]);
+  const gap = () => mk({ days: days('2026-10-21', '2026-12-28', (id, d) => (id === 'r' && d > '2026-12-08' ? null : 'P')) }), list = (D, sup = false) => C.noMarks(D, C.payroll(D, 'A', '2026-12', null).rows.filter(r => C.isSupport(r) === sup), C.paySpan(C.cfgOf(D, { team: sup ? 'house' : 'packer' }), '2026-12')).map(x => [x.id, x.days.length, x.sum]);
   const ok = go(gap(), { on: '2026-11-15' }, '2026-12-14'), no = go(gap(), { on: '2026-12-01' }, '2026-12-14'), a = row(ok), b = row(no); eq([a.net, a.unmarked, a.un + a.unAtt, a.cut, list(ok)], [9000, 6, 3000, 0, [['r', 6, 3000]]]); eq([b.net, b.held, b.unmarked, list(no)], [0, 9000, 6, []]);
+  // Housekeeping has the whole of December, and the marks end on the 28th.
+  eq(list(ok, true), [['h', 3, 800]]);
   const f = C.finalPay(no, C.staffOf(no, 'r'), '2026-12-14'), g = C.finalPay(ok, C.staffOf(ok, 'r'), '2026-12-14'); eq([f.net, f.held, g.net], [0, 24000, 24000]);
   // Someone who stopped coming in a month that still runs: the days to come are not kept back a second time, and nothing is still to pay.
   const on = go(gap(), { how: 'gone', on: '2026-12-09' }), r = C.payroll(on, 'A', '2026-12', '2026-12-12').rows.find(x => x.id === 'r'); eq([r.net, r.held, r.laterN, C.sum(C.slipLines(r).map(x => x[1])), C.payWord(r)], [0, 9000, 8, 0, 'To pay']); assert.equal(C.payWord(C.payroll(gap(), 'A', '2026-12', '2026-12-12').rows.find(x => x.id === 'r')), 'To pay so far');

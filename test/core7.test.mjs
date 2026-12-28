@@ -48,7 +48,9 @@ ok('absent is never a paid leave', at(D({ days: days([DEC], { '2026-12-02': ['A'
 { const ask = paid => ({ staffId: 'a', kind: 'request', status: 'yes', data: { type: 'leave', from: '2026-12-02', to: '2026-12-03', paid } }), d = q => D({ days: days([DEC], leave('2026-12-02', '2026-12-03')), replies: [q] }); ok('approved: all paid, by the rule, not paid', [true, 'rule', false].map(p => (x => [x.L, x.U])(at(d(ask(p)), DEC))), [[2, 0], [1, 1], [0, 2]]); }
 ok('no paid leave in the settings: none is paid', at(D({ cfg: C.mergeCfg({ ptOn: false, leaveMonth: 0 }), days: days([DEC], leave('2026-12-02')) }), DEC).U, 1);
 ok('the staff app shows what is left', C.buildFeeds(D({ days: days([DEC, JAN], leave('2026-12-28')) }), '2026-12-30').a.leave, { of: 2, used: 1, each: 1 });
-ok('days are needed from the first month that is not closed', [C.leaveFrom(D(), '2027-03-25'), C.leaveFrom(D({ closed: { [`s1_${DEC}`]: { rows: [] }, [`s1_${JAN}`]: { rows: [] } } }), '2027-03-25'), C.leaveFrom(D(), '2026-12-10')], ['2026-11-21', '2027-01-21', '']);
+{ const crew = x => (d => ({ ...d, staff: d.staff.filter(s => !C.isSupport(s)) }))(D(x)), two = { closed: { [`s1_${DEC}`]: { rows: [] }, [`s1_${JAN}`]: { rows: [] } } };
+  ok('days are needed from the first month that is not closed', [C.leaveFrom(crew(), '2027-03-25'), C.leaveFrom(crew(two), '2027-03-25'), C.leaveFrom(crew(), '2026-12-10')], ['2026-11-21', '2027-01-21', '']);
+  ok('with a guard from the 1st of the month the store began in, until that is closed too', [C.leaveFrom(D(), '2027-03-25'), C.leaveFrom(D({ closed: { ...two.closed, 's1_2026-11': { rows: [] } } }), '2027-03-25')], ['2026-11-01', '2027-01-21']); }
 
 // ---- Zepto's report in the roster
 { const W = '2026-12-14', H = ['store_name', 'scheduled_date', 'full_name', 'employee_code', 'DOJ', 'employee_role_name', 'user_status', 'muster_status', 'muster_payable', 'thor_work_hours'], r = (d, name, z, p, h = '') => ['T', d, name, name === 'Asha Rao' ? 'EMP1' : 'EMP2', '2026-01-01', 'FR_Packer', 'ACTIVE', z, p, h];

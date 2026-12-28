@@ -1,7 +1,7 @@
 // Leaving: the notice period of each person, the list of people who left, and their final pay.
 import * as C from './core.js';
 import { box, put, remove, needFrom } from './data.js';
-import { V, A, ui, esc, inr, n0, day, ic, stores, scope, empty, message, form, close, confirm, go, render, save, toast, today, seg, team, monthName, plural, opt, $, hint, paged, search, fileName, download, slipRows } from './ui.js';
+import { V, A, ui, esc, inr, n0, day, ic, stores, scope, empty, message, form, close, confirm, go, render, save, toast, today, seg, team, monthName, plural, opt, $, hint, paged, search, fileName, download, slipRows, payMonthOn } from './ui.js';
 import { tell } from './team.js';
 
 const DY = { day: 'numeric', month: 'short', year: 'numeric' }, full = d => day(d, DY), ppl = n => plural(n, 'person').replace('persons', 'people'), dys = n => plural(n, 'day');
@@ -66,7 +66,7 @@ A.finpaid = el => {
     done: async v => { if (v.d > today()) return 'The date cannot be in the future.'; const at = C.toDate(v.d).getTime() + 432e5; if (await save(async () => { await put('final', p.id, { ...f, paid: at, how: v.how, ref: v.ref }); await closedMark(p, f, at); }, 'Marked as paid')) { close(); render(true); } } });
 };
 A.finundo = el => { const p = C.staffOf(box.D, el.dataset.id), f = box.D.final[p.id]; if (f.paid) return save(async () => { await put('final', p.id, { ...f, paid: null, how: '', ref: '' }); await closedMark(p, f, null); }, 'Marked as not paid').then(() => render(true)); save(() => remove('final', p.id), 'Open again').then(() => render(true)); };
-A.advgo = el => { const p = C.staffOf(box.D, el.dataset.id); ui.store = p.storeId; ui.pm = C.payMonth(box.D.cfg, p.left); A.advance({ dataset: { id: p.id } }); };
+A.advgo = el => { const p = C.staffOf(box.D, el.dataset.id); ui.store = p.storeId; ui.pm = payMonthOn(p.left, p); A.advance({ dataset: { id: p.id } }); };
 const paper = async (p, kind) => { toast('Making the file'); try { const M = await import('./paper.js'), st = C.storeOf(box.D, p.storeId) || {}, x = X(p), f = C.finalOf(box.D, p), i = box.D.ids[p.id] || {}, emp = C.employer(box.D, p.storeId), own = emp.owner || 'Vanki Reddy Madhusudhan Reddy', w = { name: p.name, title: p.title || '', job: C.jobOf(box.D, p), store: emp.store || st.name, address: emp.address, owner: own, biz: emp.name, joined: p.joined, left: p.left, exit: x, pan: i.pan, acct: i.acct, uan: i.uan, today: today(), how: f && f.how, ref: f && f.ref }; await download(fileName(kind === 'final' ? 'Final settlement' : 'Relieving letter', p.name) + '.pdf', kind === 'final' ? await M.settlement(f, w) : await M.relieving(w)); } catch (e) { console.warn(e); toast('The file could not be made. Try again.', true); } };
 A.finpdf = el => paper(C.staffOf(box.D, el.dataset.id), 'final');
 A.relieve = el => { const p = C.staffOf(box.D, el.dataset.id), f = C.finalOf(box.D, p); if (!p.joined) return toast('Add the joining date first. Open the person and tap Edit.', true); C.finalDone(f) ? paper(p, 'relieve') : confirm('The final pay is not marked as paid yet. Make the letter anyway?', 'Make it', () => paper(p, 'relieve')); };
@@ -98,7 +98,7 @@ A.markleft = el => {
 A.exitstay = el => { const p = C.staffOf(box.D, el.dataset.id); confirm(`${p.name} is staying? The notice is taken off.`, 'Yes, staying', () => save(async () => { await put('staff', p.id, { ...p, exit: null }); if (box.admin && !C.isSupport(p) && p.exit.how !== 'gone') await tell({ staffId: p.id }, 'Your notice is taken off', 'You are staying with us. Your notice period is no longer counted.', false, 'team-other'); }, 'Notice taken off').then(ok => ok && A.goback({ dataset: { v: 'exits' } }))); };
 // Someone who comes back: a final pay that was not given yet goes back into the salary list. A salary that was not given, because of the notice, stays so once its month is over.
 A.cameback = el => {
-  const p = C.staffOf(box.D, el.dataset.id), f = (box.D.final || {})[p.id], same = !!f && f.month === C.payMonth(box.D.cfg, today()), off = !!f && !f.paid && (same || !C.num(f.held)), miss = box.admin && !f && C.noticeMissed(box.D, p), k = miss ? C.num(C.finalPay(box.D, p, p.left).held) : off ? C.num(f.held) : 0;
+  const p = C.staffOf(box.D, el.dataset.id), f = (box.D.final || {})[p.id], same = !!f && f.month === payMonthOn(today(), p), off = !!f && !f.paid && (same || !C.num(f.held)), miss = box.admin && !f && C.noticeMissed(box.D, p), k = miss ? C.num(C.finalPay(box.D, p, p.left).held) : off ? C.num(f.held) : 0;
   const say = k ? ` Their salary of ${inr(k)} that was kept back counts again.` : off ? ' Their final pay was not given yet, so it goes back into the salary list.' : same ? ` ${monthName(f.month)} stays as it was settled in their final pay. Add the days they work after it as a bonus.` : f && !f.paid ? ` The salary of ${inr(f.held)} that was not given stays so. To give it, tap Work it out again in their final pay first.` : '';
   confirm(`Bring ${p.name} back to the staff list?${box.admin ? say : ''}${C.isSupport(p) ? '' : ' Make a new login for them after this.'}`, 'Bring back', () => save(async () => { await put('staff', p.id, { ...p, active: true, left: null, exit: null }); if (off && box.admin) await remove('final', p.id); }, 'Back on the list').then(ok => ok && go('person', { person: p.id })));
 };

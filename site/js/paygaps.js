@@ -4,14 +4,14 @@ import * as C from './core.js';
 import { box, needFrom } from './data.js';
 import { sheetOf } from './files.js';
 import { allStores, each, wide } from './storebar.js';
-import { V, A, ui, esc, inr, day, ic, oneStore, empty, today, team, payMonthSelect, spanText, monthName, plural, hint, paged, search, blanks, slipRows } from './ui.js';
+import { V, A, ui, esc, inr, day, ic, oneStore, empty, today, team, payMonthSelect, spanText, spanOf, listSpan, SUP, monthName, plural, hint, paged, search, blanks, slipRows } from './ui.js';
 
 const people = n => plural(n, 'person').replace('persons', 'people'), days = n => plural(n, 'day'), first = p => p.name.split(' ')[0];
 // ‘16 Dec’ and ‘94 days’ are not cut in two at the end of a line.
 const glue = t => t.replace(/ /g, '\u00a0'), say = L => C.spans(L).map(([a, b]) => (a === b ? glue(day(a)) : `${glue(day(a))} to ${glue(day(b))}`)).join(', ');
-const fixed = p => !!(p.shut && p.shut.rows);
-// Who has days that nobody reported, the most days first. A closed month has none: its list is fixed, whatever is reported now.
-const gaps = p => { if (fixed(p)) return { L: [], n: 0, sum: 0, whole: [], rest: 0 }; const b = blanks(p.rows, ui.sal), L = b.all.filter(x => x.days.length).sort((x, y) => y.days.length - x.days.length || y.sum - x.sum), n = C.sum(L.map(x => x.days.length)); return { L, n, sum: b.sum, whole: b.whole, rest: Math.max(0, C.sum(p.rows.map(r => (C.openPaid(r) ? 0 : C.num(r.unmarked)))) - n) }; };
+const fixed = p => !!(p.shut && p.shut.rows), half = p => fixed(p) && !!p.shut.open;
+// Who has days that nobody reported, the most days first. A closed month has none: its list is fixed, whatever is reported now. Housekeeping and security can still be open in it, because their month ends later.
+const gaps = p => { const R = fixed(p) ? p.rows.filter(r => r.live) : p.rows; if (!R.length) return { L: [], n: 0, sum: 0, whole: [], rest: 0 }; const b = blanks(R, ui.sal), L = b.all.filter(x => x.days.length).sort((x, y) => y.days.length - x.days.length || y.sum - x.sum), n = C.sum(L.map(x => x.days.length)); return { L, n, sum: b.sum, whole: b.whole, sup: b.sup, crew: b.crew, rest: Math.max(0, C.sum(R.map(r => (C.openPaid(r) ? 0 : C.num(r.unmarked)))) - n) }; };
 const kept = p => p.rows.filter(r => C.num(r.held)).sort((a, b) => b.held - a.held);
 
 /* ---------- the two small buttons on the Salary page ---------- */
@@ -39,28 +39,28 @@ document.addEventListener('click', e => { const s = e.target.closest && e.target
 /* ---------- the two pages ---------- */
 const page = (title, tip, body) => `<div class="wrap"><section class="top"><button class="link" data-do="nav" data-v="money">${ic('back')}Money</button><h1>${title}${hint(tip)}</h1><div class="g2" style="margin-top:14px">${wide(payMonthSelect())}</div>${body}</div>`;
 const total = (sum, text) => `<p style="margin-top:16px"><span class="big">${inr(sum)}</span></p><p class="lead">${text}</p>`;
-const shutNote = p => (fixed(p) ? `<p class="note" style="margin-top:14px"><b>${monthName(ui.sal)} is closed.</b> Its salary list is fixed. To change it, open the month again on the Salary page.</p>` : '');
+const shutNote = p => (fixed(p) ? `<p class="note" style="margin-top:14px"><b>${monthName(ui.sal)} is closed${half(p) ? ', but not for housekeeping and security' : ''}.</b> ${half(p) ? 'The salaries of everyone else are' : 'Its salary list is'} fixed. To change ${half(p) ? 'them' : 'it'}, open the month again on the Salary page.</p>` : '');
 // All stores: a line for each, and a tap opens the store.
 const every = (title, tip, f, text) => { const X = new Map(); let sum = 0; const list = each(s => { const x = f(sheetOf(s, ui.sal)); X.set(s.id, x); sum += x.sum; return { say: x.say, v: inr(x.sum), c: x.sum ? '' : 'mut' }; }); return page(title, tip, `${total(sum, text)}</section>${list}`); };
 
 /* the days that nobody reported */
-// The salary month of one person, Monday first. A day without a report stands out, and a tap says what the day was.
+// The salary month of one person, Monday first. For housekeeping and security it is the month of the calendar. A day without a report stands out, and a tap says what the day was.
 function calendar(s, miss) {
-  const sp = C.paySpan(box.D.cfg, ui.sal), t = today(), got = C.attendance(box.D, s.id, sp.from, sp.to, t).days, no = new Set(miss), lead = (C.toDate(sp.from).getDay() + 6) % 7;
+  const sp = spanOf(ui.sal, s), t = today(), got = C.attendance(box.D, s.id, sp.from, sp.to, t).days, no = new Set(miss), lead = (C.toDate(sp.from).getDay() + 6) % 7;
   return `<div class="gcal"><div class="lwd" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="gcd">${'<i></i>'.repeat(lead)}${C.datesIn(sp).map((d, i) => { const k = no.has(d) ? 'NR' : got[d] || '', n = Number(d.slice(8)), text = `<small>${!i || n === 1 ? day(d) : n}</small><b>${k || '·'}</b>`; return k ? `<button data-do="attday" data-id="${esc(s.id)}" data-d="${d}" class="${k}" aria-label="${day(d)}: ${k === 'NR' ? 'not reported' : C.MARK_SAY[k] || k}">${text}</button>` : `<span>${text}</span>`; }).join('')}</div></div>`;
 }
 const NR = 'A day that is not in Zepto’s report, not in the uploaded roster and not marked by hand. Nothing is paid for it and nothing is cut. As soon as it is reported, the salary follows by itself.';
 A.nrfind = el => { ui.nrq = el.value; };
 V.noreport = () => {
   if (!box.admin) return V.money(); const T = 'Days not reported';
-  if (allStores()) return every(T, NR, p => { const g = gaps(p); return { sum: g.sum, say: fixed(p) ? 'Closed, the list is fixed' : g.n ? `${days(g.n)}, ${people(g.L.length)}` : 'Every day is reported' }; }, 'not paid in all stores until these days are reported');
+  if (allStores()) return every(T, NR, p => { const g = gaps(p); return { sum: g.sum, say: fixed(p) && !half(p) ? 'Closed, the list is fixed' : g.n ? `${days(g.n)}, ${people(g.L.length)}` : 'Every day is reported' }; }, 'not paid in all stores until these days are reported');
   const s = oneStore(); if (!s) return V.today(); const p = sheetOf(s, ui.sal), g = gaps(p), row = new Map(p.rows.map(r => [r.id, r]));
-  if (!g.L.length) return page(T, NR, `${shutNote(p)}</section>${fixed(p) ? '' : `<section class="sec">${empty('Every day is reported', `Nothing waits for a report in ${spanText(ui.sal)}.`)}</section>`}`);
+  if (!g.L.length) return page(T, NR, `${shutNote(p)}</section>${fixed(p) && !half(p) ? '' : `<section class="sec">${empty('Every day is reported', `Nothing waits for a report in ${half(p) ? spanText(ui.sal, SUP) : listSpan(ui.sal, p.rows)}.`)}</section>`}`);
   const q = (ui.nrq || '').trim().toLowerCase(), P = paged('noreport', g.L.filter(x => x.name.toLowerCase().includes(q)), `${s.id}${ui.sal}${q}`);
   return page(T, NR, `${total(g.sum, `not paid until these days are reported. ${glue(days(g.n))}, ${glue(people(g.L.length))}.`)}
-  <div class="acts" style="margin-top:14px"><button class="btn main" data-do="nav" data-v="attup">${ic('up')}Upload Zepto’s report</button><button class="btn line all" data-do="salmarks">Open attendance</button></div>
-  ${g.whole.length ? `<p class="note" style="margin-top:14px"><b class="watch">No report for most people on ${days(g.whole.length)}:</b> ${say(g.whole)}. One upload of Zepto’s report fills them in.</p>` : ''}${g.rest ? `<p class="mut sm" style="margin-top:12px">The salary list has ${days(g.rest)} more. Nothing waits for them: their salary is kept back, settled, not set yet, or paid by Zepto.</p>` : ''}</section>
-  <section class="sec"><h2>${people(g.L.length)}${hint('The most days first. Tap a person to see the whole month, then tap a day marked NR to say what it was: full day, half day, absent, leave or weekly off.')}</h2>${g.L.length > 8 ? search('nrfind', 'nrfind', ui.nrq, 'Search a name') : ''}<div class="list people" data-list="noreport">${P.rows.map(x => { const w = C.staffOf(box.D, x.id), r = row.get(x.id); return `<details class="gp" data-k="nr${esc(x.id)}"><summary><span class="gpw"><span class="row"><span><b>${esc(x.name)}</b><small class="mut">${team(r.team)}${C.TEAM_ONE[r.team] || ''}</small><small>${say(x.days)}</small></span><span class="r"><b>${inr(x.sum)}</b><small class="watch b">${days(x.days.length)}</small></span></span></span></summary>${calendar(w, x.days)}<p class="mut sm" style="margin:10px 0 0">Tap a day marked NR to say what it was.${r.day ? ` One day is ₹${C.dayRs(r.day)}.` : ''}${w.joined && w.joined > C.paySpan(box.D.cfg, ui.sal).from ? ` ${esc(first(w))} joined on ${day(w.joined)}.` : ''}</p><div class="acts"><button class="btn" data-do="person" data-id="${esc(x.id)}">Open ${esc(first(w))}</button></div></details>`; }).join('') || `<div>${empty('Nobody found', 'Try another name.')}</div>`}</div>${P.nav}</section>`);
+  ${shutNote(p)}<div class="acts" style="margin-top:14px">${g.crew ? `<button class="btn main" data-do="nav" data-v="attup">${ic('up')}Upload Zepto’s report</button><button class="btn line all" data-do="salmarks">Open attendance</button>` : ''}${g.sup ? '<button class="btn line all" data-do="supmarks">Open housekeeping and security</button>' : ''}</div>
+  ${g.whole.length ? `<p class="note" style="margin-top:14px"><b class="watch">No report for most people on ${days(g.whole.length)}:</b> ${say(g.whole)}. ${g.crew ? 'One upload of Zepto’s report fills them in' : 'Mark them on the page of housekeeping and security'}.</p>` : ''}${g.rest ? `<p class="mut sm" style="margin-top:12px">The salary list has ${days(g.rest)} more. Nothing waits for them: their salary is kept back, settled, not set yet, or paid by Zepto.</p>` : ''}</section>
+  <section class="sec"><h2>${people(g.L.length)}${hint('The most days first. Tap a person to see the whole month, then tap a day marked NR to say what it was: full day, half day, absent, leave or weekly off.')}</h2>${g.L.length > 8 ? search('nrfind', 'nrfind', ui.nrq, 'Search a name') : ''}<div class="list people" data-list="noreport">${P.rows.map(x => { const w = C.staffOf(box.D, x.id), r = row.get(x.id); return `<details class="gp" data-k="nr${esc(x.id)}"><summary><span class="gpw"><span class="row"><span><b>${esc(x.name)}</b><small class="mut">${team(r.team)}${C.TEAM_ONE[r.team] || ''}</small><small>${say(x.days)}</small></span><span class="r"><b>${inr(x.sum)}</b><small class="watch b">${days(x.days.length)}</small></span></span></span></summary>${calendar(w, x.days)}<p class="mut sm" style="margin:10px 0 0">Tap a day marked NR to say what it was.${r.day ? ` One day is ₹${C.dayRs(r.day)}.` : ''}${w.joined && w.joined > spanOf(ui.sal, w).from ? ` ${esc(first(w))} joined on ${day(w.joined)}.` : ''}</p><div class="acts"><button class="btn" data-do="person" data-id="${esc(x.id)}">Open ${esc(first(w))}</button></div></details>`; }).join('') || `<div>${empty('Nobody found', 'Try another name.')}</div>`}</div>${P.nav}</section>`);
 };
 
 /* who gets no salary, because the notice was not served */
@@ -70,7 +70,7 @@ V.nonotice = () => {
   if (!box.admin) return V.money(); const T = 'Notice not served';
   if (allStores()) return every(T, NN(), p => { const K = kept(p); return { sum: C.num(p.held), say: K.length ? people(K.length) : 'Nobody' }; }, 'kept back in all stores');
   const s = oneStore(); if (!s) return V.today(); const p = sheetOf(s, ui.sal), K = kept(p);
-  if (!K.length) return page(T, NN(), `</section><section class="sec">${empty('No salary is kept back', `Nobody left without serving the notice in ${spanText(ui.sal)}.`)}</section>`);
+  if (!K.length) return page(T, NN(), `</section><section class="sec">${empty('No salary is kept back', `Nobody left without serving the notice in ${listSpan(ui.sal, p.rows)}.`)}</section>`);
   const done = r => !!r.final, wait = K.filter(r => !done(r)).length, q = (ui.nnq || '').trim().toLowerCase(), P = paged('nonotice', K.filter(r => r.name.toLowerCase().includes(q)), `${s.id}${ui.sal}${q}`);
   return page(T, NN(), `${total(p.held, `no salary for ${people(K.length)}, because the notice was not served.${wait ? ` <b class="watch">${wait} to settle.</b>` : ' <b class="good">All settled.</b>'}`)}${shutNote(p)}</section>
   <section class="sec"><h2>${people(K.length)}</h2>${K.length > 8 ? search('nnfind', 'nnfind', ui.nnq, 'Search a name') : ''}<div class="list people" data-list="nonotice">${P.rows.map(r => {
