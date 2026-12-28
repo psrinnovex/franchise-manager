@@ -24,6 +24,8 @@ export function grid(P, y, { cols, rows, foot, size = 8.5, marks, head, tight, s
 }
 export function figures(d, y, list) { const W = d.internal.pageSize.getWidth() - 24, w = W / list.length; list.forEach(([v, l], i) => { d.setFillColor(...SOFT); d.roundedRect(12 + i * w, y, w - 3, 18, 2, 2, 'F'); say(d, v, 16 + i * w, y + 8.5, { size: 14, bold: true }); say(d, l, 16 + i * w, y + 14, { size: 8, color: MUT }); }); return y + 25; }
 export const words = (d, t, y, o = {}) => { say(d, t, 12, y, { size: 9, color: MUT, max: d.internal.pageSize.getWidth() - 24, ...o }); return y + 5; };
+// Lines of text under a table, each as long as it needs, on a new page when there is no more room.
+export function notes(d, y, head, L) { const W = d.internal.pageSize.getWidth() - 24, H = d.internal.pageSize.getHeight() - 13; for (const t of L) { d.setFont('Anek', 'normal'); d.setFontSize(9); for (const l of d.splitTextToSize(plain(t), W)) { if (y > H) { d.addPage(); y = pageHead(d, ...head) + 2; } say(d, l, 12, y, { size: 9, color: MUT }); y += 4.4; } y += 1.4; } return y; }
 
 /* One page for each person, with every line of the wage slip in Form V of the Code on Wages (Central) Rules, 2026.
    `rows` are salary rows, `who` gives the rest: {emp: {name, owner, store, address}, month, issued, code, parent, joined, pan, acct, bank, uan, esi, pays, paid, left, final}. */

@@ -58,7 +58,7 @@
 
 /* money */
 .lflow{display:grid;gap:12px;margin-top:14px}.lflow+.lflow{border-top:1px solid var(--line);padding-top:14px}.lflow .row{align-items:baseline;font-size:16.5px}.lflow .row>:last-child{white-space:nowrap;text-align:right}.lflow .bar{height:8px;margin-top:5px}.lflow .tot{border-top:1px solid var(--line);padding-top:12px;font-size:19px}.look1 .bar,.look1 .bar i{border-radius:4px}.look1 .card>.head{align-items:baseline;margin-bottom:4px}
-.look1 .card>.note{margin:10px 0}.look1 .acc .list{margin-top:0}
+.look1 .card>.note{margin:10px 0}.look1 .acc .list{margin-top:0}.look1 .acc .lmen{padding:0}
 
 /* wider screens */
 @media(min-width:620px){
