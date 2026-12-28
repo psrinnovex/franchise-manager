@@ -1,4 +1,4 @@
-// A day without a mark is not paid. For checks about something else: a copy of the examples in which everyone with a monthly salary is present on each day from..to that says nothing yet.
+// For checks about something else than days that nobody reported: a copy of the examples in which everyone with a monthly salary is present on each day from..to that says nothing yet.
 import * as C from '../app/js/core.js';
 export const present = (D, from, to) => {
   const days = [...D.days];

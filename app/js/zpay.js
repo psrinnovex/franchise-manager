@@ -4,7 +4,7 @@
    The files of the app are public, so no real amount is ever written in the code, also not as a first value of the form.
 
    Zepto's side follows the marks of the salary list, so both sides are about the same days:
-   - A month is the whole amount. A day is the amount ÷ the days of that month. Days worked and weekly offs count, half a day is half, an absence and a day without a mark are nothing.
+   - A month is the whole amount. A day is the amount ÷ the days of that month. Days worked and weekly offs count, half a day is half, an absence is nothing. A day that is not reported yet is a normal day here too, as it is in the salary, until the report says something else.
    - The attendance bonus is lost with one absence. Part of a month has its part of it.
    - Zepto's report has nothing to pay for a day of leave, so leave is a day away for Zepto, also when we pay it. The owner can say that Zepto pays it too.
    - Someone on Zepto's payroll is paid by Zepto directly: nothing comes to us for those days, and their prizes are still our cost.
@@ -37,7 +37,7 @@ export function fromZepto(D, s, span, asOf, since) {
   const out = { rate: ((L.filter(v => (v.from || '') <= (to < from ? end0 : to)).pop() || {}).r || {})[s.team] || null, base: 0, att: 0, lost: 0, give: 0, paid: 0, away: 0, off: 0, dim, from, to }; if (from > to || !L.length) return out;
   const { days } = C.attendance(D, s.id, from, to); let bonus = 0, i = -1;
   for (const d of datesIn({ from, to })) {
-    while (i + 1 < L.length && (L[i + 1].from || '') <= d) i++; const v = L[i], q = v && v.r[s.team], a = days[d]; if (!q || !a) continue;
+    while (i + 1 < L.length && (L[i + 1].from || '') <= d) i++; const v = L[i], q = v && v.r[s.team], a = days[d]; if (!q) continue;
     const gone = a === 'A' || a === 'U' || (a === 'L' && !v.leave), n = gone ? 0 : a === 'H' ? 0.5 : 1; if (gone) { out.away++; if (a === 'L') out.off++; }
     out.paid += n; out.base += (num(q.pay) / dim) * n; bonus += num(q.att) / dim;
   }
