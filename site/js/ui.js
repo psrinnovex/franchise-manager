@@ -72,8 +72,11 @@ export const payDaysText = m => (box.D.cfg.divisor !== 'month' ? String(box.D.cf
 // The days that wait for the muster payable, with the way to fill them in. Empty when there are none.
 export const noPayText = (id, m, link = true) => { const L = C.noPayable(box.D, id, C.paySpan(box.D.cfg, m)); return L.length ? `<p class="note" style="margin-top:14px"><b class="watch">No muster payable for ${plural(L.length, 'day')}:</b> ${C.spans(L).slice(0, 4).map(([a, b]) => (a === b ? day(a) : `${day(a)} to ${day(b)}`)).join(', ')}. Until you upload Zepto’s report for them again, they follow Zepto’s status: present is a full day, HD is half a day.${link ? ' <button class="link" data-do="nav" data-v="attup">Upload it now</button>' : ''}</p>` : ''; };
 // The lines of a payslip on a screen. The base salary that was fixed stands first and is never added, so it is set apart from the days below it.
-export const lineRows = (L, red) => L.map(([k, v, note, fixed]) => `<tr${fixed ? ' class="fixb"' : ''}><td>${esc(k)}${note ? `<small class="why">${esc(note)}</small>` : ''}</td><td class="n${red && v < 0 ? ' fix' : ''}">${inr(v)}</td></tr>`).join('');
+export const lineRows = (L, red) => L.map(([k, v, note, fixed]) => `<tr${fixed ? ` class="${typeof v === 'string' ? 'dayb' : 'fixb'}"` : ''}><td>${esc(k)}${note ? `<small class="why">${esc(note)}</small>` : ''}</td><td class="n${red && v < 0 ? ' fix' : ''}">${typeof v === 'string' ? esc(v) : inr(v)}</td></tr>`).join('');
 export const slipRows = (r, red) => lineRows(C.slipView(r), red);
+// '14.5 paid days', for a person in a salary list. For someone whom Zepto pays it is the days they worked.
+export const paidDaysText = r => (n => (r.zepto === 1 ? `${n} ${n === 1 ? 'day' : 'days'} worked` : `<b>${n} paid ${n === 1 ? 'day' : 'days'}</b>`))(r.zepto === 1 ? r.at.P + r.at.H / 2 : C.paidDays(r));
+export const offText = 'A weekly off is paid like a day at work, also one that only the roster has.';
 /* Who has days that nobody reported in a salary list, and what waits for a report of them: nothing is paid for these days. Days on which most people have no mark are named once: Zepto's report of those days is not in yet. */
 export const blanks = (rows, m) => {
   const { from, to } = C.paySpan(box.D.cfg, m), t = today(), L = C.noMarks(box.D, rows, { from, to: to < t ? to : t }), n = {}; for (const x of L) for (const d of x.days) n[d] = (n[d] || 0) + 1;

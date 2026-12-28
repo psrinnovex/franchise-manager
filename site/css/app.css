@@ -141,7 +141,7 @@ th,td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);text-align:left
 th{font-weight:600;color:var(--mut);font-size:15px}
 td.n,th.n{text-align:right;padding-right:0;padding-left:10px;white-space:nowrap}
 /* The base salary that was fixed: only to know, never added to the lines below it. */
-tr.fixb td,.row.fixb{color:var(--mut)}tr.fixb td{border-bottom-width:2px}.row.fixb{border-bottom:2px solid var(--line);padding-bottom:10px}.why{display:block;color:var(--mut);font-size:14.5px;font-weight:400;line-height:1.35}
+tr.fixb td,.row.fixb{color:var(--mut)}tr.fixb td,tr.dayb td{border-bottom-width:2px}tr.fixb:has(+.dayb) td{border-bottom-width:1px}tr.dayb td{font-weight:700}.row.fixb{border-bottom:2px solid var(--line);padding-bottom:10px}.why{display:block;color:var(--mut);font-size:14.5px;font-weight:400;line-height:1.35}
 tfoot td{font-weight:700;border-bottom:0}
 .cal td,.cal th{padding:0;text-align:center;border:1px solid var(--bg);height:34px;min-width:27px;font-size:14px;font-weight:600}
 .cal .name{position:sticky;left:0;background:var(--bg);text-align:left;min-width:128px;padding-right:8px;font-weight:600;font-size:15px;z-index:1;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
