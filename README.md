@@ -226,7 +226,8 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 ## How the Excel files look
 
 - `sheet.js` writes every Excel file, and `fit.js` measures the words first, in the letters of Excel: a column is as wide as what is in it, and long text goes on in a second line. The width in `T(name, width, kind)` is only a wish, kept by columns that are empty.
-- The files are mostly opened on a phone, which shows about 56 units of width. So at most 46 stand still at the left, and the heading and the notes stay above those columns, never across the line beside them. Row 4 always has the names of the columns.
+- The files are mostly opened on a phone. At 100% it shows only about 29 units of width, and about 60 at half the size (measured on an owner's phone, 29 December 2026). So at most 22 stand still at the left: with more, nothing else can be seen beside them. The names there go on in a second line when they are long, and when that is not enough one column less stands still.
+- The heading and the notes are one box across the sheet, as wide as a screen at half the size, never squeezed over the first column. Everything above row 5 stands still, so each line saved there is a line more of the list. Row 4 always has the names of the columns.
 - Put first what a person needs first. Bank transfers starts with name, account number, IFSC and amount.
 - `test/fit.test.mjs` checks this.
 
