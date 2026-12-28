@@ -35,6 +35,8 @@ ok('Zepto pays the incharge directly: nothing comes to us and nothing is due', (
   ok('saved again without a change: nothing new is kept', Z.newRates(v, { ...RATES, packer: { pay: 21000, att: 700 } }, false, '2027-01-01'), v);
   ok('a correction without a date holds from the beginning', (w => [w.from, w.hist.length, w.r.packer.pay])(Z.newRates(v, RATES, false, '')), ['', 0, 18000]);
   ok('a second change on the same day replaces the first', (w => [w.from, w.hist.length, w.r.packer.pay])(Z.newRates(v, { ...RATES, packer: { pay: 22000, att: 0 } }, false, '2026-12-06')), ['2026-12-06', 1, 22000]);
+  const turned = m => ({ leave: m.leave, r: Object.fromEntries(Object.entries(m.r).reverse().map(([t, x]) => [t, { att: x.att, pay: x.pay }])) });
+  ok('the same amounts in another order are the same', [Z.sameRates(man, turned(man)), Z.sameRates(man, { ...turned(man), leave: true }), Z.sameRates(man, v)], [true, false, false]);
   ok('empty and zero rates are not kept', Object.keys(Z.newRates(null, { packer: { pay: 100, att: null }, si: { pay: 0, att: 500 }, guard: {} }, false, '').r), ['packer']); }
 ok('no rates: said so', (x => [x.on, x.give])(save(D([P('a', 'packer')], { a: full }, { a: { amount: 17500 } }, { money: {} }))), [false, 0]);
 

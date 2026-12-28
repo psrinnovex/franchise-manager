@@ -20,10 +20,12 @@ export const versions = man => (man && man.r ? [...(man.hist || []), { from: man
 export const ratesAt = (D, storeId, date) => versions(manOf(D, storeId)).filter(v => (v.from || '') <= date).pop() || null;
 export const rateFor = (D, storeId, team, date) => (v => (v && v.r[team]) || null)(ratesAt(D, storeId, date));
 export const hasRates = (D, storeId) => versions(manOf(D, storeId)).some(v => Object.keys(v.r).length);
+// Are two versions the same amounts? The database keeps the parts in its own order, so they are put in one order first.
+export const sameRates = (a, b) => JSON.stringify([tidy(a.r), !!a.leave]) === JSON.stringify([tidy(b.r), !!b.leave]);
 // New rates from a day on. The days before it keep the old ones. Without a day a mistake is corrected from the beginning.
 export function newRates(old, r, leave, from) {
   const L = versions(old), next = { r: tidy(r), leave: !!leave }, last = L[L.length - 1]; if (!last) return { ...next, from: '', hist: [] };
-  const same = JSON.stringify([tidy(last.r), last.leave]) === JSON.stringify([next.r, next.leave]); if (same) return { ...next, from: last.from || '', hist: L.slice(0, -1) };
+  if (sameRates(last, next)) return { ...next, from: last.from || '', hist: L.slice(0, -1) };
   const hist = from ? L.filter(v => (v.from || '') < from) : []; return { ...next, from: hist.length ? from : '', hist };
 }
 
