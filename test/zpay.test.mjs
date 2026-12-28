@@ -17,7 +17,7 @@ for (const [team, pay, want] of [['putaway', 18000, 600], ['ret', 26000, -7400],
 { const r = one({ ...full, '2026-12-01': 'A' }); ok('one absence: 600 for the day and the bonus of 600 are gone, and we do not pay that day or half of the 1,000', [r.z.base, r.z.att, r.z.lost, r.give, r.cost], [17400, 0, 600, 17400, 17500 - 500 - 550]); }
 ok('weekly offs are paid', one({ ...full, '2026-11-29': 'O', '2026-12-06': 'O' }).give, 18600);
 { const r = one({ ...full, '2026-12-01': 'H' }); ok('half a day is half, and keeps the bonus', [r.z.base, r.z.att, r.z.paid], [17700, 600, 29.5]); }
-{ const x = { ...full }; delete x['2026-12-01']; const r = one(x); ok('a day without a mark is not paid, and takes only its part of the bonus', [r.z.base, r.z.att, r.z.lost], [17400, 580, 0]); }
+{ const x = { ...full }; delete x['2026-12-01']; const r = one(x); ok('a day that is not reported is a normal day on both sides', [r.z.base, r.z.att, r.z.lost, r.cost], [18000, 600, 0, 17500]); }
 { const x = { ...full, '2026-12-01': 'L' }, r = one(x), y = one(x, 'packer', 17500, {}, { money: { s1: { man: Z.newRates(null, RATES, true, '') } } }); ok('paid leave: we pay it, Zepto does not', [r.r.at.L, r.z.off, r.z.away, r.give, r.cost], [1, 1, 1, 17400, 17500]); ok('unless the owner says that Zepto pays it too', [y.give, y.cost, y.z.off], [18600, 17500, 0]); }
 { const r = one(run('2026-12-06', SP.to, 'P'), 'packer', 17500, { joined: '2026-12-06' }); ok('joined on the 6th: half of everything', num(r), [9300, 8750, 550]); }
 { const r = one(run(SP.from, '2026-12-05', 'P'), 'packer', 17500, { active: false, left: '2026-12-05' }); ok('left on the 5th: half of everything', num(r), [9300, 8750, 550]); }

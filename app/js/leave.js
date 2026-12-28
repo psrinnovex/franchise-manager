@@ -1,7 +1,7 @@
 // Leaving: the notice period of each person, the list of people who left, and their final pay.
 import * as C from './core.js';
 import { box, put, remove, needFrom } from './data.js';
-import { V, A, ui, esc, inr, n0, day, ic, stores, scope, empty, message, form, close, confirm, go, render, save, toast, today, seg, team, monthName, plural, opt, $, hint, paged, search, fileName, download } from './ui.js';
+import { V, A, ui, esc, inr, n0, day, ic, stores, scope, empty, message, form, close, confirm, go, render, save, toast, today, seg, team, monthName, plural, opt, $, hint, paged, search, fileName, download, slipRows } from './ui.js';
 import { tell } from './team.js';
 
 const DY = { day: 'numeric', month: 'short', year: 'numeric' }, full = d => day(d, DY), ppl = n => plural(n, 'person').replace('persons', 'people'), dys = n => plural(n, 'day');
@@ -43,7 +43,7 @@ V.leave = () => {
 /* ---------- final pay ---------- */
 const pick = p => (ui.fin && ui.fin.id === p.id ? ui.fin : (ui.fin = { id: p.id, cut: C.noSalaryRule(box.D) ? 'hold' : 'most', own: '', before: true, lieu: true }));
 const work = p => { const o = pick(p); return C.finalPay(box.D, p, p.left, { pay: o.cut === 'hold' ? 'none' : 'law', cut: o.cut === 'none' ? 0 : o.cut === 'own' ? C.num(o.own) : null, before: o.before, lieu: o.lieu }); };
-const lines = f => Object.keys(f.rows).sort().map(m => `<h3 class="h3s">${monthName(m)}</h3><table class="sm"><tbody>${C.slipLines(f.rows[m]).map(([a, b]) => `<tr><td>${esc(a)}</td><td class="n${b < 0 ? ' fix' : ''}">${inr(b)}</td></tr>`).join('')}<tr><td><b>${monthName(m)}, in all</b></td><td class="n"><b>${inr(f.rows[m].net)}</b></td></tr></tbody></table>`).join('') + (Object.values(f.rows).some(r => C.num(r.un)) ? '<p class="note"><b class="watch">Days with no mark are not paid.</b> If the person worked on them, mark those days in Attendance first.</p>' : '');
+const lines = f => Object.keys(f.rows).sort().map(m => `<h3 class="h3s">${monthName(m)}</h3><table class="sm"><tbody>${slipRows(f.rows[m], true)}<tr><td><b>${monthName(m)}, in all</b></td><td class="n"><b>${inr(f.rows[m].net)}</b></td></tr></tbody></table>`).join('') + (n => (n ? `<p class="note"><b class="watch">${dys(n)} not reported, and paid.</b> If the person did not come, mark those days absent in Attendance first.</p>` : ''))(C.sum(Object.values(f.rows).map(r => (C.num(r.unPay) && !C.num(r.held) ? r.unmarked : 0))));
 const amount = f => `<p style="margin-top:8px"><span class="big" style="font-size:44px">${inr(Math.max(0, f.net))}</span></p>`, back = (p, f) => (f.net < 0 ? `<p class="note"><b class="fix">${esc(first(p))} has ${inr(-f.net)} to give back.</b> It is an advance that the salary does not cover.</p>` : '');
 function finalCard(p, x) {
   const saved = C.finalOf(box.D, p), law = hint(`The Code on Wages says days that were worked must be paid within 2 working days of the last day, and that all cuts together can be at most half of the month’s pay. ${C.noSalaryRule(box.D) ? 'Your rule is stricter: without the notice, no salary is given. If someone complains, the labour office can ask you to pay it. You can choose another way for one person here, or for everyone in More, Rules, Salary.' : 'For notice not served, the app cuts one day of base pay for each day, inside that limit. Whatever is left can only be asked from the person separately.'} Ask your CA or a lawyer if you are not sure.`);
