@@ -62,10 +62,10 @@ A.page = el => { pg[el.dataset.id].n = Number(el.dataset.n); const y = $(`[data-
 export const empty = (t, s, btn = '') => `<div class="empty">${(a => (a ? `<img src="art/${a[1]}.webp" alt="">` : ''))(EMPTY.find(x => x[0].test(t)))}<b>${esc(t)}</b>${esc(s)}${btn ? `<div class="acts">${btn}</div>` : ''}</div>`;
 export const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
 export const storeSelect = (id, cur, act) => `<label class="f">Store<select class="in" id="${id}" data-ch="${act}">${stores().map(s => opt(s.id, s.name, cur)).join('')}</select></label>`;
+// What an absence takes, in words. The rule itself is ABSENT_CUT and ABSENT_FEW in core.js.
+export const absentText = `A day absent is not paid. The first ${C.ABSENT_FEW} in a salary month take ₹${C.ABSENT_CUT} each from the attendance bonus and nothing from the salary. From the ${C.ordinal(C.ABSENT_FEW + 1)} on, each one also takes one day of salary. Someone who joins during the month has the whole bonus too. A shift incharge has no attendance bonus, so the whole salary is base pay.`;
 // The rule for paid leave, in words.
-// What an absence takes from the attendance bonus, in words. The rule itself is ABSENT_CUT in core.js.
-export const bonusText = `The first ${C.ABSENT_FEW} days absent in a salary month also take ₹${C.ABSENT_CUT} each from the attendance bonus. Someone who joins during the month has the whole bonus too. A shift incharge has no attendance bonus, so the whole salary is base pay.`;
-export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
+export const leaveText = () => { const n = C.num(box.D.cfg.leaveMonth); return n > 0 ? `Everyone has ${plural(n, 'paid leave')} in each salary month. Someone new gets the first one after a month of work. One that is not used is kept for the months after. More leave than that is not paid.` : 'Leave is not paid.'; };
 // '21 Nov to 20 Dec 2026'
 // One day of salary is the base ÷ this: the real number of days from the 21st to the 20th, or a fixed number if an owner chose one.
 export const payDays = (m = C.payMonth(box.D.cfg, today())) => (box.D.cfg.divisor === 'month' ? C.datesIn(C.paySpan(box.D.cfg, m)).length : C.num(box.D.cfg.divisor) || 30);
