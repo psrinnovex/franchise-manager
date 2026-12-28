@@ -5,8 +5,9 @@ const WIDE = '233340505171682230305050253125395151515151515151515127275050504689
 const one = ch => { const i = ch.codePointAt(0) - 32; return i >= 0 && i < 95 ? Number(WIDE.slice(i * 2, i * 2 + 2)) : /\p{M}/u.test(ch) ? 0 : /[’‘·]/.test(ch) ? 26 : /[₹–−]/.test(ch) ? 51 : 62; };
 export const wide = (t, size = 11, bold = false) => ([...String(t)].reduce((a, ch) => a + one(ch), 0) / DIGIT) * (size / 11) * (bold ? 1.05 : 1);
 
-// What one screen of a phone shows, the most that may stand still at the left of it, the least that a heading needs, and the arrow of the filter.
-export const PHONE = 56, STILL = 46, LEAST = 24, ARROW = 2.8, PAD = 1.4;
+// What one screen of a phone shows at 100% (2.5 inches of it, measured on an owner's phone), the most of it that may stand still at the left, so that the other columns always have room to move, and the least that is left for a name there.
+// HEAD is how wide the heading above the table is: one screen of the same phone at half the size. ARROW is the arrow of the filter.
+export const PHONE = 29, STILL = 22, LEAST = 10, HEAD = 54, ARROW = 2.8, PAD = 1.4;
 
 // Words into lines that are no wider than `room`. A word that is wider is cut, as Excel does.
 export function wrap(t, room, size = 11, bold = false) {
@@ -41,11 +42,11 @@ export function measure(s, arrows) {
     const own = c.w || 12; if (c.t === 'mark') return own; const extra = PAD + (arrows(j) ? ARROW : 0), body = most[j] ? most[j] + PAD : 0, cap = Math.max(own, 30); let head = longWord(c.h, 11, true); for (let n; (n = wrap(c.h, head, 11, true).length) > 3 || (n > 2 && head + extra < own);) head += 0.5; head += extra;   // two lines for the name of a column when its wish allows that, never more than three
     if (LONG.includes(c.t) && body > cap) { wraps.push(j); return Math.max(head, cap); } return Math.max(head, body, form || !body ? own : c.t === 'no' ? 5 : 7);
   });
-  // On a phone, columns that stand still must leave room for the others, and the heading above them must not be cut by the line beside them.
-  const upTo = n => w.slice(0, n).reduce((a, b) => a + b, 0); let fx = Math.min(s.freeze ?? 1, s.cols.length - 1); while (fx > 0 && upTo(fx) > STILL) fx--;
-  if (fx > 0 && !form && upTo(fx) < LEAST) { if (LONG.includes(s.cols[fx - 1].t)) w[fx - 1] += LEAST - upTo(fx); else fx = 0; }
-  // A little wider when that saves the heading a line.
-  const high = more => block(s.title, upTo(fx) - PAD + more, 16, true).length * 1.6 + block(s.sub, upTo(fx) - PAD + more).length; if (fx && !form && LONG.includes(s.cols[fx - 1].t)) { const more = [1, 2, 3].find(n => upTo(fx) + n <= STILL && high(n) < high(0)); if (more) w[fx - 1] += more; }
-  let span = fx; if (!fx) { span = 1; while (span < w.length && upTo(span + 1) <= PHONE - 2) span++; }
-  return { w: w.map(v => Math.round(v * 100) / 100), wraps, fx, span, room: Math.min(upTo(span), PHONE - 2) - PAD };
+  // What stands still never fills the screen of a phone, or nothing else could be seen beside it. The widest column of words there is made narrower and long names go on in a second line. When that is not enough, one column less stands still. Numbers of rows alone say nothing.
+  const upTo = n => w.slice(0, n).reduce((a, b) => a + b, 0); let fx = Math.min(s.freeze ?? 1, s.cols.length - 1);
+  while (fx > 0 && upTo(fx) > STILL) { const j = w.reduce((a, v, i) => (i < fx && LONG.includes(s.cols[i].t) && (a < 0 || v > w[a]) ? i : a), -1), left = j < 0 ? 0 : w[j] - upTo(fx) + STILL; if (left < Math.max(LEAST, j < 0 ? 0 : longWord(s.cols[j].h, 11, true) + PAD + (arrows(j) ? ARROW : 0))) { fx--; continue; } w[j] = left; if (!wraps.includes(j) && (form || most[j] + PAD > left)) wraps.push(j); break; }
+  if (s.cols.slice(0, fx).every(c => c.t === 'no' || c.t === 'int')) fx = 0;
+  // The heading goes across the sheet, over what stands still and over what moves, as wide as a screen and never only over the first column.
+  let span = 1; while (span < w.length && upTo(span) < HEAD) span++;
+  return { w: w.map(v => Math.round(v * 100) / 100), wraps, fx, span, room: Math.min(upTo(span), HEAD) - PAD };
 }
