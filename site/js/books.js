@@ -30,7 +30,9 @@ export const listOf = (D, storeId, m, today) => C.shutList(D, storeId, m, today)
    The part of that list which was earned in the month before is not in it. `sup` is for housekeeping and security, all of it in the list of this month. */
 export function earned(D, p, today) {
   const { cfg } = D, id = p.st.id, m = p.month, sp = paySpan(cfg, m), open = p.current && !p.bill, part = !p.bill && p.begin > `${m}-01`, upto = open ? p.asOf : p.current ? today : null, since = part ? p.begin : undefined, short = !!upto && upto <= sp.to;
-  const L = !part && !(open && short) ? listOf(D, id, m, upto || today) : C.payroll(D, id, m, upto, since, undefined, true), q = supOf(D, m, L), sup = { ...q, from: part ? p.begin : q.from, to: upto && upto < q.to ? upto : q.to }, list = num(L.cost) - sup.sum;
+  // A store that starts part way through the month: only the days from then on (`from`), also for someone who left, whose final pay has the days before it too. When it starts after the 20th, nothing of it is in the list of this month.
+  const from = span => C.payroll(D, id, m, upto, since, span).rows, L = part ? { rows: [...(since > sp.to ? [] : from(sp).filter(r => !isSup(D, r))), ...from(C.monthRange(m)).filter(r => isSup(D, r))] } : open && short ? C.payroll(D, id, m, upto, since, undefined, true) : listOf(D, id, m, upto || today);
+  const q = supOf(D, m, L), sup = { ...q, from: part ? p.begin : q.from, to: upto && upto < q.to ? upto : q.to }, list = (part ? sum(L.rows.map(r => num(r.cost))) : num(L.cost)) - sup.sum;
   const old = part || !payEnd(cfg) ? 0 : Math.min(list, owed(D, id, addMonths(m, -1)).sum), last = owed(D, id, m, upto, since);
   return { list: list + sup.sum, last, sup, first: { from: part ? p.begin : old || !payEnd(cfg) ? `${m}-01` : sp.from, to: short ? upto : sp.to, by: payDate(cfg, m), sum: list - old }, sum: list - old + last.sum + sup.sum };
 }

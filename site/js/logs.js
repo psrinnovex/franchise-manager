@@ -88,7 +88,7 @@ const RS = { check: ['To check', 'watch'], ok: ['Checked', 'good'], own: ['Saved
 function allReports() {
   const f = L.r, [a, b] = span(f), out = []; for (let m = C.monthOf(a); f.when !== 'all' && m <= C.monthOf(b); m = C.addMonths(m, 1)) needMonth(m);
   for (const s of scope()) {
-    const D = box.D.days.filter(d => d.storeId === s.id && d.date >= a && d.date <= b), first = s.since || box.D.days.filter(d => d.storeId === s.id).map(d => d.date).sort()[0] || today(), from = f.when === 'all' ? first : a < first ? first : a;
+    const D = box.D.days.filter(d => d.storeId === s.id && d.date >= a && d.date <= b), first = C.startsOn(box.D, s) || box.D.days.filter(d => d.storeId === s.id).map(d => d.date).sort()[0] || today(), from = f.when === 'all' ? first : a < first ? first : a;
     // The store report of each day, from the first one on.
     const one = D.filter(y => (C.storeRep(box.D, s.id, y.date) || {}).done).map(y => y.date), old = box.D.days.filter(y => y.storeId === s.id && y.date < from && (y.shifts || {})[C.STORE]).length, start = old ? from : one.sort()[0];
     if (start) for (let d = b; d >= start; d = C.addDays(d, -1)) { if (!C.dayReady(d, now())) continue; const rec = D.find(y => y.date === d) || {}, sh = (rec.shifts || {})[C.STORE], done = sh && sh.done, by = sh && sh.by; out.push({ s, date: d, end: C.toDate(C.addDays(d, 1)), t: done ? C.dayOf(box.D, s, rec) : null, by: by && by.k !== 'o' ? by.name : done ? 'Owner' : '', proof: ((rec.proof || {})[C.STORE] || []).length, at: done || 0, st: done ? (sh.ok || !by || by.k === 'o' ? (by && by.k !== 'o' ? 'ok' : 'own') : 'check') : 'none' }); }
