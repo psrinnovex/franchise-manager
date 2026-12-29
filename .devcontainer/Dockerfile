@@ -1,6 +1,7 @@
 # The cloud coding environment for Franchise Manager (GitHub Codespaces, VS Code Dev Containers).
 # Ubuntu 24.04 gives PostgreSQL 16 at /usr/lib/postgresql/16/bin and Python 3.12, which online/db/up.sh
-# and the checks in test/ expect. Node 20 comes from the node feature in devcontainer.json.
+# and the checks in test/ expect. Node 22 comes from the node feature in devcontainer.json:
+# @supabase/supabase-js 2.109 needs the WebSocket that Node 22 has by itself; on Node 20 test/gate.mjs stops with "Node.js 20 detected without native WebSocket support".
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
 ARG POSTGREST_VERSION=12.2.12

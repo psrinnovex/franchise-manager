@@ -18,7 +18,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 `.devcontainer/` is the machine this repository is worked on in: a GitHub Codespace (the repository's Code button, Codespaces, Create codespace on main), or VS Code with "Reopen in Container". It is built from `.devcontainer/Dockerfile`, and `.devcontainer/setup.sh` runs once when the machine is made.
 
-It has Node 20, Python 3.12 with the packages of `test/requirements.txt`, PostgreSQL 16, PostgREST at `online/postgrest`, Google Chrome at `/usr/bin/google-chrome`, Playwright's chromium in `/opt/pw-browsers`, `pdftotext`, the fonts the paper checks draw with, and the Android packages `android/build.sh` needs.
+It has Node 22 (the `@supabase/supabase-js` of the checks needs its own WebSocket), Python 3.12 with the packages of `test/requirements.txt`, PostgreSQL 16, PostgREST at `online/postgrest`, Google Chrome at `/usr/bin/google-chrome`, Playwright's chromium in `/opt/pw-browsers`, `pdftotext`, the fonts the paper checks draw with, and the Android packages `android/build.sh` needs.
 
 It runs as root, because `online/db/up.sh` starts the database with `su postgres`. `/home/claude` is a link to the checkout: the checks name that path.
 
