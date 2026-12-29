@@ -1119,6 +1119,8 @@ export const lastBill = (D, storeId, before) => Object.values(D.bills || {}).fil
 export const bizOf = (D, storeId) => { const s = storeOf(D, storeId), k = Object.keys(D.biz || {}), id = s && s.biz && (D.biz || {})[s.biz] ? s.biz : k.length === 1 ? k[0] : null; return id ? { ...D.biz[id], id } : null; };
 export const billGst = (D, storeId, net) => { const b = bizOf(D, storeId) || {}; return gstOf(net, { rate: num(b.rate) || 18, from: b.gstin, to: (b.buyer || {}).gstin }); };
 export const invoiceFor = (D, storeId, month) => Object.entries(D.invoices || {}).map(([id, v]) => ({ ...v, id })).find(v => v.storeId === storeId && v.month === month && !v.void) || null;
+// The day from which a store is counted: "Reports start from", or an earlier day that has a store report by now. So the days before it count by themselves once their reports are added later.
+export const startsOn = (D, st) => (st.since ? D.days.reduce((a, d) => (d.storeId === st.id && d.date < a && Object.values(d.shifts || {}).some(sh => sh && sh.done) ? d.date : a), st.since) : '');
 export function profit(D, storeId, month, today) {
   const st = storeOf(D, storeId), dim = daysIn(month), { from, to } = monthRange(month);
   const list = eachShift(D, storeId, from, to).filter(x => x.sh.done);
@@ -1128,8 +1130,8 @@ export function profit(D, storeId, month, today) {
   const current = month === monthOf(today);
   const asOf = current ? lastDay || today : to;
   // Zepto's own bill, once it is uploaded, is the real income. It is for the whole month, so every cost of that month comes off it whole, also when the store was added to this app later or the last report is not in yet.
-  // Without a bill, a store that starts part way through a month is counted from its first day here, not from the 1st.
-  const bill = billOf(D, storeId, month), begin = !bill && st.since && st.since > from && st.since <= to ? st.since : from;
+  // Without a bill, a store that starts part way through a month is counted from its first day here, not from the 1st. Salaries, losses and costs all count from that same day.
+  const bill = billOf(D, storeId, month), start = startsOn(D, st), begin = !bill && start > from && start <= to ? start : from;
   const frac = bill ? 1 : current && !lastDay ? 0 : clamp((diffDays(begin, asOf) + 1) / dim, 0, 1);
   let orders = 0, sales = 0, loss = 0, penalty = 0, cancelled = 0;
   for (const x of SD) { orders += num(x.orders); sales += num(x.sales); penalty += num(x.penalty); cancelled += num(x.cancelled); }
