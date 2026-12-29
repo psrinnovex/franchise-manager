@@ -1,0 +1,149 @@
+/* The movements of the two characters (buddy.js). Arms: --la and --lb are the upper and lower part of the left arm, --ra and --rb of the right one, in degrees.
+   0 hangs straight down. On the left a plus goes outward, on the right a minus. */
+.pal { --la: 16deg; --lb: -12deg; --ra: -16deg; --rb: 12deg; --ex: 0px; --ey: 0px; --tilt: 0deg; display: block; width: 100%; height: 100%; overflow: visible; }
+.pal path:not([fill]) { fill: none; }
+.pal .arm { transform: rotate(var(--la)); transition: transform .32s cubic-bezier(.3, 1.4, .5, 1); }
+.pal .arm.r { transform: rotate(var(--ra)); }
+.pal .fore { transform: rotate(var(--lb)); transition: transform .32s cubic-bezier(.3, 1.4, .5, 1); }
+.pal .arm.r .fore { transform: rotate(var(--rb)); }
+.pal .iris { transform: translate(var(--ex), var(--ey)); transition: transform .18s ease-out; }
+.pal .head { transform: rotate(var(--tilt)); transition: transform .3s ease-out; }
+.pal .brow { transition: transform .2s; }
+.pal .mo, .pal .shut, .pal .thumb, .pal .cover, .pal .gift { display: none; }
+.pal .mo.smile { display: block; }
+.pal .shades { transform: translateY(-50px) scale(.92); transition: transform .45s cubic-bezier(.3, 1.3, .5, 1); }
+.pal.blink .eye { transform: scaleY(.08); }
+
+/* always a little alive */
+.pal .body { animation: pal-breathe 3s ease-in-out infinite; }
+.pal .all { animation: pal-sway 4.200s ease-in-out infinite; }
+.pal .tail.l, .pal .tail.r { animation: pal-tail 2.600s ease-in-out infinite; }
+.pal .tail.r { animation-direction: reverse; }
+.pal .bop { animation: pal-bop 1.700s ease-in-out infinite; }
+.pal .ring { animation: pal-ring 1.900s ease-in-out infinite; }
+.pal .tw { transform-box: fill-box; transform-origin: center; animation: pal-tw 2.400s ease-in-out infinite; }
+@keyframes pal-breathe { 50% { transform: scale(1.015, 1.03); } }
+@keyframes pal-sway { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
+@keyframes pal-tail { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+@keyframes pal-bop { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(-1px); } }
+@keyframes pal-ring { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes pal-tw { 0%, 100% { transform: scale(.4); opacity: .35; } 50% { transform: scale(1.250); opacity: 1; } }
+
+/* holds the gift */
+.pal.a-hold { --la: 34deg; --lb: -74deg; --ra: -34deg; --rb: 74deg; }
+.pal.a-hold .gift, .pal.a-pop .gift { display: block; }
+.pal.a-hold .mo.smile, .pal.a-pop .mo.smile { display: none; }
+.pal.a-hold .mo.laugh, .pal.a-pop .mo.laugh { display: block; }
+.pal.a-hold .gift { animation: pal-gift 1.600s ease-in-out infinite; }
+.pal.a-hold.shake .gift { animation: pal-shake .42s linear; }
+.pal.boy.a-hold { --la: 28deg; --lb: -66deg; --ra: -28deg; --rb: 66deg; }
+@keyframes pal-gift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px) rotate(-1.500deg); } }
+@keyframes pal-shake { 20% { transform: rotate(-9deg) scale(1.040); } 45% { transform: rotate(9deg) scale(1.080); } 70% { transform: rotate(-6deg) scale(1.040); } }
+/* a wave or a jump with the gift in their hand */
+.pal.with .gift { display: block; }
+.pal.with { --la: 34deg !important; --lb: -74deg !important; }
+.pal.with.a-jump, .pal.with.a-oh { --ra: -34deg; --rb: 74deg; }
+/* the gift opens */
+.pal.a-pop { --la: 118deg; --lb: 38deg; --ra: -118deg; --rb: -38deg; }
+.pal.a-pop .lid { animation: pal-lid 1.500s cubic-bezier(.2, .8, .3, 1) forwards; }
+.pal.a-pop .box { animation: pal-box .5s ease-out; }
+.pal.a-pop .all { animation: pal-jump .7s ease-out; }
+@keyframes pal-lid { to { transform: translate(64px, -150px) rotate(220deg); opacity: 0; } }
+@keyframes pal-box { 30% { transform: scale(1.150, .85); } }
+
+.pal.a-wave { --ra: -112deg; --rb: -40deg; --tilt: -4deg; }
+.pal.a-wave .arm.r .fore { animation: pal-wave .52s ease-in-out infinite alternate; }
+@keyframes pal-wave { from { transform: rotate(-78deg); } to { transform: rotate(-22deg); } }
+.pal.a-wave .mo.smile, .pal.a-cheer .mo.smile, .pal.a-dance .mo.smile, .pal.a-jump .mo.smile, .pal.a-giggle .mo.smile, .pal.a-twirl .mo.smile, .pal.a-thumbs.girl .mo.smile, .pal.a-love .mo.smile, .pal.a-point .mo.smile { display: none; }
+.pal.a-wave .mo.laugh, .pal.a-cheer .mo.laugh, .pal.a-dance .mo.laugh, .pal.a-jump .mo.laugh, .pal.a-giggle .mo.laugh, .pal.a-twirl .mo.laugh, .pal.a-thumbs.girl .mo.laugh, .pal.a-love .mo.laugh, .pal.a-point .mo.laugh { display: block; }
+
+.pal.a-cheer { --la: 122deg; --lb: 34deg; --ra: -122deg; --rb: -34deg; }
+.pal.a-cheer .all { animation: pal-hop .5s ease-in-out infinite; }
+.pal.a-jump { --la: 120deg; --lb: 30deg; --ra: -120deg; --rb: -30deg; }
+.pal.a-jump .all { animation: pal-jump 1s ease-out; }
+.pal.a-jump .shade, .pal.a-pop .shade { animation: pal-shade 1s ease-out; transform-origin: 130px 322px; }
+@keyframes pal-hop { 0%, 100% { transform: none; } 50% { transform: translateY(-13px); } }
+@keyframes pal-jump { 0% { transform: none; } 15% { transform: scale(1.080, .88); } 45% { transform: translateY(-46px) scale(.96, 1.060); } 78% { transform: scale(1.070, .92); } 100% { transform: none; } }
+@keyframes pal-shade { 45% { transform: scale(.62); opacity: .14; } }
+.pal.a-cheer .open, .pal.a-dance .open, .pal.a-giggle .open, .pal.a-love .open, .pal.a-pop .open, .pal.a-jump .open, .pal.a-sleep .open, .pal.a-dizzy .open, .pal.a-twirl .open, .pal.a-cover .open { display: none; }
+.pal.a-cheer .glad, .pal.a-dance .glad, .pal.a-giggle .glad, .pal.a-love .glad, .pal.a-pop .glad, .pal.a-jump .glad, .pal.a-twirl .glad, .pal.a-cover .glad { display: block; }
+
+.pal.a-dance .all { animation: pal-groove .6s ease-in-out infinite alternate; }
+.pal.a-dance .arm.l { animation: pal-dl .6s ease-in-out infinite alternate; }
+.pal.a-dance .arm.r { animation: pal-dr .6s ease-in-out infinite alternate; }
+.pal.a-dance .leg.l { animation: pal-kick .6s ease-in-out infinite alternate; }
+.pal.a-dance .leg.r { animation: pal-kick .6s ease-in-out -.6s infinite alternate; }
+.pal.a-dance .head { animation: pal-nod .6s ease-in-out infinite alternate; }
+@keyframes pal-groove { from { transform: translateX(-8px) rotate(-4deg); } to { transform: translateX(8px) rotate(4deg); } }
+@keyframes pal-dl { from { transform: rotate(140deg); } to { transform: rotate(50deg); } }
+@keyframes pal-dr { from { transform: rotate(-50deg); } to { transform: rotate(-140deg); } }
+@keyframes pal-kick { from { transform: rotate(9deg); } to { transform: rotate(-5deg); } }
+@keyframes pal-nod { from { transform: rotate(6deg); } to { transform: rotate(-6deg); } }
+
+.pal.a-giggle { --la: 24deg; --lb: -118deg; --ra: -24deg; --rb: 118deg; }
+.pal.a-giggle .all { animation: pal-giggle .16s linear infinite alternate; }
+@keyframes pal-giggle { from { transform: translateX(-1.500px) rotate(-1deg); } to { transform: translateX(1.500px) rotate(1deg); } }
+.pal.a-love { --la: 32deg; --lb: -138deg; --ra: -32deg; --rb: 138deg; }
+.pal.a-love .all { animation: pal-sway 1.200s ease-in-out infinite; }
+.pal.a-kiss { --ra: -34deg; --rb: 158deg; }
+.pal.a-kiss .arm.r .fore { animation: pal-blow 2s ease-in-out; }
+.pal.a-kiss .mo.smile { display: none; }
+.pal.a-kiss .mo.kiss { display: block; }
+@keyframes pal-blow { 0%, 45% { transform: rotate(168deg); } 75%, 100% { transform: rotate(-30deg); } }
+.pal.a-twirl .all { animation: pal-twirl 1.400s cubic-bezier(.4, .1, .4, 1); }
+.pal.a-twirl { --la: 84deg; --lb: 8deg; --ra: -84deg; --rb: -8deg; }
+@keyframes pal-twirl { 0% { transform: scaleX(1); } 17% { transform: scaleX(.08); } 34% { transform: scaleX(1); } 51% { transform: scaleX(.08); } 68% { transform: scaleX(1); } 84% { transform: scale(1.060, .94); } 100% { transform: none; } }
+
+.pal.a-cover .cover, .pal.a-peek .cover { display: block; }
+.pal.a-cover .arm, .pal.a-peek .arm { display: none; }
+.pal.a-cover .head { transform: rotate(-3deg); }
+.pal.a-peek .cover { animation: pal-peek 2.600s ease-in-out; }
+@keyframes pal-peek { 0%, 35%, 72%, 100% { transform: none; } 45%, 62% { transform: translateY(17px); } }
+.pal.a-dizzy .swirl { display: block; transform-box: fill-box; }
+.pal.a-dizzy .mo.smile { display: none; }
+.pal.a-dizzy .mo.flat { display: block; }
+.pal.a-dizzy .all { animation: pal-dizzy .9s ease-in-out infinite; }
+@keyframes pal-dizzy { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.pal.a-oh { --la: 62deg; --lb: 40deg; --ra: -62deg; --rb: -40deg; }
+.pal.a-oh .mo.smile { display: none; }
+.pal.a-oh .mo.oh { display: block; }
+.pal.a-oh .brow { transform: translateY(-8px); }
+.pal.a-oh .all { animation: pal-hop .4s ease-out; }
+.pal.a-sad .mo.smile { display: none; }
+.pal.a-sad .mo.flat { display: block; }
+.pal.a-sad .brow.l { transform: rotate(-16deg); }
+.pal.a-sad .brow.r { transform: rotate(16deg); }
+.pal.a-sad .head { transform: rotate(5deg) translateY(3px); }
+
+.pal.a-thumbs { --ra: -64deg; --rb: -112deg; }
+.pal.a-thumbs .arm.r .thumb { display: block; }
+.pal.a-thumbs .all { animation: pal-hop .6s ease-out; }
+.pal.a-point { --ra: -30deg; --rb: 18deg; --la: 30deg; --lb: -18deg; }
+.pal.a-point .arm { animation: pal-point .5s ease-in-out infinite alternate; }
+@keyframes pal-point { to { translate: 0 7px; } }
+.pal.a-flex { --la: 88deg; --lb: 96deg; --ra: -88deg; --rb: -96deg; }
+.pal.a-flex .arm.l .fore { animation: pal-flexl .5s ease-in-out infinite alternate; }
+.pal.a-flex .arm.r .fore { animation: pal-flexr .5s ease-in-out infinite alternate; }
+@keyframes pal-flexl { from { transform: rotate(82deg); } to { transform: rotate(118deg); } }
+@keyframes pal-flexr { from { transform: rotate(-82deg); } to { transform: rotate(-118deg); } }
+.pal.a-flex .brow.l, .pal.a-cool .brow.l { transform: translateY(-5px) rotate(-6deg); }
+.pal.a-cool .shades { transform: none; }
+.pal.a-cool, .pal.a-hips { --la: 48deg; --lb: -92deg; --ra: -48deg; --rb: 92deg; }
+.pal.a-cool .head { animation: pal-nod .5s ease-in-out infinite alternate; }
+
+.pal.a-sleep { --la: 8deg; --lb: -8deg; --ra: -8deg; --rb: 8deg; }
+.pal.a-sleep .doze { display: block; }
+.pal.a-sleep .mo.smile { display: none; }
+.pal.a-sleep .mo.oh { display: block; transform-origin: 130px 156px; animation: pal-snore 3s ease-in-out infinite; }
+.pal.a-sleep .head { transform: none; animation: pal-doze 3s ease-in-out infinite; }
+@keyframes pal-doze { 0%, 100% { transform: rotate(5deg) translateY(1px); } 50% { transform: rotate(8deg) translateY(5px); } }
+@keyframes pal-snore { 0%, 100% { transform: scale(.5); } 50% { transform: scale(.95); } }
+
+/* what flies up beside them */
+.fly { position: absolute; bottom: 46%; width: var(--w); height: var(--w); pointer-events: none; opacity: 0; animation: pal-fly 1.900s ease-out forwards; }
+.fly svg { display: block; width: 100%; height: 100%; }
+@keyframes pal-fly { 0% { opacity: 0; transform: translate(0, 10px) scale(.4); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), -120px) scale(1.150) rotate(18deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .pal *, .fly { animation: none !important; transition: none !important; }
+  .pal.a-pop .lid { transform: translate(40px, -60px) rotate(40deg); }
+}
