@@ -1,0 +1,18 @@
+{
+  "name": "franchise-manager-tests",
+  "private": true,
+  "description": "Node packages the tests in this folder import: the browser, the database client, the local service and the fonts.",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/anek-devanagari": "^5.1.0",
+    "@fontsource-variable/anek-kannada": "^5.1.0",
+    "@fontsource-variable/anek-latin": "^5.1.0",
+    "@fontsource-variable/anek-telugu": "^5.1.0",
+    "@supabase/supabase-js": "^2.47.0",
+    "esbuild": "^0.24.0",
+    "http_ece": "^1.2.0",
+    "pg": "^8.13.0",
+    "playwright": "^1.49.0",
+    "ws": "^8.18.0"
+  }
+}

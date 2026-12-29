@@ -1,0 +1,41 @@
+{
+  "name": "Franchise Manager",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "20"
+    }
+  },
+  "remoteUser": "root",
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [
+    8790,
+    8791,
+    5544
+  ],
+  "portsAttributes": {
+    "8790": {
+      "label": "gate — the local service"
+    },
+    "8791": {
+      "label": "PostgREST"
+    },
+    "5544": {
+      "label": "PostgreSQL (throwaway test database)"
+    }
+  },
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "4gb",
+    "storage": "32gb"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-playwright.playwright"
+      ]
+    }
+  }
+}

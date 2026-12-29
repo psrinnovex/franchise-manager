@@ -14,6 +14,23 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
 
+## The cloud coding environment
+
+`.devcontainer/` is the machine this repository is worked on in: a GitHub Codespace (the repository's Code button, Codespaces, Create codespace on main), or VS Code with "Reopen in Container". It is built from `.devcontainer/Dockerfile`, and `.devcontainer/setup.sh` runs once when the machine is made.
+
+It has Node 20, Python 3.12 with the packages of `test/requirements.txt`, PostgreSQL 16, PostgREST at `online/postgrest`, Google Chrome at `/usr/bin/google-chrome`, Playwright's chromium in `/opt/pw-browsers`, `pdftotext`, the fonts the paper checks draw with, and the Android packages `android/build.sh` needs.
+
+It runs as root, because `online/db/up.sh` starts the database with `su postgres`. `/home/claude` is a link to the checkout: the checks name that path.
+
+A check, from the top of the checkout:
+
+    bash test/fresh.sh            # empty database, and the local service on 8790
+    node test/mkcopy.mjs          # the app's own examples
+    node test/base.mjs            # the logins and the days the other checks start from
+    SI=incharge-pass-1 M=manager-pass-1 node test/attack3.mjs
+
+`bash test/again.sh` puts a change of `app/` into the copy the local service serves (`online/dist`).
+
 ## Free limits
 
 Nothing here costs money, and no service can send a bill while no card and no paid plan is added. When a limit is reached the service stops instead. The figures are of December 2026.
