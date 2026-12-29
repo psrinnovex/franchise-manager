@@ -1,4 +1,4 @@
-// Offer letter: fills the owner's own Word file and shows the same words on screen.
+// Offer letter: fills the Word file and shows the same words on screen.
 import * as C from './core.js';
 import TEXT from './letter-text.js';
 export const LETTER_DEFAULTS = { owner: 'Vanki Reddy Madhusudhan Reddy', reporting: 'Mr. Vanki Reddy Madhusudhan Reddy', reportTime: '9:00 am', probation: '3', extend: '3', incentive: 'As per the store’s weekly policy', hours: '9', break: '1', days: '6', casual: '12', earned: '15', absent: '3', notice1: '7', notice2: '30', court: 'Bengaluru, Karnataka', prefix: 'OL/DDK/' };
@@ -33,21 +33,32 @@ const CLAUSE = 'We may terminate your services without notice for serious miscon
 export const missing = f => NEED.filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
 const put = (t, f, blank) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => (k === 'sealed' ? '' : String(f[k] ?? '').trim() || blank(k)));
 
-// On screen. `esc` makes every value safe to show.
+/* On screen. `esc` makes every value safe to show. The words are the ones of the Word file, in the same order; only the look is made for a phone:
+   a head like the one of the payslips, a card for the salary, a number for each clause, and boxes to tick for the papers (.mletter in kit.css). */
 export function letterHTML(f, esc, done) {
   const cell = t => esc(put(t, f, () => '\u0001')).replace(/\u0001/g, '<mark>to fill</mark>'), run = r => r.map(([t, b]) => (b ? `<b>${cell(t)}</b>` : cell(t))).join('');
-  let h = '', li = false;
-  for (const [k, v0] of TEXT) {
-    const v = k === 't' ? v0.flatMap(r => (r[1] === '{{incentive}}' && f.attbonus ? [[f.attname || ATT, '{{attbonus}}'], r] : [r])) : v0;
-    if (k === 'li' && !li) { h += '<ul>'; li = true; } if (k !== 'li' && li) { h += '</ul>'; li = false; }
-    if (k === 't') h += `<table>${v.map((r, i) => `<tr>${r.map((c, j) => `<${i ? 'td' : 'th'}${j ? ' class="n"' : ''}>${cell(c)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
+  const two = t => t.split('\n').map(l => { const k = l.indexOf(': '), v = l.slice(k + 2); return `<p><span>${cell(l.slice(0, k + 1))}</span> ${/^_+$/.test(v) ? '<u></u>' : `<b>${cell(v)}</b>`}</p>`; }).join('');   // "Date: 28/12/2026", or a line to write on
+  const name = t => { const k = t.indexOf(' ('); return k < 0 ? cell(t) : `${cell(t.slice(0, k))} <small>${cell(t.slice(k + 1))}</small>`; };   // what a part of the salary is called, and the rule behind it in smaller letters
+  let h = '', li = false, part = false; const end = () => { if (li) h += '</ul>'; li = false; }, begin = c => { end(); h += `${part ? '</div>' : ''}<div class="olp${c ? ` ${c}` : ''}">`; part = true; };
+  for (const [k, v0, is] of TEXT) {
+    const v = k === 't' ? v0.flatMap(r => (r[1] === '{{incentive}}' && f.attbonus ? [[put(f.attname || ATT, f, () => ''), '{{attbonus}}'], r] : [r])) : v0;
+    if (k === 'li' && !li) { h += '<ul>'; li = true; } if (k !== 'li') end();
+    if (is === 'title') h += `<header class="olh"><h2>${run(v)}</h2>`; else if (is === 'from') h += `<p>${run(v)}</p></header>`; else if (is === 'meta') { h += `<div class="olm">${two(v[0][0])}</div>`; begin('olto'); }
+    else if (is === 'to') { const [, who, ...rest] = v[1][0].split('\n'); h += `<p>${run([v[0]])}\n<strong>${cell(who)}</strong>\n${cell(rest.join('\n'))}</p>`; } else if (is === 'subject') h += `<p class="ols">${run(v)}</p>`;
+    else if (k === 't') h += `<table>${v.map((r, i) => `<tr${i === v.length - 1 ? ' class="sum"' : ''}>${r.map((c, j) => `<${i ? 'td' : 'th'}${j ? ` class="n${i && /^[\d,]+$/.test(put(c, f, () => '')) ? ' num' : ''}"` : ''}>${j || !i ? cell(c) : name(c)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
     else if (k === 'li') h += `<li>${run(v)}</li>${f.nonotice && String(v[0][0]).startsWith(CLAUSE) ? `<li>${cell('{{nonotice}}')}</li>` : ''}`;
-    else if (v[0] && String(v[0][0]).startsWith('Signature:')) h += done ? `<p class="signed">${done.sign ? `<svg viewBox="0 0 300 110" aria-label="Signature"><path d="${esc(done.sign)}"/></svg>` : ''}<b>${esc(done.name)}</b><br>${done.paper ? 'Signed on paper' : 'Accepted in the staff app'} on ${esc(done.when)}</p>` : `<p>${run(v)}</p>`;
-    else h += k === 'h' ? `<h3>${run(v)}</h3>` : `<p>${run(v)}</p>`;
+    else if (is === 'sign') h += done ? `<div class="signed"><p>${done.sign ? `<svg viewBox="0 0 300 110" role="img" aria-label="Signature"><path d="${esc(done.sign)}"/></svg>` : ''}<b>${esc(done.name)}</b><br>${done.paper ? 'Signed on paper' : 'Accepted in the staff app'} on ${esc(done.when)}</p></div>` : `<div class="olg">${two(v[0][0])}</div>`;
+    else if (k === 'h') { begin(is ? `ol-${is}` : ''); const t = v[0][0], [, no, rest] = /^(\d+)\. (.*)$/.exec(t) || []; h += `<h3>${no ? `<i>${no}<span class="vh">.</span></i> <span>${cell(rest)}</span>` : run(v)}</h3>`; }
+    else { if (is === 'end') begin('ol-end'); h += `<p${is === 'owner' ? ' class="olo"' : ''}>${run(v)}</p>`; }
   }
-  return h + (li ? '</ul>' : '');
+  end(); return `${h}</div>`;
 }
-// The Word file. Only the blanks change, so the layout stays exactly as the owner made it.
+// The offer in short, above the letter: the job, the salary and when to come. Everything in it is also in the letter. `w`: the words, in the language of the app. `day` writes a date.
+export function letterShort(f, esc, ic, w, day) {
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1).replace(/ (am|pm)\b/g, '\u00a0$1'), on = /^\d\d\/\d\d\/\d{4}$/.test(f.joining || '') ? day(f.joining.split('/').reverse().join('-')) : f.joining, L = [['store', w.joining, on], ['clock', w.shift, f.shift], ['calendar', w.off, f.off]].filter(x => x[2]);
+  return `<section class="olf" aria-label="${esc(w.short)}"><p class="olj"><b>${esc(f.designation || '')}</b><span>${esc(f.branch || '')}</span></p>${f.gross ? `<p class="olr"><b>₹${esc(f.gross)}</b><span>${esc(w.gross)}${f.attbonus ? `<br>${esc(w.bonus)}: ₹${esc(f.attbonus)}` : ''}</span></p>` : ''}<dl>${L.map(([i, k, v]) => `<div>${ic(i)}<dt>${esc(k)}</dt><dd>${esc(cap(v))}</dd></div>`).join('')}</dl></section>`;
+}
+// The Word file, made by online/letter-make.mjs from the same words. Only the blanks change here.
 export async function letterDocx(f, done) {
   const { unzipSync, zipSync, strToU8, strFromU8 } = await import('../vendor/fflate.js');
   const { default: file } = await import('./letter-file.js'), z = unzipSync(Uint8Array.from(atob(file), c => c.charCodeAt(0)));

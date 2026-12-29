@@ -2,7 +2,7 @@
 import * as C from './core.js';
 import { box } from './data.js';
 import { V, A, ui, esc, day, ic, stores, scope, oneStore, empty, form, close, confirm, go, render, toast, today, opt, seg, $, hint, paged, search } from './ui.js';
-import { bubbles, photos, unread, TYPE, ASK, ISSUE } from './chat.js';
+import { bubbles, photos, unread, talk, toEnd, TYPE, ASK, ISSUE } from './chat.js';
 
 export const side = () => (box.admin ? 'o' : 'm');
 const W = { photo: 'Photo', open: 'Opened again', work: 'Being looked at', done: 'Solved', you: 'You', seen: 'seen', manager: 'manager', owner: 'Owner' };
@@ -27,29 +27,34 @@ let live = null, chats = null, on = '', draft = '';
 const QUICK = ['I am looking into it.', 'Please send a photo.', 'Please call me when you are free.', 'This is fixed now. Please check.'];
 const leave = () => { if (live) { live.stop(); live = null; } on = ''; chats = null; draft = ''; };
 V.ticket = () => {
+  if (on && on !== ui.ticket) leave();
   const t = (box.D.tickets || []).find(x => x.id === ui.ticket), back = `<button class="link" data-do="nav" data-v="desk">${ic('back')}Help desk</button>`; if (!t) return `<div class="wrap"><section class="top">${back}${empty('This is not here any more', 'It may have been removed by an owner.')}</section></div>`;
   const s = t.staffId && C.staffOf(box.D, t.staffId), st = C.storeOf(box.D, t.storeId) || {};
-  return `<div class="wrap chat"><section class="top">${back}<div class="head" style="margin:4px 0 0"><h1 style="font-size:30px">${esc(nameOf(t))}</h1>${chip(t)}</div><p class="mut sm" style="margin-top:6px">No. ${t.no}, ${esc(TYPE[t.type] || '')}. ${s ? `${C.TEAM_ONE[s.team]}, ` : ''}${esc(st.name || '')}.${t.kind === 'issue' ? ` Noted by ${esc(t.by.side === 'o' ? 'the owner' : t.by.name)}. ${t.staffId ? 'The person does not see this.' : ''}` : ''}${t.priv ? ' Only the owners can see this.' : ''}</p>
-  <div class="acts">${t.status === 'done' ? '<button class="btn" data-do="tkstate" data-v="work">Open again</button>' : `<button class="btn main" data-do="tkstate" data-v="done">${ic('ok')}Mark solved</button>${t.status === 'open' ? '<button class="btn" data-do="tkstate" data-v="work">Working on it</button>' : ''}`}${s ? `<button class="btn line" data-do="person" data-id="${esc(s.id)}">Open person</button>` : ''}${box.admin ? '<button class="btn line" data-do="tkdrop">Delete</button>' : ''}</div></section>
-  <div class="chx" id="chx" aria-live="polite">${bubbles(t, chats, side(), { w: W, day: dayOf, time: hour })}${chats ? '' : box.cloud ? '<p class="chd">…</p>' : ''}</div></div>
+  const bar = back.replace('Help desk</button>', '<span class="vh">Help desk</span></button>'), about = [TYPE[t.type], s && C.TEAM_ONE[s.team], st.name, `No. ${t.no}`].filter(Boolean).join(', ');
+  const tell = [t.kind === 'issue' && t.staffId && 'The person does not see this.', t.priv && 'Only the owners can see this.'].filter(Boolean).join(' '), by = t.kind === 'issue' ? `Noted by ${t.by.side === 'o' ? 'the owner' : t.by.name}. ` : '';
+  // The bar at the top and the box at the bottom stand still. V.after puts the messages between them.
+  return `<header class="tkb"><div class="tkn">${bar}<div><h1>${esc(nameOf(t))}</h1><p>${esc(about)}</p></div>${chip(t)}</div>${by || tell ? `<p class="tkw">${ic('lock')}<span>${esc(by + tell)}</span></p>` : ''}
+  <div class="tka">${t.status === 'done' ? '<button class="btn" data-do="tkstate" data-v="work">Open again</button>' : `<button class="btn main" data-do="tkstate" data-v="done">${ic('ok')}Mark solved</button>${t.status === 'open' ? '<button class="btn" data-do="tkstate" data-v="work">Working on it</button>' : ''}`}${s ? `<button class="btn" data-do="person" data-id="${esc(s.id)}">Open person</button>` : ''}${box.admin ? '<button class="btn" data-do="tkdrop">Delete</button>' : ''}</div></header>
+  <div class="chx" id="chx" role="log" aria-live="polite" aria-label="Messages" tabindex="0"></div>
   <div class="chf"><div class="chq">${t.kind === 'ask' && t.status !== 'done' ? QUICK.map((q, i) => `<button data-do="tkquick" data-i="${i}">${esc(q)}</button>`).join('') : ''}</div><form class="chw" data-do="none"><label class="chc" tabindex="0" aria-label="Add a photo">${ic('photo')}<input type="file" accept="image/*,.pdf" multiple data-ch="tkphoto" hidden></label><textarea id="chat" rows="1" maxlength="2000" placeholder="${t.kind === 'ask' ? 'Write an answer' : 'Add a note'}" aria-label="Message">${esc(draft)}</textarea><button class="chn" type="button" data-do="tksend" aria-label="Send">${ic('send')}</button></form></div>`;
 };
 V.after.ticket = () => {
-  const t = (box.D.tickets || []).find(x => x.id === ui.ticket), c = $('#chat'); if (!t || !box.cloud) return; grow(c);
-  if (on !== t.id) { leave(); on = t.id; live = box.cloud.desk.thread(t.id, L => { if (on !== t.id) return; const was = chats && chats.length; chats = L || []; paint(was !== chats.length); }); setTimeout(() => scrollTo(0, document.documentElement.scrollHeight), 60); }
+  const t = (box.D.tickets || []).find(x => x.id === ui.ticket), c = $('#chat'); if (!t) return; draw(t); if (!box.cloud) return; grow(c);
+  if (on !== t.id) { on = t.id; live = box.cloud.desk.thread(t.id, L => { if (on !== t.id) return; chats = L || []; paint(); }); }
   photos($('#chx'), box.cloud.proof, { area: 'help', ticket: t.id }); if (unread(t, side()) && !document.hidden) box.cloud.desk.seen(t.id);
 };
+const draw = t => talk($('#view'), t.id, `${bubbles(t, chats, side(), { w: W, day: dayOf, time: hour })}${chats || !box.cloud ? '' : '<p class="chd">…</p>'}`, !!chats);
 // New messages go in without touching what is being typed.
-function paint(more) { const x = $('#chx'), t = (box.D.tickets || []).find(y => y.id === ui.ticket); if (ui.view !== 'ticket' || !x || !t) return; const low = scrollY + innerHeight > document.documentElement.scrollHeight - 220; x.innerHTML = bubbles(t, chats, side(), { w: W, day: dayOf, time: hour }); photos(x, box.cloud.proof, { area: 'help', ticket: t.id }); if (more && low) scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }); if (unread(t, side()) && !document.hidden) box.cloud.desk.seen(t.id); }
-export const chatLive = () => { if (ui.view !== 'ticket' && live) leave(); if (ui.view === 'ticket' && document.activeElement && document.activeElement.id === 'chat') paint(false); };
+function paint() { const x = $('#chx'), t = (box.D.tickets || []).find(y => y.id === ui.ticket); if (ui.view !== 'ticket' || !x || !t) return; draw(t); photos($('#chx'), box.cloud.proof, { area: 'help', ticket: t.id }); if (unread(t, side()) && !document.hidden) box.cloud.desk.seen(t.id); }
+export const chatLive = () => { if (ui.view !== 'ticket' && live) leave(); if (ui.view === 'ticket' && document.activeElement && document.activeElement.id === 'chat') paint(); };
 const grow = c => { if (!c) return; c.style.height = 'auto'; c.style.height = `${Math.min(140, c.scrollHeight)}px`; };
 document.addEventListener('input', e => { if (e.target.id === 'chat') { draft = e.target.value; grow(e.target); } });
 const say = async (text, state) => { const r = await box.cloud.desk.say(ui.ticket, text, state); if (!r.ok) toast(r.error === 'many' ? 'Too many messages at once. Wait a little.' : r.error === 'owner' ? 'You can no longer write here.' : 'It did not send. Check your internet and try again.', true); return !!r.ok; };
 let busy = false; const need = () => (box.cloud ? true : (toast('This starts when the app goes online.', true), false));
-A.tksend = async () => { const c = $('#chat'), x = c.value.trim(); if (!x || busy || !need()) return; busy = true; const b = $('.chn'); b.disabled = true; if (await say(x, null)) { draft = ''; const y = $('#chat'); if (y) { y.value = ''; grow(y); } scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }); } busy = false; if ($('.chn')) $('.chn').disabled = false; };
+A.tksend = async () => { const c = $('#chat'), x = c.value.trim(); if (!x || busy || !need()) return; busy = true; const b = $('.chn'); b.disabled = true; if (await say(x, null)) { draft = ''; const y = $('#chat'); if (y) { y.value = ''; grow(y); } toEnd(true); } busy = false; if ($('.chn')) $('.chn').disabled = false; };
 A.tkquick = el => { const c = $('#chat'); c.value = draft = QUICK[el.dataset.i]; grow(c); c.focus(); };
 A.tkstate = async el => { if (need() && (await say('', el.dataset.v))) { toast(el.dataset.v === 'done' ? 'Solved' : 'Saved'); render(true); } };
-A.tkphoto = async el => { const f = [...el.files]; el.value = ''; if (!f.length || !need()) return; const x = $('#chat').value.trim(), r = await box.cloud.proof.add(f, { area: 'help', ticket: ui.ticket, text: x }, (i, n) => toast(`Sending ${i} of ${n}`)); if (r.error) toast(r.error === 'file' || r.error === 'image' ? 'Send a photo or a PDF.' : 'It did not send. Check your internet and try again.', true); else { draft = ''; if ($('#chat')) $('#chat').value = ''; toast('Sent'); } };
+A.tkphoto = async el => { const f = [...el.files]; el.value = ''; if (!f.length || !need()) return; const x = $('#chat').value.trim(), r = await box.cloud.proof.add(f, { area: 'help', ticket: ui.ticket, text: x }, (i, n) => toast(`Sending ${i} of ${n}`)); if (r.error) toast(r.error === 'file' || r.error === 'image' ? 'Send a photo or a PDF.' : 'It did not send. Check your internet and try again.', true); else { draft = ''; if ($('#chat')) $('#chat').value = ''; toast('Sent'); toEnd(true); } };
 A.tkdrop = () => confirm('Delete this conversation and its photos for everyone? This cannot be undone.', 'Delete', async () => { const r = await box.cloud.desk.drop(ui.ticket); if (r.ok) { toast('Deleted'); leave(); A.goback({ dataset: { v: 'desk' } }); } else toast('It was not deleted. Try again.', true); });
 
 /* ---------- a new issue ---------- */

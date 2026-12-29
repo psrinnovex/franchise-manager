@@ -455,4 +455,6 @@ export const MORE = {
   dxuan: ['A UAN has 12 digits.', 'UAN में 12 अंक होते हैं।', 'UANನಲ್ಲಿ 12 ಅಂಕಿ ಇರುತ್ತದೆ.', 'UANలో 12 అంకెలు ఉంటాయి.'],
   dxesi: ['An ESI number has 10 or 17 digits.', 'ESI नंबर में 10 या 17 अंक होते हैं।', 'ESI ಸಂಖ್ಯೆಯಲ್ಲಿ 10 ಅಥವಾ 17 ಅಂಕಿ ಇರುತ್ತದೆ.', 'ESI నంబర్\u200cలో 10 లేదా 17 అంకెలు ఉంటాయి.'],
   dethad: ['Your store has added these already.', 'ये स्टोर ने पहले ही जोड़ दिए हैं।', 'ಇವನ್ನು ಅಂಗಡಿ ಈಗಾಗಲೇ ಸೇರಿಸಿದೆ.', 'వీటిని స్టోర్ ఇప్పటికే చేర్చింది.'],
+  // the offer in short, above the offer letter
+  olshort: ['Your offer in short', 'आपका ऑफर, संक्षेप में', 'ನಿಮ್ಮ ಆಫರ್, ಸಂಕ್ಷಿಪ್ತವಾಗಿ', 'మీ ఆఫర్, క్లుప్తంగా'], olgross: ['Gross salary a month', 'महीने का कुल वेतन', 'ತಿಂಗಳ ಒಟ್ಟು ಸಂಬಳ', 'నెల మొత్తం జీతం'], oljoin: ['Joining date', 'जॉइनिंग की तारीख', 'ಸೇರುವ ದಿನಾಂಕ', 'చేరే తేదీ'], olshift: ['Shift', 'शिफ्ट', 'ಶಿಫ್ಟ್', 'షిఫ్ట్'],
 };

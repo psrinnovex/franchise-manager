@@ -172,6 +172,15 @@ export function cheer() { if (!moves()) return; const b = document.createElement
 let topb = null;
 addEventListener('scroll', () => { document.body.classList.toggle('down', scrollY > 12); const far = scrollY > 1100; if (far && !topb) { topb = document.createElement('button'); topb.id = 'totop'; topb.type = 'button'; topb.setAttribute('aria-label', W.top); topb.innerHTML = svg('up'); topb.onclick = () => scrollTo({ top: 0, behavior: 'smooth' }); document.body.append(topb); } if (topb) topb.classList.toggle('on', far); }, { passive: true });
 
+/* ---------- a conversation fills the screen ----------
+   `body.talk` is on while the screen has a conversation (`talk` in chat.js), and off as soon as another one is drawn. The keyboard covers the page
+   without making it shorter. So while someone writes, the page gets the height that is left (--vh) and its place (--vt): the name stays at the top
+   and the box stands on the keyboard. The bottom menu makes room until the keyboard is gone. */
+const vv = window.visualViewport, most = {};
+const room = () => { if (!vv) return; const b = document.body, w = Math.round(vv.width), f = document.activeElement; if (vv.scale < 1.05) most[w] = Math.max(most[w] || 0, vv.height); const on = b.classList.contains('talk') && vv.scale < 1.05 && !!f && f.id === 'chat' && vv.height < most[w] - 120; b.classList.toggle('kb', on); for (const [k, v] of [['--vh', vv.height], ['--vt', vv.offsetTop]]) on ? b.style.setProperty(k, `${Math.round(v)}px`) : b.style.removeProperty(k); };
+if (vv) { room(); for (const e of ['resize', 'scroll']) vv.addEventListener(e, room); for (const e of ['focusin', 'focusout']) document.addEventListener(e, () => setTimeout(room, 60)); }
+export const talkOff = () => { const b = document.body; if (b.classList.contains('talk') && !document.querySelector(`${b.classList.contains('staff') ? '#me' : '#view'} #chx`)) { b.classList.remove('talk'); room(); } };
+
 /* ---------- 25 on a page ---------- */
 export const PAGE = 25;
 // act(n): the attributes that make a button open page n. Shows the first, the last and the pages near this one.
