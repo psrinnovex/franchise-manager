@@ -16,6 +16,10 @@ v = sha(b''.join(open(f, 'rb').read() for f in ls('js', '.js') + ls('css', '.css
 must = {'/': file('index.html'), '/staff': file('staff.html'), '/owner': file('owner.html'), **{'/' + f: file(f) for f in ls('js', '.js') + ls('css', '.css') + ['config.js', 'vendor/supabase.js'] + ls('', '.webmanifest', '.png')}}
 later = {'/' + f: file(f) for f in ls('art', '.webp', '.png', '.mp3') + ls('vendor', '.js', '.ttf') if '/' + f not in must}
 dirs = {f'/{d}/': tree(d) for d in ('voice', 'vendor/pdfread', 'vendor/ocr') if os.path.isdir(d)}
-json.dump({'v': v, 'at': int(time.time()), 'must': must, 'later': later, 'dirs': dirs}, open('files.json', 'w'), separators=(',', ':'))
-src = os.path.join(here, 'web', 'sw.js'); open('sw.js', 'w', encoding='utf-8').write(open(src, encoding='utf-8').read().replace('__V__', v))
+# net: what phones take from Netlify only (the helper itself, the pages, the Android apps, the rules). online/publish.py looks at it.
+src = os.path.join(here, 'web', 'sw.js'); helper = open(src, encoding='utf-8').read()
+only = sorted(f for f in os.listdir('.') if os.path.isfile(f) and f not in ('files.json', 'sw.js')) + sorted(f'.well-known/{f}' for f in (os.listdir('.well-known') if os.path.isdir('.well-known') else []))
+net = sha((helper + ''.join(f'{f} {file(f)}\n' for f in only)).encode())
+json.dump({'v': v, 'at': int(time.time()), 'must': must, 'later': later, 'dirs': dirs, 'net': net}, open('files.json', 'w'), separators=(',', ':'))
+open('sw.js', 'w', encoding='utf-8').write(helper.replace('__V__', v))
 print('files', len(must), len(later), 'version', v)

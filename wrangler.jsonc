@@ -2,6 +2,8 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler-schema.json",
   "name": "franchise-manager",
   "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "./site",
     // site/_redirects names the pages. Without this, /staff is sent to /staff again and again.
