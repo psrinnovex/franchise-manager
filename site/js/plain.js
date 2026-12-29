@@ -4,7 +4,7 @@
 import { esc, inr, ic } from './ui.js';
 
 // The answer of the screen, first and large: {name: what it is, n: the amount, c: its colour, say: one short sentence}.
-export const headline = ({ name, n, c = '', say = '' }) => `<div class="mhead"><p>${name}</p><b class="big ${c}">${inr(n)}</b>${say ? `<p class="say">${say}</p>` : ''}</div>`;
+export const headline = ({ name, n, v, c = '', say = '' }) => `<div class="mhead"><p>${name}</p>${v ? `<b class="words">${v}</b>` : `<b class="big ${c}">${inr(n)}</b>`}${say ? `<p class="say">${say}</p>` : ''}</div>`;
 /* One line of a sum: {l: name, s: a few words under it, n: the amount with its sign, v: other words instead of an amount, c: its colour,
    w: a word under the amount, k and more: the name and the inside of a line that opens, act: the button's own data for a line that goes to another screen}. */
 const line = x => {

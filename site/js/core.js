@@ -1129,36 +1129,36 @@ export function profit(D, storeId, month, today) {
   const lastDay = known.length ? known[known.length - 1].date : list.length ? list[list.length - 1].date : null;
   const current = month === monthOf(today);
   const asOf = current ? lastDay || today : to;
-  // Zepto's own bill, once it is uploaded, is the real income. It is for the whole month, so every cost of that month comes off it whole, also when the store was added to this app later or the last report is not in yet.
-  // Without a bill, a store that starts part way through a month is counted from its first day here, not from the 1st. Salaries, losses and costs all count from that same day.
-  const bill = billOf(D, storeId, month), start = startsOn(D, st), begin = !bill && start > from && start <= to ? start : from;
-  const frac = bill ? 1 : current && !lastDay ? 0 : clamp((diffDays(begin, asOf) + 1) / dim, 0, 1);
   let orders = 0, sales = 0, loss = 0, penalty = 0, cancelled = 0;
   for (const x of SD) { orders += num(x.orders); sales += num(x.sales); penalty += num(x.penalty); cancelled += num(x.cancelled); }
   loss = lossSum(SD);
-  const m = D.money[storeId] || {};
+  // Zepto's own bill, once it is uploaded, is the real income. It is for the whole month, so every cost of that month comes off it whole, also when the store was added to this app later or the last report is not in yet.
+  // Without a bill, a store that starts part way through a month is counted from its first day here, not from the 1st.
+  const bill = billOf(D, storeId, month), m = D.money[storeId] || {};
+  // Paid by the order, but there is no store report with the orders yet: without Zepto's bill the income is not known, so no profit or loss is claimed. Without payment terms the last bill is the estimate, and a store that has one was open all month.
+  const blind = list.length > 0 && !orders && !sales && !num(m.fixed) && !num(m.minimum), terms = !blind && (num(m.perOrder) > 0 || num(m.pct) > 0 || num(m.fixed) > 0 || num(m.minimum) > 0), was = bill || terms ? null : lastBill(D, storeId, month);
+  const start = startsOn(D, st), begin = !bill && !was && start > from && start <= to ? start : from;
+  const frac = bill ? 1 : current && !lastDay ? 0 : clamp((diffDays(begin, asOf) + 1) / dim, 0, 1);
   const vary = num(m.perOrder) * orders + (num(m.pct) / 100) * sales;
   const plain = vary + num(m.fixed) * frac, floor = num(m.minimum) * frac;
-  // Stock loss and penalties are already taken off in the bill. Paid by the order, but there is no store report with the orders yet: without Zepto's bill the income is not known, so no profit or loss is claimed.
-  const blind = list.length > 0 && !orders && !sales && !num(m.fixed) && !num(m.minimum), terms = !blind && (num(m.perOrder) > 0 || num(m.pct) > 0 || num(m.fixed) > 0 || num(m.minimum) > 0), was = bill || terms ? null : lastBill(D, storeId, month);
-  const income = bill ? num(bill.net) : was ? num(was.net) * frac : Math.max(plain, floor), tax = bill ? billGst(D, storeId, bill.net) : null;
-  // While the month runs, salaries are counted for the days of this month so far. When it is over, or Zepto's bill is in, it is the salary list of the same month.
+  /* Stock loss and penalties are never a cost of the owner, as the owner asked on 29 December 2026: Zepto takes them off before it pays, so its bill has them off already.
+     Only an estimate from payment terms has to take them off by itself, from what Zepto pays (`took`). */
+  const share = has(m.lossShare) ? num(m.lossShare) / 100 : 1, est = terms && !bill, lossPaid = est ? loss * share : 0; if (!est) penalty = 0; const took = lossPaid + penalty;
+  const income = bill ? num(bill.net) : was ? num(was.net) * frac : Math.max(plain, floor) - took, tax = bill ? billGst(D, storeId, bill.net) : null;
+  // While the month runs, salaries are counted here for the days of this month so far, which only the alert of a loss uses. The Profit page takes the salary list in every case, see books.js.
   const fixedList = shutList(D, storeId, month, today), open = current && !bill, pay = !open && fixedList ? fixedList : open ? payroll(D, storeId, month, asOf, begin, { from, to }) : payroll(D, storeId, month, today, begin > from && !bill ? begin : undefined), hand = bill && has(bill.hand) ? num(bill.hand) : null;   // hand: salaries paid outside the app, typed by the owner
   const salary = hand ?? pay.cost;                                       // weekly incentives are added when each week ends
   const fixed = (m.costs || []).filter(c => num(c.amount)).map(c => ({ name: c.name, amount: num(c.amount) * frac, full: num(c.amount) }));
-  const extra = D.costs.filter(c => c.storeId === storeId && c.date >= begin && monthOf(c.date) === month).map(c => ({ name: c.name, amount: num(c.amount), date: c.date, id: c.id }));
-  const share = has(m.lossShare) ? num(m.lossShare) / 100 : 1;
-  const lossPaid = bill || was ? 0 : loss * share; if (bill || was) penalty = 0;
-  const costs = salary + sum(fixed.map(c => c.amount)) + sum(extra.map(c => c.amount)) + lossPaid + penalty;
+  const extra = D.costs.filter(c => c.storeId === storeId && monthOf(c.date) === month).map(c => ({ name: c.name, amount: num(c.amount), date: c.date, id: c.id }));   // every cost that was added for this month
+  const costs = salary + sum(fixed.map(c => c.amount)) + sum(extra.map(c => c.amount));
   const result = income - costs, days = known.length || new Set(list.map(x => x.date)).size;
   if (bill && num(bill.orders)) orders = num(bill.orders);
-  const perOrderIn = bill || was ? (orders ? income / orders : 0) : orders ? vary / orders : num(m.perOrder), perOrderLoss = orders ? (lossPaid + penalty) / orders : 0;
+  const each = bill || was ? (orders ? income / orders : 0) : orders ? (vary - took) / orders : num(m.perOrder);
   const steady = (frac ? salary / frac : 0) + sum(fixed.map(c => c.full)) + sum(extra.map(c => c.amount)) - (bill || was ? 0 : num(m.fixed));
-  const each = perOrderIn - perOrderLoss;
   return {
     st, month, current, asOf, frac, days, orders, sales, income, atFloor: floor > plain && floor > 0, salary, pay, fixed, extra, loss: lossPaid, penalty, cancelled, costs, profit: result,
     projected: frac && frac < 1 && !bill ? result / frac : result, begin, ready: terms || !!bill || !!was, bill, was, tax, cash: bill ? cashOf(D, storeId, month, pay, tax, bill, sum(fixed.map(c => c.amount)) + sum(extra.map(c => c.amount))) : null,
-    perDay: bill && num(bill.opd) ? num(bill.opd) : days ? orders / days : 0, breakEven: !bill && !was && each > 0 ? Math.ceil(steady / each / dim) : null, perOrder: orders ? result / orders : null, perOrderIn,
+    perDay: bill && num(bill.opd) ? num(bill.opd) : days ? orders / days : 0, breakEven: !bill && !was && each > 0 ? Math.ceil(steady / each / dim) : null, perOrder: orders ? result / orders : null, perOrderIn: each,
   };
 }
 

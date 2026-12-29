@@ -4,9 +4,9 @@ import { box, handle } from './data.js';
 import { alertCard } from './alerts-view.js';
 import { newHelp } from './desk.js';
 import { nextDates } from './bank.js';
-import { threeOf } from './profit.js';
+import { finalLine } from './profit.js';
 import { rowsBox, parts, fold } from './plain.js';
-import { V, A, ui, esc, inr, n0, n1, day, dayName, plural, ic, scope, stores, empty, message, go, save, render, now, today, profitOf, $, hint, paged } from './ui.js';
+import { V, A, ui, esc, inr, n0, n1, day, dayName, plural, ic, scope, stores, empty, message, go, save, render, now, today, $, hint, paged } from './ui.js';
 
 // Everything to do, of all stores. What belongs to no store, such as a task for all of them, shows whichever store is chosen.
 const every = () => { const t = Date.now(); return C.signals(box.D, now()).filter(s => !(box.D.handled[s.key] && (!box.D.handled[s.key].until || box.D.handled[s.key].until > t))); };
@@ -81,11 +81,10 @@ V.today = () => {
   const sts = scope(); shown = list();
   if (!sts.length) return `<section class="band"><h1>Add your first store</h1></section>`;
   const urgent = shown.filter(s => s.sev === 3).length, P = paged('todo', shown, ui.store), y = C.addDays(today(), -1);
-  const m = C.monthOf(today());
   const wait = box.admin ? C.sum(sts.map(x => C.toCheck(box.D, x, today()).length)) : 0;
-  // The month of each store in one line: the orders of a day, and for the owner the profit so far. It is the number of the Profit page.
-  const rows = rowsBox(sts.map(st => { const w = C.shiftsDone(box.D, st.id, C.addDays(today(), -7), y, true), n = new Set(w.map(x => x.date)).size, sd = C.storeDays(box.D, st.id, C.addDays(today(), -7), y).filter(x => x.orders != null), avg = sd.length ? C.sum(sd.map(x => x.orders)) / sd.length : 0, zu = n ? C.sum(w.map(x => x.t.units)) / n : 0, g = C.targets(st).orders, p = box.admin ? profitOf(st, m) : null, got = p && p.ready ? threeOf(p).got : 0;
-    return { l: esc(st.name), s: avg ? `${n0(avg)} orders a day${g ? `, target ${n0(g)}` : ''}` : zu ? `${n0(zu)} items put away a day` : 'No reports this week', ...(p && p.ready ? { v: inr(got), c: got < 0 ? 'fix' : 'good', w: `${got < 0 ? 'loss' : 'profit'} so far` } : { v: '' }), act: p && p.ready ? `data-do="monthof" data-s="${esc(st.id)}"` : `data-do="store" data-s="${esc(st.id)}"` }; }));
+  // The month of each store in one line: the orders of a day, and for the owner the final profit of the newest month with Zepto's bill. An estimate stands only on the Profit page.
+  const rows = rowsBox(sts.map(st => { const w = C.shiftsDone(box.D, st.id, C.addDays(today(), -7), y, true), n = new Set(w.map(x => x.date)).size, sd = C.storeDays(box.D, st.id, C.addDays(today(), -7), y).filter(x => x.orders != null), avg = sd.length ? C.sum(sd.map(x => x.orders)) / sd.length : 0, zu = n ? C.sum(w.map(x => x.t.units)) / n : 0, g = C.targets(st).orders, p = box.admin ? finalLine(st) : null;
+    return { l: esc(st.name), s: avg ? `${n0(avg)} orders a day${g ? `, target ${n0(g)}` : ''}` : zu ? `${n0(zu)} items put away a day` : 'No reports this week', ...(p ? { v: p.v, c: p.c, w: p.w } : { v: '' }), act: p ? `data-do="monthof" data-s="${esc(st.id)}" data-m="${p.m}"` : `data-do="store" data-s="${esc(st.id)}"` }; }));
   const quick = `<h2 class="mh2">Reports</h2><div class="quick"><button data-do="edrep" data-s="${esc(sts.length === 1 ? sts[0].id : '')}" data-d="" data-n="*"><span class="ic1 v">${ic('report')}</span>Store report</button><button data-do="edrep" data-s="${esc(sts.length === 1 ? sts[0].id : '')}" data-d="" data-n="*" data-p="m"><span class="ic1 o">${ic('gauge')}</span>Store metrics</button><button data-do="tocompare"${sts.length === 1 ? ` data-s="${esc(sts[0].id)}"` : ''}><span class="ic1 b">${ic('compare')}</span>Compare shifts</button><button data-do="daily" data-d="${y}"><span class="ic1 y">${ic('send')}</span>Daily report</button><button data-do="replog"><span class="ic1 p">${ic('clock')}</span>All reports</button><button data-do="store" data-s="${esc(sts[0].id)}"><span class="ic1 g">${ic('store')}</span>${sts.length === 1 ? 'My store' : esc(sts[0].name)}</button></div>`;
   return `<section class="band"><h1>${urgent ? `${plural(urgent, 'thing')} to fix today` : shown.length ? 'Nothing urgent today' : sts.length > 1 ? 'All stores are on track' : `${esc(sts[0].name)} is on track`}${hint('Under it is one mark for each day. A tick: every shift did well. An exclamation mark: look at that day. A dash: the store report did not come. Tap a day to open it.')}</h1>${shelf(sts)}</section>
   <div class="wrap two"><section class="sec tdy">${alertCard()}${wait ? `<button class="tock" data-do="nav" data-v="check">${ic('report')}<span><b>${plural(wait, 'report')} to check</b><br>With photos and files from your incharges and managers</span>${ic('next')}</button>` : ''}${!box.admin && !box.view && sts[0] ? dutyCard(sts[0]) : ''}
@@ -96,7 +95,7 @@ V.today = () => {
   <h2 class="mh2">${sts.length > 1 ? 'Stores this month' : 'This month'}</h2>${rows}
   ${(x => (x ? `<h2 class="mh2">Next money dates</h2>${x}` : ''))(box.admin ? nextDates(sts) : '')}</div></div>`;
 };
-A.monthof = el => go('money', { store: el.dataset.s, moneyTab: 'profit', month: C.monthOf(today()) });
+A.monthof = el => go('money', { store: el.dataset.s, moneyTab: 'profit', month: el.dataset.m });
 
 /* ---------- one store ---------- */
 // The last days of the store report: a line for each day with what matters, and a tap opens the day with every number.
