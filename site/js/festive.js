@@ -6,6 +6,7 @@ import * as C from './core.js';
 import { V, A, ui, esc, inr, ic, day, plural, form, close, confirm, save, toast, go, render, today, stores, empty } from './ui.js';
 import { celebrate, isFest, palOf } from './fest.js';
 import { ZNY, KINDS, kindOf, inCity } from './fest-zepto.js';
+import { callName } from './voice.js';
 
 const ppl = n => plural(n, 'person').replace('persons', 'people'), KIND = { night: 'Night bonus', slot: 'Flex slot bonus' };
 const LINE = { nt: 'Log in after 9 PM on 31 December', s3: 'Complete 3 outbound slots', s5: 'Complete 5 outbound slots', d31: 'Work on 31 December', d1: 'Work on 1 January', both: 'Work on both days: extra', all: 'For everyone' }, OWN = ['d31', 'd1', 'both', 'all'];
@@ -74,7 +75,7 @@ A.festform = el => {
     },
   });
 };
-A.festlook = el => { const G = el.dataset.g && groups().find(x => x.g === el.dataset.g), T = !G && ui.fest ? targets(ui.fest.v) : [], n = G ? G.n : T[0] && made(ui.fest, T[0].rows), who = n && heads(G ? G.L : T)[0]; if (!n) return; celebrate({ n, l: 0, name: who ? who.name.split(' ')[0] : 'Ravi', opened: false, today: today(), look: { kind: palOf(who && who.gender) || 'girl' } }); };
+A.festlook = el => { const G = el.dataset.g && groups().find(x => x.g === el.dataset.g), T = !G && ui.fest ? targets(ui.fest.v) : [], n = G ? G.n : T[0] && made(ui.fest, T[0].rows), who = n && heads(G ? G.L : T)[0]; if (!n) return; celebrate({ n, l: 0, name: who ? callName(who.name) : 'Ravi', opened: false, today: today(), look: { kind: palOf(who && who.gender) || 'girl' } }); };
 A.festsend = () => {
   const d = ui.fest; if (!d) return; const T = targets(d.v), n = heads(T).length; if (!n) return; if (d.v.until < today()) return toast('The last day has passed already. Change it first.', true);
   const rows = [...new Map(T.flatMap(t => t.rows).map(r => [r.w + (r.t || ''), r])).values()], what = [...KINDS.map(k => [KIND[k], rows.filter(r => kindOf(r.w) === k)]).filter(q => q[1].length).map(([t, L]) => `${t} ${L.map(r => inr(r.a)).join(' and ')}`), ...rows.filter(r => !kindOf(r.w)).map(r => `${r.w ? LINE[r.w] : r.t} ${inr(r.a)}`)];
