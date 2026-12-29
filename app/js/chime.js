@@ -65,8 +65,8 @@ export const sound = { get on() { return get(); }, set(on) { try { localStorage.
 // The sound rests when nothing needs it, which saves the battery. What was asked first is never cut short by what comes after it.
 let until = 0, tune = null; const awake = sec => { until = Math.max(until, performance.now() + (sec + 1.2) * 1000); clearTimeout(rest); rest = setTimeout(() => { if (tune) return awake(5); if (ctx) ctx.suspend().catch(() => {}); }, until - performance.now()); };
 export const clock = () => start(); clock.out = () => out;
-// Can it sound now? A phone may allow it before the first touch, for an app that is installed. Only trying tells.
-export async function wakeUp() { try { const c = start(); if (!c) return false; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return false; touched = true; awake(4); return true; } catch { return false; } }
+// Can it sound now? A phone may allow it before the first touch, for an app that is installed. Only trying tells. After a touch a slow phone gets more time, or that touch would be lost.
+export async function wakeUp() { try { const c = start(); if (!c) return false; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, navigator.userActivation && navigator.userActivation.hasBeenActive ? 1500 : 400))]); if (c.state !== 'running') return false; touched = true; awake(4); return true; } catch { return false; } }
 // Calls this at the first touch of the page, when the sound was not allowed until then.
 const waits = new Set(); export const atTouch = f => { waits.add(f); return () => waits.delete(f); };
 // Plays a sound, also a small one of the characters. `always` is for the button that lets someone hear it, `vol` makes it softer.
