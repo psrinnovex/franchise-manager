@@ -1,9 +1,9 @@
 // The sounds of both apps. They are made here, note by note, so there is no sound file to load and they work without internet.
 // `ring()` is the notification sound of an open app. When the app is closed, the phone rings with its own sound, or with the tone file made from the same notes (art/store-tone.mp3).
-// A phone lets a page make a sound only after it has been touched once, so the first touch gets it ready.
+// Most phones let a page make a sound only after it has been touched once. So a sound is tried, and when the phone refuses, the first touch gets it ready.
 const KEY = 'fm-sound', AC = globalThis.AudioContext || globalThis.webkitAudioContext;
 const get = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
-let ctx = null, out = null, touched = false, rest = 0; const rung = new Map();
+let ctx = null, out = null, touched = false, denied = false, rest = 0, until = 0; const rung = new Map();
 
 /* ---------- the instruments ---------- */
 const env = (g, t, vol, len, up = 0.004) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + up); g.gain.exponentialRampToValueAtTime(0.0001, t + len); };
@@ -42,19 +42,25 @@ export const draw = (c, to, name, t = 0) => SOUNDS[name](c, to, t);
 
 /* ---------- playing them ---------- */
 const start = () => { if (!AC) return null; if (!ctx) { ctx = new AC(); const k = ctx.createDynamicsCompressor(); out = ctx.createGain(); out.gain.value = 0.9; out.connect(k).connect(ctx.destination); } return ctx; };
+// The sound goes to sleep when the last thing that plays is over. A short sound never ends a longer one.
+const sleep = sec => { const t = performance.now(); until = Math.max(until, t + sec * 1000); clearTimeout(rest); rest = setTimeout(() => ctx && ctx.suspend().catch(() => {}), until - t); };
+// Was the page touched, in the eyes of the browser? Only then it is sure that a sound may play.
+export const active = () => (navigator.userActivation ? navigator.userActivation.hasBeenActive : touched);
+// Gets the sound running, or gives nothing. A page that nobody touched tries it once: some phones allow it, for example when the app was added to the home screen.
+async function wake() { if (denied && !active()) return null; const c = start(); if (!c) return null; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, active() ? 900 : 400))]); if (c.state === 'running') return c; denied = !active(); return null; }
 export const sound = { get on() { return get(); }, set(on) { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch {} } };
 // Plays a sound, also a small one of the characters. `always` is for the button that lets someone hear it, `vol` makes it softer.
 export async function play(name, always, vol) {
-  if (!SOUNDS[name] || (!always && (!get() || !ready())) || document.hidden) return false;
-  try { const c = start(); if (!c) return false; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return false; let to = out; if (vol) { to = c.createGain(); to.gain.value = vol; to.connect(out); } draw(c, to, name, c.currentTime + 0.02); clearTimeout(rest); rest = setTimeout(() => ctx && ctx.suspend().catch(() => {}), ((LEN[name] || 1) + 1.5) * 1000); return true; } catch (e) { console.warn('sound', e); return false; }
+  if (!SOUNDS[name] || (!always && !get()) || document.hidden) return false;
+  try { const c = await wake(); if (!c) return false; let to = out; if (vol) { to = c.createGain(); to.gain.value = vol; to.connect(out); } draw(c, to, name, c.currentTime + 0.02); sleep((LEN[name] || 1) + 1.5); return true; } catch (e) { console.warn('sound', e); return false; }
 }
 // The babble of a character, when the phone has no voice for the language: one short sound for each open mouth. Gives back how to stop it, or nothing when it cannot sound.
 export async function chatter(kind, L) {
-  if (!get() || !ready() || document.hidden) return null;
-  try { const c = start(); if (!c) return null; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return null; const g = c.createGain(), f = c.createBiquadFilter(), t0 = c.currentTime + 0.03, hi = kind === 'girl' ? 430 : 135; g.gain.value = 0.55; f.type = 'lowpass'; f.frequency.value = kind === 'girl' ? 3200 : 1500; f.connect(g).connect(out);
-    L.forEach((b, i) => { const p = hi * (1 + 0.16 * Math.sin(i * 1.7) + (i % 5 === 0 ? 0.12 : 0)) * (b.v[1] > 14 ? 1.12 : 1); tone(c, f, p, t0 + b.t, b.len + 0.03, 0.4, kind === 'girl' ? 'triangle' : 'sawtooth', p * (i % 3 ? 1.08 : 0.92)); }); clearTimeout(rest); const end = L.length ? L[L.length - 1].t + 1 : 1; rest = setTimeout(() => ctx && ctx.suspend().catch(() => {}), (end + 2.5) * 1000); return () => { try { g.disconnect(); } catch {} }; } catch (e) { console.warn('sound', e); return null; }
+  if (!get() || document.hidden) return null;
+  try { const c = await wake(); if (!c) return null; const g = c.createGain(), f = c.createBiquadFilter(), t0 = c.currentTime + 0.03, hi = kind === 'girl' ? 430 : 135; g.gain.value = 0.55; f.type = 'lowpass'; f.frequency.value = kind === 'girl' ? 3200 : 1500; f.connect(g).connect(out);
+    L.forEach((b, i) => { const p = hi * (1 + 0.16 * Math.sin(i * 1.7) + (i % 5 === 0 ? 0.12 : 0)) * (b.v[1] > 14 ? 1.12 : 1); tone(c, f, p, t0 + b.t, b.len + 0.03, 0.4, kind === 'girl' ? 'triangle' : 'sawtooth', p * (i % 3 ? 1.08 : 0.92)); }); sleep((L.length ? L[L.length - 1].t + 1 : 1) + 2.5); return () => { try { g.disconnect(); } catch {} }; } catch (e) { console.warn('sound', e); return null; }
 }
-export const ready = () => !!AC && (touched || !!(navigator.userActivation && navigator.userActivation.hasBeenActive));
+export const ready = () => !!AC && active();
 // Can this page ring now? The helper in the background asks this, and lets the phone ring when the answer is no.
 export const canRing = () => get() && ready() && !document.hidden;
 // The same news can come twice, from the live channel and as an alert. It rings once.
@@ -64,4 +70,5 @@ export function ring(key = '', { hot, fest } = {}) {
 }
 // From 10 pm to 7 am only what is urgent rings, when the person chose that.
 export const quietNow = (on, d = new Date()) => !!on && (d.getHours() >= 22 || d.getHours() < 7);
-if (AC && typeof addEventListener === 'function') for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, () => { if (touched) return; touched = true; if (get()) try { const c = start(); c.resume().then(() => setTimeout(() => ctx.suspend().catch(() => {}), 1200), () => {}); } catch {} }, { capture: true, passive: true });
+// Until the sound has run once, every touch gets it ready again: a phone does not count each of them, for example not the one that scrolls.
+let warm = false; if (typeof addEventListener === 'function') for (const e of ['pointerup', 'keydown', 'touchend', 'click']) addEventListener(e, () => { touched = true; if (warm || !AC || !get() || !active()) return; try { const c = start(); c.resume().then(() => { warm = true; sleep(1.2); }, () => {}); } catch {} }, { capture: true, passive: true });

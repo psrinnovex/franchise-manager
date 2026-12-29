@@ -4,7 +4,7 @@
 // Nothing here adds them to a salary.
 import { bring, PALS } from './buddy.js';
 import { play, sound } from './chime.js';
-import { speak, hush, speaking, active } from './voice.js';
+import { speak, hush, speaking, busy, active, touch } from './voice.js';
 import { fw, answer } from './fest-words.js';
 import { genie, genieOpen, genieTap, genieShut, letters, LAMP } from './genie.js';
 import { LANGS, tr } from './lang.js';
@@ -91,19 +91,24 @@ const LIGHTS = `<svg class="flights" viewBox="0 0 400 46" preserveAspectRatio="x
 // what: { n: the message, l: language, name, sex, opened, today, by: who wrote it, alerts: {state, on}, onOpen, onShut, look: the owner is trying it out }
 let now = null; export const celebrating = () => !!now;
 export function celebrate(what) {
-  if (now) return; const { n, name = '', sex, today, alerts, onOpen, onShut, look } = what, f = n.fest; if (!look) put(AWAY, null); let l = what.l || 0, kind = look ? look.kind : palOf(sex), opened = !!what.opened, pal = null, S = null, step = kind ? (opened ? 'open' : 'gift') : 'pick', hits = 0, i = Math.floor(Math.random() * 7), pokes = [], timers = [], told = opened, asked = false, met = false, run = 0, line = '';
+  if (now) return; const { n, name = '', sex, today, alerts, onOpen, onShut, look } = what, f = n.fest; if (!look) put(AWAY, null); let l = what.l || 0, kind = look ? look.kind : palOf(sex), opened = !!what.opened, pal = null, S = null, step = kind ? (opened ? 'open' : 'gift') : 'pick', hits = 0, i = Math.floor(Math.random() * 7), pokes = [], timers = [], told = opened, asked = false, met = false, dumb = false, woke = -1e9, run = 0, line = '';
   const d = document.createElement('dialog'), $ = s => d.querySelector(s), v = () => ({ n: name, y: f.y, p: fw(l, kind || 'girl') }), t = (k, x) => fw(l, k, { ...v(), ...x }), later = (fn, ms) => timers.push(setTimeout(fn, ms)); d.id = 'fest'; now = d; d.setAttribute('aria-labelledby', 'festh');
   d.innerHTML = `<canvas class="fsky" aria-hidden="true"></canvas>${TOWN}<canvas class="froad" aria-hidden="true"></canvas>${LIGHTS}<div class="fbar"></div><div class="fmain"></div><canvas class="fpaper" aria-hidden="true"></canvas>`;
   const say = text => { line = text; const b = $('.fsay'); if (!b) return; b.textContent = text; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); };
   // They say these lines one after another: [words, movement]. The mouth goes with the voice, also after the picture was drawn again.
-  // A phone lets a page sound only after a touch, so the first time that they can be heard they begin with the name.
+  // Most phones let a page sound only after a touch, so the first time that they can be heard they begin with the name. met: they were heard. dumb: the sound is on, but this phone waits for a touch.
   const face = { mouth: (...a) => { if (pal && pal.mouth) { pal.talk(true); pal.mouth(...a); } }, talk: on => pal && pal.talk && pal.talk(on) };
-  const talk = (L, end) => { const id = ++run; L = [...L]; if (active() && sound.on) { if (!met && !L[0][2]) L.unshift([t('hey'), 'wave']); met = true; } const go = () => { if (id !== run || now !== d) return; const x = L.shift(); if (!x) return end && end(); say(x[0]); if (x[1]) pal.do(x[1]); speak(x[0], { l, kind, pal: face, done: () => later(go, 260) }); }; go(); };
+  const heard = yes => { if (now !== d) return; if (yes) met = true; dumb = !yes; tone(); };
+  const talk = (L, end) => { const id = ++run; L = [...L]; if (active() && sound.on) { dumb = false; tone(); if (!met && !L[0][2]) L.unshift([t('hey'), 'wave']); } const go = () => { if (id !== run || now !== d) return; const x = L.shift(); if (!x) return end && end(); say(x[0]); if (x[1]) pal.do(x[1]); speak(x[0], { l, kind, pal: face, heard, done: () => later(go, 260) }); }; go(); };
   const greet = () => talk([[t(kind === 'girl' ? 'higirl' : 'hiboy'), 'wave', 1]], () => { if (step === 'gift' && !hits) say(t('tapgift')); });
   const proud = () => (kind === 'girl' ? 'cheer' : 'flex'), playing = () => step === 'open' && say(t('play'));
   // What they say when the gift is open: whose it is, what to do for it, and a happy new year.
   const news = () => { const eve = `${f.y - 1}-12-31`, on = today === eve && zepto.length; return [[t(on ? 'tonight' : 'yours')], ...(zepto.length && today < eve ? [[t('tell'), 'point']] : []), [t('happy'), kind === 'girl' ? 'kiss' : 'thumbs']]; };
-  const bar = () => { $('.fbar').innerHTML = `${look ? `<div class="ftry"><div role="group" aria-label="Character">${['girl', 'boy'].map(k => `<button type="button" data-f="as" data-v="${k}" aria-pressed="${k === kind}">${PALS[k]}</button>`).join('')}</div><div role="group" aria-label="Language">${LANGS.map((x, j) => `<button type="button" data-f="lang" data-v="${j}" aria-pressed="${j === l}">${x[1]}</button>`).join('')}</div></div>` : ''}<span class="fbr"><button type="button" data-f="sound" aria-pressed="${sound.on}" aria-label="${t('snd')}">${sound.on ? SND.on : SND.off}</button><button type="button" data-f="shut" aria-label="${tr(l, 'close')}">${SND.x}</button></span>`; };
+  const bar = () => { $('.fbar').innerHTML = `${look ? `<div class="ftry"><div role="group" aria-label="Character">${['girl', 'boy'].map(k => `<button type="button" data-f="as" data-v="${k}" aria-pressed="${k === kind}">${PALS[k]}</button>`).join('')}</div><div role="group" aria-label="Language">${LANGS.map((x, j) => `<button type="button" data-f="lang" data-v="${j}" aria-pressed="${j === l}">${x[1]}</button>`).join('')}</div></div>` : ''}<span class="fbr"><button type="button" class="fsnd" data-f="sound">${SND.on}${SND.off}<span>${t('sndtap')}</span></button><button type="button" data-f="shut" aria-label="${tr(l, 'close')}">${SND.x}</button></span>`; tone(); };
+  // The button of the sound says what is true: on, off, or on but waiting for a touch. It is changed and not made again, or a tap on it could get lost.
+  const tone = () => { const b = $('.fsnd'); if (!b) return; const s = !sound.on ? 'off' : dumb ? 'wait' : 'on'; b.dataset.s = s; b.setAttribute('aria-pressed', String(s === 'on')); b.setAttribute('aria-label', t(s === 'wait' ? 'sndtap' : 'snd')); };
+  // Everything that they have to say on this page, from the beginning.
+  const tellAll = () => { if (step === 'gift') { if (hits < 3) greet(); } else if (step === 'open') talk(news(), playing); else if (dumb) { dumb = false; tone(); play('fest', false, 0.5); } };
   const head = () => `<h2 id="festh" tabindex="-1">${t(today >= `${f.y}-01-01` ? 'happy' : 'soon')}</h2>`;
   const askRing = () => !look && alerts && alerts.state() === 'off' && !asked;
   const acts = () => (step === 'gift' ? `<button type="button" class="fbtn" data-f="open">${t('open')}</button>` : `${askRing() ? `<div class="fring"><p>${t('ring')}</p><button type="button" class="fbtn" data-f="ring">${tr(l, 'alon')}</button></div>` : ''}<button type="button" class="fbtn${askRing() ? ' two' : ''}" data-f="shut">${look ? 'Close the preview' : t('toapp')}</button>`) + (look ? '' : `<button type="button" class="flink" data-f="other">${t('other')}</button>`);
@@ -130,24 +135,28 @@ export function celebrate(what) {
   const count = () => { if (still()) return; for (const e of d.querySelectorAll('.fgot b[data-n]')) { const to = Number(e.dataset.n), t0 = performance.now(), run = x => { const q = Math.min(1, (x - t0) / 900); e.textContent = inr(to * (1 - (1 - q) ** 3)); if (q < 1 && e.isConnected) requestAnimationFrame(run); else e.textContent = inr(to); }; requestAnimationFrame(run); } later(() => play('coin'), 500); };
   const react = how => { const T = Date.now(); pokes = [...pokes.filter(x => T - x < 3500), T]; if (pokes.length > 5) { how = 'many'; pokes = []; } else if (pal.busy === 'dizzy') return; const [m, w] = answer(l, kind, how, how === 'tap' ? i++ : 0, v()); if (how === 'many') play('dizzy'); talk([[w, m]], () => later(playing, 900)); if (['jump', 'cheer', 'dance'].includes(m) && S && !still()) S.rocket(); };
   // The genie with the poster. The character below him talks with the same voice.
-  const lamp = b => { run++; hush(); const w = t('wow'); genie({ from: b, img: `art/${ZNY[b.dataset.v].poster}.webp`, alt: t(b.dataset.v), kind, words: { close: tr(l, 'close'), big: t('big') }, into: d, hush, busy: on => { for (const s of ['.fmain', '.fbar']) if ($(s)) $(s).inert = on; if (!on) playing(); }, wow: (p, e) => { e.textContent = w; e.hidden = false; e.classList.add('in'); if (active() && sound.on) met = true; p.do('point'); speak(w, { l, kind, pal: p }); } }); };
+  const lamp = b => { run++; hush(); const w = t('wow'); genie({ from: b, img: `art/${ZNY[b.dataset.v].poster}.webp`, alt: t(b.dataset.v), kind, words: { close: tr(l, 'close'), big: t('big') }, into: d, hush, busy: on => { for (const s of ['.fmain', '.fbar']) if ($(s)) $(s).inert = on; if (!on) playing(); }, wow: (p, e) => { e.textContent = w; e.hidden = false; e.classList.add('in'); p.do('point'); speak(w, { l, kind, pal: p, heard }); } }); };
   const DO = {
-    genie: lamp, shut: () => d.close(), sound: () => { sound.set(!sound.on); bar(); if (!sound.on) return hush(); play('tap'); if (step === 'gift') greet(); else if (step === 'open') talk([[t('happy'), proud()]], playing); }, open: () => { if (step !== 'gift' || hits >= 3) return; hits = 2; shake(); },
+    genie: lamp, shut: () => d.close(), sound: () => {
+      // Nothing was heard yet: this tap brings the voice, and does not switch it off. A second tap right after it is from the habit of switching off and on.
+      if (sound.on && (dumb || (!met && step !== 'pick'))) { woke = performance.now(); if (step !== 'pick') play('tap'); return tellAll(); }
+      if (sound.on && performance.now() - woke < 1500) return; sound.set(!sound.on); dumb = false; tone(); if (!sound.on) return hush(); play('tap'); if (step === 'gift') greet(); else if (step === 'open') talk([[t('happy'), proud()]], playing);
+    }, open: () => { if (step !== 'gift' || hits >= 3) return; hits = 2; shake(); },
     pick: b => { kind = b.dataset.v; if (!look) put(PAL, kind); step = opened ? 'open' : 'gift'; draw(); $('#festh').focus({ preventScroll: true }); }, other: () => { step = 'pick'; hits = 0; draw(); $('#festh').focus({ preventScroll: true }); },
     as: b => { kind = b.dataset.v; hits = 0; draw(); }, lang: b => { l = Number(b.dataset.v); draw(); },
     ring: async b => { b.disabled = true; const r = await alerts.on(); if (now !== d) return; asked = r !== 'net'; $('.fact').innerHTML = acts(); if (r === 'on') play('fest', false, 0.5); talk([[tr(l, r === 'on' ? 'alyes' : r === 'net' ? 'jnet' : 'alblockx'), r === 'on' ? 'cheer' : '']], playing); },
   };
   d.back = () => genieShut(); d.addEventListener('cancel', e => { if (genieOpen()) { e.preventDefault(); genieShut(); } });
-  d.addEventListener('click', e => { if (genieOpen()) { const g = e.target.closest('[data-g]'); return g ? genieTap(g) : e.target.closest('.gen') && !e.target.closest('.gfig,.gpal') && genieShut(); } const b = e.target.closest('[data-f]'); if (b) return DO[b.dataset.f](b); if (!met && step === 'gift' && !hits) greet(); });
+  d.addEventListener('click', e => { if (genieOpen()) { const g = e.target.closest('[data-g]'); return g ? genieTap(g) : e.target.closest('.gen') && !e.target.closest('.gfig,.gpal') && genieShut(); } const b = e.target.closest('[data-f]'); if (b) { DO[b.dataset.f](b); return touch(); } if (sound.on && (dumb || (!met && !busy()))) tellAll(); touch(); });
   // A tap, a swipe and a long press on the character are three different things. A tap on the sky sends up a rocket.
   let at = null, held = 0;
   d.addEventListener('pointerdown', e => { if (genieOpen() || e.target.closest('[data-f],.fgot,.fact') || step === 'pick') return; if (e.target.closest('.fpal')) { at = [e.clientX, e.clientY]; clearTimeout(held); held = setTimeout(() => { if (at && step === 'open') { at = null; react('hold'); } }, 560); } else if (e.clientY < innerHeight * 0.6 && S && !still()) S.rocket(e.clientX, e.clientY, true); });
   d.addEventListener('pointerup', e => { if (!at) return; const dx = e.clientX - at[0], dy = e.clientY - at[1]; at = null; clearTimeout(held); if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) return; if (step === 'gift') { const g = box(); if (hits < 3 && (e.clientY > g.top - 26 || Math.abs(dx) > 40)) shake(); else if (hits < 3 && met) talk([[t('tapgift'), 'jump']]); } else if (step === 'open' && !(pal.busy === 'pop')) react(Math.abs(dx) > 40 ? 'swipe' : 'tap'); });
   d.addEventListener('pointercancel', () => { at = null; clearTimeout(held); }); d.addEventListener('contextmenu', e => e.target.closest('.fpal') && e.preventDefault());
-  // Back in the app with the gift still closed: they say hello again.
-  const back = () => { if (!document.hidden && step === 'gift' && !hits) later(() => step === 'gift' && !hits && greet(), 500); }; document.addEventListener('visibilitychange', back);
+  // Back in the app with this page still there: they speak again.
+  const back = () => { if (!document.hidden) later(() => !document.hidden && !genieOpen() && !busy() && step !== 'pick' && tellAll(), 500); }; document.addEventListener('visibilitychange', back);
   d.addEventListener('close', () => { now = null; run++; hush(); genieShut(true); document.removeEventListener('visibilitychange', back); timers.forEach(clearTimeout); if (pal) pal.stop(); if (S) S.stop(); d.remove(); if (onShut) onShut({ opened, kind }); });
-  document.body.append(d); draw(); d.showModal(); $('#festh').focus({ preventScroll: true }); S = sky($('.fsky'), $('.froad'), $('.fpaper')); if (step === 'open') { S.heavy(true); count(); } play('fest', false, 0.5);
+  document.body.append(d); draw(); d.showModal(); $('#festh').focus({ preventScroll: true }); S = sky($('.fsky'), $('.froad'), $('.fpaper')); if (step === 'open') { S.heavy(true); count(); } play('fest', false, 0.5).then(ok => { if (now === d && step === 'pick' && !ok && sound.on && !active()) { dumb = true; tone(); } });
 }
 export const stopFest = () => now && now.close();
 

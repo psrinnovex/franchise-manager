@@ -1,7 +1,7 @@
 // The voice of the two characters. The phone itself speaks (speech synthesis of the browser), so it can say every name, needs no sound file, and no name goes to another service from here.
 // The mouth follows the words: every letter becomes a shape of the mouth, and the phone's own word marks keep both together.
 // A phone without a voice for the language gets a cheerful babble in the pitch of the character, with the same mouth.
-import { sound, chatter, ready } from './chime.js';
+import { sound, chatter, active } from './chime.js';
 
 const TAG = ['en-IN', 'hi-IN', 'kn-IN', 'te-IN'], SY = () => globalThis.speechSynthesis, low = s => String(s || '').toLowerCase().replace('_', '-');
 const HE = /\bmale\b|ravi|hemant|rishi|prabhat|madhur|gagan|mohan|aaron|daniel|david|mark|george/i, SHE = /female|heera|kalpana|veena|isha|lekha|geeta|soumya|neerja|swara|sapna|shruti|samantha|zira/i;
@@ -30,43 +30,61 @@ export function beats(text) {
 }
 
 /* ---------- speaking ---------- */
-const UNIT = 0.088, mute = {}, KEY = 'fm-pace', learned = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, pace = learned(); let job = null;   // pace: how fast this phone really speaks, learned from what it said before
-export const active = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
-export const speaking = () => !!(job && job.on);
+const UNIT = 0.088, KEY = 'fm-pace', learned = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, pace = learned(); let job = null, opened = false, cut = -1e9;   // pace: how fast this phone really speaks, learned from what it said before. opened: this page has spoken. cut: when it was last told to stop
+// A voice that did not come, for each language: how often one after another, and until when nobody asks for it again. A slow start of the phone's speech is not the end of it.
+let deaf = {}; const failed = (l, never) => { const x = deaf[l] || { n: 0, till: 0 }; x.n++; if (never || x.n > 1) x.till = never ? Infinity : performance.now() + 60000; deaf[l] = x; }, isDeaf = l => !!deaf[l] && performance.now() < deaf[l].till;
+const quit = () => { cut = performance.now(); try { SY().cancel(); } catch {} };
+export const speaking = () => !!(job && job.on), busy = () => !!job;   // busy: also while the voice is still on its way
 const over = (me, said) => { if (job !== me) return; job = null; cancelAnimationFrame(me.raf); clearTimeout(me.late); clearTimeout(me.wait); if (me.pal) { me.pal.mouth(0, 13, 0); me.pal.talk(false); } if (me.done) me.done(said); };
-export function hush() { const me = job; job = null; if (!me) return; cancelAnimationFrame(me.raf); clearTimeout(me.late); clearTimeout(me.wait); if (me.pal) me.pal.talk(false); try { SY() && SY().cancel(); } catch {} if (me.stop) me.stop(); }
+export { active };
+export function hush() { const me = job; job = null; if (!me) return; cancelAnimationFrame(me.raf); clearTimeout(me.late); clearTimeout(me.wait); if (me.pal) me.pal.talk(false); if (me.u) quit(); if (me.stop) me.stop(); }
 // Moves the mouth from now on. `unit` is how many seconds one beat of length 1 takes.
 function lips(me, unit) {
-  me.on = true; me.unit = unit; me.tail = Math.min(me.beats.end, 9);   // a voice that is slower than expected: the mouth goes on until it ends
+  cancelAnimationFrame(me.raf); me.on = true; me.cap = me.last = null; me.unit = unit; me.tail = Math.min(me.beats.end, 9);   // a voice that is slower than expected: the mouth goes on until it ends
   me.pos = 0; me.from = performance.now(); let o = 0, w = 13, nod = 0, k = 0, was = -1; const B = me.beats.list; if (me.pal) me.pal.talk(true);
   const frame = now => {
-    if (job !== me) return; let x = me.pos + (now - me.from) / 1000 / me.unit; if (me.cap != null) x = Math.min(x, me.cap); else if (me.u && x > me.beats.end) x = me.beats.end - me.tail + ((x - me.beats.end) % me.tail); while (k < B.length - 1 && B[k + 1].t <= x) k++; while (k > 0 && B[k].t > x) k--;
+    if (job !== me) return; let x = me.pos + (now - me.from) / 1000 / me.unit; if (me.cap != null) x = Math.min(x, me.cap); else if (me.t0 && x > me.beats.end) x = me.beats.end - me.tail + ((x - me.beats.end) % me.tail); while (k < B.length - 1 && B[k + 1].t <= x) k++; while (k > 0 && B[k].t > x) k--;
     const b = B[k], talk = b && x < b.t + b.len ? b.s : SHUT; if (b && b.word && k !== was) nod = 1; was = k; o += (talk[0] - o) * 0.42; w += (talk[1] - w) * 0.42; nod *= 0.9; if (me.pal) me.pal.mouth(o, w, nod); me.raf = requestAnimationFrame(frame);
   };
   me.raf = requestAnimationFrame(frame);
 }
 // The phone says that it is at this letter now: the mouth goes there too, and waits before the word after it.
 function mark(me, at) { const B = me.beats.list, i = B.findIndex(b => b.word && b.at >= at); if (i < 0) return; const next = B.findIndex((b, j) => j > i && b.word), now = performance.now(); if (i > 0 && me.last && B[i].t > me.last.t) { const real = (now - me.last.now) / 1000 / (B[i].t - me.last.t); if (real > UNIT * 0.35 && real < UNIT * 3) me.unit = me.unit * 0.5 + real * 0.5; } me.last = { t: B[i].t, now }; me.pos = B[i].t; me.from = now; me.cap = next < 0 ? null : B[next].t - 0.01; }
-// Only the mouth, without a sound: the sound is off, or the phone lets nothing sound before the first touch.
-function mime(me) { me.u = null; lips(me, UNIT); me.late = setTimeout(() => over(me, false), me.beats.end * UNIT * 1000 + 500); }
+// Only the mouth, without a sound: the sound is off, or the phone lets nothing sound before the first touch. If the voice comes after all, it takes the mouth over.
+function mime(me) { lips(me, UNIT); me.late = setTimeout(() => { if (job !== me) return; if (me.u) quit(); over(me, false); }, me.beats.end * UNIT * 1000 + 500); }
+const tell = (me, yes) => { if (me.told === yes) return; me.told = yes; if (me.heard) me.heard(yes); }, refused = me => { tell(me, false); if (job === me && !me.on) mime(me); };
 async function babble(me) {
-  me.u = me.stop = null; if (!ready()) return mime(me); const u = 0.074, L = me.beats.list.filter(b => b.s[0] > 0.25).slice(0, 60).map(b => ({ t: b.t * u, len: Math.min(0.2, b.len * u), v: b.s }));
-  const stop = await chatter(me.kind, L); if (job !== me) return stop && stop(); if (!stop) return mime(me); me.stop = stop; lips(me, u); me.late = setTimeout(() => over(me, true), me.beats.end * u * 1000 + 250);
+  me.u = me.stop = null; const u = 0.074, L = me.beats.list.filter(b => b.s[0] > 0.25).slice(0, 60).map(b => ({ t: b.t * u, len: Math.min(0.2, b.len * u), v: b.s }));
+  const stop = await chatter(me.kind, L); if (job !== me) return stop && stop(); if (!stop) return refused(me); tell(me, true); me.stop = stop; lips(me, u); me.late = setTimeout(() => over(me, true), me.beats.end * u * 1000 + 250);
 }
-// Says the text. o: {l: language, kind: 'girl' or 'boy', pal: who moves the mouth, done(said: whether it could be heard)}
-export function speak(text, { l = 0, kind = 'girl', pal, done } = {}) {
-  hush(); const said = text.replace(/₹\s?/g, '').replace(/[^\p{L}\p{M}\p{N}\s.,!?।'’-]/gu, ' '), me = (job = { beats: beats(said), pal, kind, done, on: false }); if (document.hidden || !me.beats.list.length) return over(me, false); if (!sound.on || !active()) return mime(me);
-  const S = SY(), v = S ? pick(S.getVoices(), l, kind) : false, key = `${l}${kind}`; if (!S || v === false || mute[l]) return void babble(me);
+// Says the text. o: {l: language, kind: 'girl' or 'boy', pal: who moves the mouth, heard(yes): the voice begins, or the phone waits for a touch, done(said: whether it could be heard)}
+// It is always tried. Nobody can ask a phone beforehand if it lets this page speak, but it says so when it refuses.
+export function speak(text, { l = 0, kind = 'girl', pal, heard, done } = {}) {
+  hush(); const said = text.replace(/₹\s?/g, '').replace(/[^\p{L}\p{M}\p{N}\s.,!?।'’-]/gu, ' '), me = (job = { beats: beats(said), pal, kind, heard, done, on: false }); if (document.hidden || !me.beats.list.length) return over(me, false); if (!sound.on) return mime(me);
+  const S = SY(), v = S ? pick(S.getVoices(), l, kind) : false, key = `${l}${kind}`; if (!S || v === false || isDeaf(l)) return void babble(me);
   const U = new SpeechSynthesisUtterance(said), fit = v && (kind === 'boy' ? HE : SHE).test(v.name); U.lang = v ? v.lang.replace('_', '-') : TAG[l]; if (v) U.voice = v; U.pitch = kind === 'girl' ? (fit ? 1.45 : 1.65) : fit ? 0.85 : 0.5; U.rate = kind === 'girl' ? 1.05 : 0.98; U.volume = 1; me.u = U;   // kept here, or the browser forgets it while it speaks
-  U.onstart = () => { if (job !== me || me.on) return; clearTimeout(me.wait); me.t0 = performance.now(); lips(me, UNIT * (pace[key] || 1)); me.late = setTimeout(() => { if (job !== me) return; hush(); if (me.done) me.done(true); }, me.beats.end * UNIT * 3000 + 5000); };
-  U.onboundary = e => { if (job === me && me.on && (!e.name || e.name === 'word')) mark(me, e.charIndex); };
-  U.onend = () => { if (job !== me) return; if (me.t0) { pace[key] = Math.min(2.2, Math.max(0.5, (performance.now() - me.t0) / 1000 / (me.beats.end * UNIT))); try { localStorage.setItem(KEY, JSON.stringify(pace)); } catch {} } over(me, !!me.t0); };
-  U.onerror = e => { if (job !== me || e.error === 'canceled' || e.error === 'interrupted') return; clearTimeout(me.wait); if (e.error === 'not-allowed') return me.on || mime(me); if (me.on) return over(me, true); mute[l] = true; babble(me); };
-  // The first time a phone gets its voice ready, which takes a moment. If nothing comes, it has none.
-  me.wait = setTimeout(() => { if (job !== me || me.on) return; U.onstart = U.onend = U.onerror = U.onboundary = null; try { S.cancel(); } catch {} mute[l] = true; babble(me); }, 3500);
-  try { S.cancel(); setTimeout(() => { if (job === me) { S.resume(); S.speak(U); } }, 40); } catch { babble(me); }
+  const drop = () => { U.onstart = U.onend = U.onerror = U.onboundary = null; me.u = null; }, none = never => { drop(); quit(); failed(l, never); if (me.on) return; babble(me); };
+  U.onstart = () => { if (job !== me || me.t0) return; clearTimeout(me.wait); clearTimeout(me.late); opened = true; delete deaf[l]; me.t0 = performance.now(); tell(me, true); lips(me, UNIT * (pace[key] || 1)); me.late = setTimeout(() => { if (job !== me) return; hush(); if (me.done) me.done(true); }, me.beats.end * UNIT * 3000 + 5000); };
+  U.onboundary = e => { if (job === me && me.t0 && (!e.name || e.name === 'word')) mark(me, e.charIndex); };
+  U.onend = () => { if (job !== me) return; if (!me.t0) return over(me, false); pace[key] = Math.min(2.2, Math.max(0.5, (performance.now() - me.t0) / 1000 / (me.beats.end * UNIT))); try { localStorage.setItem(KEY, JSON.stringify(pace)); } catch {} over(me, true); };
+  U.onerror = e => {
+    if (job !== me) return; const stopped = e.error === 'canceled' || e.error === 'interrupted'; if (me.t0) return over(me, true);
+    if (e.error === 'not-allowed') { clearTimeout(me.wait); me.u = null; return refused(me); }
+    if (stopped) { if (me.again) return; me.again = true; return void setTimeout(() => job === me && !me.t0 && me.u && say(), 250); }   // the phone was still busy with stopping the line before: once more
+    clearTimeout(me.wait); none(/^(language|voice)-unavailable$/.test(e.error));
+  };
+  const say = () => { try { S.resume(); S.speak(U); me.sent = true; } catch { clearTimeout(me.wait); none(); } };
+  // The first time a phone gets its voice ready, which takes a moment. If nothing comes after a touch, this line is babbled. Before a touch an iPhone says nothing at all: then the mouth moves, and the voice may still come.
+  const wait = ms => { const sure = active(); me.wait = setTimeout(() => { if (job !== me || me.t0) return; if (!active()) refused(me); else if (sure) none(); else wait(2800); }, ms); }; wait(!active() ? 700 : deaf[l] ? 2000 : 3500);
+  // A phone that has just been stopped, or still speaks, needs a moment. Otherwise at once: an iPhone wants the first words inside the touch.
+  if (S.speaking || S.pending) quit(); if (performance.now() - cut < 40) setTimeout(() => job === me && say(), 40); else say();
 }
-if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => document.hidden && hush()); try { SY() && SY().getVoices(); } catch {} }
+// Called inside a touch, until the page has spoken once. An iPhone lets a page speak only when it began inside a touch: a line that it swallowed is said again, or a word without a sound opens the voice for the lines that come later.
+export function touch() {
+  const S = SY(), me = job; if (opened || !S || !sound.on || S.speaking || S.pending || (me && me.u && (!me.sent || me.t0))) return;
+  try { let U = me && me.u; if (!U) { U = new SpeechSynthesisUtterance(' '); U.volume = 0; } S.speak(U); } catch {}
+}
+if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); else for (const l in deaf) if (deaf[l].till !== Infinity) delete deaf[l]; }); try { SY() && SY().getVoices(); } catch {} }
 
 /* ---------- what they call someone ---------- */
 // The own name, not the name of the family: "Putha Sri Hari Reddy" is Sri, "S Naveen Rao" is Naveen, "SUSHIL KUMAR SINGH" is Sushil. Written as a name, so that nobody spells it letter by letter.
