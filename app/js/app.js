@@ -21,6 +21,7 @@ import './rosters.js';
 import './leave.js';
 import './papers.js';
 import './festive.js';
+import './owner-friend.js';
 import { tongue } from './look.js';
 import { newHelp, watchDesk, chatLive } from './desk.js';
 import { waiting, watchTick } from './team.js';

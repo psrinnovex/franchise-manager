@@ -12,7 +12,7 @@ s=s.replace('<link rel="preconnect"',f'<meta http-equiv="Content-Security-Policy
 s=s.replace('<link rel="stylesheet" href="css/me.css">','<link rel="stylesheet" href="css/me.css">\n<link rel="stylesheet" href="css/online.css">').replace('<body>','<body class="staff">\n<div id="net" role="status" hidden></div>').replace('<script type="module" src="js/app.js"></script>','<script src="config.js"></script>\n<script type="module" src="js/online.js"></script>')
 open('dist/index.html','w').write(s)
 # One page for each phone app. Same code, but its own name, icon, colour and login.
-for kind,name,short,icon,col in (('owner','Store Owner','Store Owner','icon','#4a16a5'),('staff','Store Staff','Store Staff','staff','#097d70')):
+for kind,name,short,icon,col in (('owner','Store Owner','Store Owner','icon','#4a16a5'),('staff','Store Staff','Store Staff','staff','#3a128c')):
     t=s.replace('<html lang="en">',f'<html lang="en" data-app="{kind}">').replace('<title>Franchise Manager</title>',f'<title>{name}</title>').replace('app.webmanifest',f'{kind}.webmanifest').replace('icon-192.png',f'{icon}-192.png').replace('content="#4a16a5"',f'content="{col}"')
     assert t.count(f'data-app="{kind}"')==1 and name in t and f'{kind}.webmanifest' in t
     open(f'dist/{kind}.html','w').write(t)
