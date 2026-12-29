@@ -156,6 +156,8 @@ async function owner(boss, who, own = {}) {
   const day = x => new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   box.saveFile = saveBlob; let gone = false; // The main owner can look at the app as the other owners see it, in this tab only.
   box.peek = !boss && main && peeking(); box.view = !boss && (level === 'view' || box.peek); box.main = !boss && main && !box.peek; box.only = stores; document.body.classList.toggle('look', box.view);
+  // Their language is there while the stores open, not only after it.
+  if (box.view) import('./speak.js').then(s => s.langNow() || s.speak(s.langSaved(box.peek))).catch(() => {});
   // When another owner changes what this one may do, the app opens again with it.
   if (!boss) { const same = async () => { const { data, error } = await who(); if (!error && (!data || data.level !== level || String(data.stores || '') !== String(stores || '') || data.main !== main)) location.reload(); }; setInterval(() => document.hidden || same(), 60000); document.addEventListener('visibilitychange', () => document.hidden || same()); }
   if (boss) {
