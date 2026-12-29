@@ -1,15 +1,8 @@
-// The voice of the two characters. The phone itself speaks (speech synthesis of the browser), so it can say every name, needs no sound file, and no name goes to another service from here.
-// The mouth follows the words: every letter becomes a shape of the mouth, and the phone's own word marks keep both together.
-// A phone without a voice for the language gets a cheerful babble in the pitch of the character, with the same mouth.
-import { sound, chatter, ready } from './chime.js';
-
-const TAG = ['en-IN', 'hi-IN', 'kn-IN', 'te-IN'], SY = () => globalThis.speechSynthesis, low = s => String(s || '').toLowerCase().replace('_', '-');
-const HE = /\bmale\b|ravi|hemant|rishi|prabhat|madhur|gagan|mohan|aaron|daniel|david|mark|george/i, SHE = /female|heera|kalpana|veena|isha|lekha|geeta|soumya|neerja|swara|sapna|shruti|samantha|zira/i;
-// The best voice of this phone for the language, of the right kind if there is one. Only voices that are on the phone itself: another one would send the name away. null: the phone does not say. false: it has none.
-export function pick(list, l, kind) {
-  if (!list || !list.length) return null; list = list.filter(v => v.localService !== false); const t = low(TAG[l]), L = list.filter(v => low(v.lang) === t), M = L.length ? L : list.filter(v => low(v.lang).split('-')[0] === t.split('-')[0]); if (!M.length) return false;
-  const mark = v => (kind === 'boy' ? HE : SHE).test(v.name) * 4 - (kind === 'boy' ? SHE : HE).test(v.name) * 2; return [...M].sort((a, b) => mark(b) - mark(a))[0];
-}
+// The voice of the two characters: recordings in four languages (app/voice, made by tools/voices.py), a sweet one for Chinni and a cheerful one for Rocky.
+// A line can begin with "Hey Sri!": that is a recording of its own, one for each of many first names, so nothing about a person is in the files or leaves the app.
+// The mouth is moved by the sound itself: how loud it is at this moment is how far it opens, and the letters give its shape. Without a recording they babble, with the same mouth.
+import { sound, chatter, wakeUp, clock, duck } from './chime.js';
+import { NAMES } from './names.js';
 
 /* ---------- what the mouth does ---------- */
 // A shape is [how open, half its width]. Vowels are long, lips close for m, b and p.
@@ -28,45 +21,51 @@ export function beats(text) {
   }
   return { list: out, end: t };
 }
+// How open the mouth is in each 1/40 second of a recording, from 0 to 1, and how much of it was heard until then.
+const STEP = 1 / 40;
+export function curve(d, rate) {
+  const n = Math.max(1, Math.ceil(d.length / rate / STEP)), k = rate * STEP, L = []; let top = 0; for (let i = 0; i < n; i++) { let s = 0, m = 0; for (let j = Math.floor(i * k); j < Math.min(d.length, (i + 1) * k); j += 3) { s += d[j] * d[j]; m++; } const v = Math.sqrt(s / (m || 1)); L.push(v); top = Math.max(top, v); }
+  const open = L.map(v => { const x = v / (top || 1); return x < 0.07 ? 0 : Math.min(1, 0.16 + x * 1.05); }); let sum = 0; const heard = open.map(x => (sum += x)); return { open, heard: heard.map(x => x / (sum || 1)) };
+}
+
+/* ---------- the recordings ---------- */
+const HEY = /^(?:Hey|अरे|ಹೇ|హేయ్) ([^!]+)!\s*/, slug = s => s.toLowerCase().replace(/[^a-z]/g, '');
+// A short number for a line, the same as in tools/voices.py: the name of its file.
+export const mark = s => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(s)) h = Math.imul(h ^ b, 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
+export const parts = (text, l, kind) => { const m = text.match(HEY), rest = m ? text.slice(m[0].length) : text; return [...(m ? [{ text: m[0].trim(), urls: [...(NAMES.has(slug(m[1])) ? [`voice/n/${kind}-${slug(m[1])}.mp3`] : []), `voice/hey-${kind}.mp3`] }] : []), ...(rest.trim() ? [{ text: rest.trim(), urls: [`voice/${mark(`${kind}|${l}|${rest.trim()}`)}.mp3`] }] : [])]; };
+const got = new Map(), load = url => { if (!got.has(url)) got.set(url, fetch(url).then(r => (r.ok && !/html/.test(r.headers.get('content-type')) ? r.arrayBuffer() : null)).then(async a => { const c = a && clock(); if (!c) return null; const b = await c.decodeAudioData(a); return { b, ...curve(b.getChannelData(0), b.sampleRate) }; }).then(x => x || (got.delete(url), null), () => { got.delete(url); return null; })); return got.get(url); };
+const first = async urls => { for (const u of urls) { const x = await load(u); if (x) return x; } return null; }, soon = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+// Gets lines ready before they are said.
+export const prepare = (lines, l, kind) => { if (sound.on && clock()) for (const t of lines) for (const p of parts(t, l, kind)) first(p.urls); };
 
 /* ---------- speaking ---------- */
-const UNIT = 0.088, mute = {}, KEY = 'fm-pace', learned = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, pace = learned(); let job = null;   // pace: how fast this phone really speaks, learned from what it said before
-export const active = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
-export const speaking = () => !!(job && job.on);
-const over = (me, said) => { if (job !== me) return; job = null; cancelAnimationFrame(me.raf); clearTimeout(me.late); clearTimeout(me.wait); if (me.pal) { me.pal.mouth(0, 13, 0); me.pal.talk(false); } if (me.done) me.done(said); };
-export function hush() { const me = job; job = null; if (!me) return; cancelAnimationFrame(me.raf); clearTimeout(me.late); clearTimeout(me.wait); if (me.pal) me.pal.talk(false); try { SY() && SY().cancel(); } catch {} if (me.stop) me.stop(); }
-// Moves the mouth from now on. `unit` is how many seconds one beat of length 1 takes.
-function lips(me, unit) {
-  me.on = true; me.unit = unit; me.tail = Math.min(me.beats.end, 9);   // a voice that is slower than expected: the mouth goes on until it ends
-  me.pos = 0; me.from = performance.now(); let o = 0, w = 13, nod = 0, k = 0, was = -1; const B = me.beats.list; if (me.pal) me.pal.talk(true);
-  const frame = now => {
-    if (job !== me) return; let x = me.pos + (now - me.from) / 1000 / me.unit; if (me.cap != null) x = Math.min(x, me.cap); else if (me.u && x > me.beats.end) x = me.beats.end - me.tail + ((x - me.beats.end) % me.tail); while (k < B.length - 1 && B[k + 1].t <= x) k++; while (k > 0 && B[k].t > x) k--;
-    const b = B[k], talk = b && x < b.t + b.len ? b.s : SHUT; if (b && b.word && k !== was) nod = 1; was = k; o += (talk[0] - o) * 0.42; w += (talk[1] - w) * 0.42; nod *= 0.9; if (me.pal) me.pal.mouth(o, w, nod); me.raf = requestAnimationFrame(frame);
-  };
+const UNIT = 0.088; let job = null; export const speaking = () => !!(job && job.on);
+const over = (me, said) => { if (job !== me) return; job = null; cancelAnimationFrame(me.raf); clearTimeout(me.late); duck(false); if (me.pal) { me.pal.mouth(0, 13, 0); me.pal.talk(false); } if (me.done) me.done(said); };
+export function hush() { const me = job; job = null; if (!me) return; cancelAnimationFrame(me.raf); clearTimeout(me.late); duck(false); if (me.pal) me.pal.talk(false); if (me.stop) me.stop(); }
+// `where(now)` gives [how open or null, which place in the beats] for this moment.
+function lips(me, where) {
+  me.on = true; let o = 0, w = 13, nod = 0, k = 0, was = -1; const B = me.beats.list; if (me.pal) me.pal.talk(true);
+  const frame = () => { if (job !== me) return; const [loud, x] = where(); while (k < B.length - 1 && B[k + 1].t <= x) k++; while (k > 0 && B[k].t > x) k--; const b = B[k], s = b && x < b.t + b.len ? b.s : SHUT, open = loud == null ? s[0] : loud * (s === SHUT ? 0.35 : 0.45 + s[0] * 0.55); if (b && b.word && k !== was) nod = 1; was = k; o += (open - o) * 0.55; w += (s[1] - w) * 0.4; nod *= 0.9; if (me.pal) me.pal.mouth(o < 0.03 ? 0 : o, w, nod); me.raf = requestAnimationFrame(frame); };
   me.raf = requestAnimationFrame(frame);
 }
-// The phone says that it is at this letter now: the mouth goes there too, and waits before the word after it.
-function mark(me, at) { const B = me.beats.list, i = B.findIndex(b => b.word && b.at >= at); if (i < 0) return; const next = B.findIndex((b, j) => j > i && b.word), now = performance.now(); if (i > 0 && me.last && B[i].t > me.last.t) { const real = (now - me.last.now) / 1000 / (B[i].t - me.last.t); if (real > UNIT * 0.35 && real < UNIT * 3) me.unit = me.unit * 0.5 + real * 0.5; } me.last = { t: B[i].t, now }; me.pos = B[i].t; me.from = now; me.cap = next < 0 ? null : B[next].t - 0.01; }
 // Only the mouth, without a sound: the sound is off, or the phone lets nothing sound before the first touch.
-function mime(me) { me.u = null; lips(me, UNIT); me.late = setTimeout(() => over(me, false), me.beats.end * UNIT * 1000 + 500); }
+function mime(me) { const t0 = performance.now(); lips(me, () => [null, (performance.now() - t0) / 1000 / UNIT]); me.late = setTimeout(() => over(me, false), me.beats.end * UNIT * 1000 + 500); }
 async function babble(me) {
-  me.u = me.stop = null; if (!ready()) return mime(me); const u = 0.074, L = me.beats.list.filter(b => b.s[0] > 0.25).slice(0, 60).map(b => ({ t: b.t * u, len: Math.min(0.2, b.len * u), v: b.s }));
-  const stop = await chatter(me.kind, L); if (job !== me) return stop && stop(); if (!stop) return mime(me); me.stop = stop; lips(me, u); me.late = setTimeout(() => over(me, true), me.beats.end * u * 1000 + 250);
+  const u = 0.074, stop = await chatter(me.kind, me.beats.list.filter(b => b.s[0] > 0.25).slice(0, 60).map(b => ({ t: b.t * u, len: Math.min(0.2, b.len * u), v: b.s }))); if (job !== me) return stop && stop(); if (!stop) return mime(me);
+  const t0 = performance.now(); me.stop = stop; lips(me, () => [null, (performance.now() - t0) / 1000 / u]); me.late = setTimeout(() => over(me, true), me.beats.end * u * 1000 + 250);
 }
 // Says the text. o: {l: language, kind: 'girl' or 'boy', pal: who moves the mouth, done(said: whether it could be heard)}
-export function speak(text, { l = 0, kind = 'girl', pal, done } = {}) {
-  hush(); const said = text.replace(/₹\s?/g, '').replace(/[^\p{L}\p{M}\p{N}\s.,!?।'’-]/gu, ' '), me = (job = { beats: beats(said), pal, kind, done, on: false }); if (document.hidden || !me.beats.list.length) return over(me, false); if (!sound.on || !active()) return mime(me);
-  const S = SY(), v = S ? pick(S.getVoices(), l, kind) : false, key = `${l}${kind}`; if (!S || v === false || mute[l]) return void babble(me);
-  const U = new SpeechSynthesisUtterance(said), fit = v && (kind === 'boy' ? HE : SHE).test(v.name); U.lang = v ? v.lang.replace('_', '-') : TAG[l]; if (v) U.voice = v; U.pitch = kind === 'girl' ? (fit ? 1.45 : 1.65) : fit ? 0.85 : 0.5; U.rate = kind === 'girl' ? 1.05 : 0.98; U.volume = 1; me.u = U;   // kept here, or the browser forgets it while it speaks
-  U.onstart = () => { if (job !== me || me.on) return; clearTimeout(me.wait); me.t0 = performance.now(); lips(me, UNIT * (pace[key] || 1)); me.late = setTimeout(() => { if (job !== me) return; hush(); if (me.done) me.done(true); }, me.beats.end * UNIT * 3000 + 5000); };
-  U.onboundary = e => { if (job === me && me.on && (!e.name || e.name === 'word')) mark(me, e.charIndex); };
-  U.onend = () => { if (job !== me) return; if (me.t0) { pace[key] = Math.min(2.2, Math.max(0.5, (performance.now() - me.t0) / 1000 / (me.beats.end * UNIT))); try { localStorage.setItem(KEY, JSON.stringify(pace)); } catch {} } over(me, !!me.t0); };
-  U.onerror = e => { if (job !== me || e.error === 'canceled' || e.error === 'interrupted') return; clearTimeout(me.wait); if (e.error === 'not-allowed') return me.on || mime(me); if (me.on) return over(me, true); mute[l] = true; babble(me); };
-  // The first time a phone gets its voice ready, which takes a moment. If nothing comes, it has none.
-  me.wait = setTimeout(() => { if (job !== me || me.on) return; U.onstart = U.onend = U.onerror = U.onboundary = null; try { S.cancel(); } catch {} mute[l] = true; babble(me); }, 3500);
-  try { S.cancel(); setTimeout(() => { if (job === me) { S.resume(); S.speak(U); } }, 40); } catch { babble(me); }
+export async function speak(text, { l = 0, kind = 'girl', pal, done } = {}) {
+  hush(); const me = (job = { beats: beats(text), pal, kind, done, on: false }); if (document.hidden || !me.beats.list.length) return over(me, false); if (!sound.on || !(await wakeUp())) return job === me && mime(me); if (job !== me) return;
+  const P = parts(text, l, kind), R = await Promise.all(P.map(p => soon(first(p.urls), 2600))); if (job !== me) return; const c = clock(); if (!R.length || !R[R.length - 1] || !c) return babble(me);
+  // One after the other, on the clock of the sound. The picture waits as long as the loudspeaker does.
+  let at = c.currentTime + 0.04; const L = [], bs = P.map(p => beats(p.text)); let off = 0; me.beats = { list: [], end: 0 }; duck(true, R.reduce((s, r) => s + (r ? r.b.duration : 0), 1));
+  R.forEach((r, i) => { if (r) { const s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.15; s.buffer = r.b; s.connect(g).connect(clock.out()); s.start(at); L.push({ s, r, at, off, end: bs[i].end }); at += r.b.duration + (i < R.length - 1 ? 0.06 : 0); } me.beats.list.push(...bs[i].list.map(b => ({ ...b, t: b.t + off }))); off += bs[i].end; }); me.beats.end = off;
+  me.stop = () => L.forEach(x => { try { x.s.stop(); } catch {} }); const late = Math.min(0.25, c.outputLatency || c.baseLatency || 0);
+  lips(me, () => { const t = c.currentTime - late, x = L.findLast(q => t >= q.at) || L[0], i = Math.floor((t - x.at) / STEP); return i < 0 || i >= x.r.open.length ? [0, x.off + (i < 0 ? 0 : x.end)] : [x.r.open[i], x.off + x.r.heard[i] * x.end * 0.999]; });
+  me.late = setTimeout(() => over(me, true), (at - c.currentTime + late) * 1000 + 60);
 }
-if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => document.hidden && hush()); try { SY() && SY().getVoices(); } catch {} }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden && hush());
 
 /* ---------- what they call someone ---------- */
 // The own name, not the name of the family: "Putha Sri Hari Reddy" is Sri, "S Naveen Rao" is Naveen, "SUSHIL KUMAR SINGH" is Sushil. Written as a name, so that nobody spells it letter by letter.
@@ -74,5 +73,6 @@ const FAMILY = new Set('reddy rao naidu raju goud gowda gouda chowdary chowdhary
 const TITLE = new Set('shaik shaikh sheikh sk syed md mohd mohammed mohammad muhammad bibi mr mrs ms kumari'.split(' '));   // said before or between names
 export function callName(full) {
   const all = String(full || '').trim().split(/\s+/), low1 = x => x.replace(/\./g, '').toLowerCase(), w = all.filter(x => low1(x).length > 1), own = w.filter(x => !TITLE.has(low1(x))), core = own.length ? own : w, before = w.length > 2 && !(w.length === 3 && FAMILY.has(low1(w[2])));
-  const n = (before && core[1]) || core[0] || all[0] || ''; return n === n.toUpperCase() && n.length > 1 ? n[0] + n.slice(1).toLowerCase() : n;
+  // Many write the name of the family first. The one that is known as a first name is taken then.
+  const known = x => NAMES.has(slug(x)) && !FAMILY.has(low1(x)), one = (before && core[1]) || core[0] || all[0] || '', n = known(one) ? one : core.find(known) || one; return n === n.toUpperCase() && n.length > 1 ? n[0] + n.slice(1).toLowerCase() : n;
 }

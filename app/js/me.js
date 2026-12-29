@@ -19,6 +19,7 @@ import { festCard, fillPals, isFest, festOn, palOf, celebrate, celebrating, stop
 import { fw } from './fest-words.js';
 import { ring, sound, play } from './chime.js';
 import { callName } from './voice.js';
+import { alertShow, endShow } from './show.js';
 import { dress, enter, sideways, swipeTip, reveal, tabs, setPlace, hint, flip, swipe, picking, pressing, pager, PAGE, setWords, cheer, talkOff } from './kit.js';
 
 export const me = { feed: null, notices: [], policy: null, replies: [], tickets: [], desk: null, ids: null, send: null, call: null, proof: null, preview: false, live: true };
@@ -499,11 +500,18 @@ const saidBad = r => { if (r && r.ok) return false; toast(t('jnet'), true); retu
 export function refreshMe() {
   if (!root || !me.feed) return drawMe();
   const ids = messages().map(x => x.id), key = JSON.stringify([me.feed, me.policy && me.policy.v]);
-  if (S.seen) { const fresh = messages().find(x => !S.seen.has(x.id)); if (fresh) { toast(`${t('newmsg')}: ${fresh.title}`); chime(fresh.id, fresh.hot, !!fresh.fest); if (!fresh.fest) setTimeout(() => friend.react('news'), 300); if (fresh.fest && !celebrating()) S.fest = fresh.id; } else if (S.key !== key) toast(t('updated')); }
-  S.seen = new Set(ids); S.key = key; const hk = tickets().filter(x => x.last.side !== 's').map(x => `${x.id}|${x.last.ts}`), hn = S.hk && fresh().find(x => !S.hk.has(`${x.id}|${x.last.ts}`) && !(S.view === 'ticket' && H.id === x.id && !document.hidden)); if (hn) { toast(`${t('hdnew')}: ${hn.last.text || t('hphoto')}`.slice(0, 110)); chime(''); } S.hk = new Set(hk); drawMe();
+  if (S.seen) { const fresh = messages().find(x => !S.seen.has(x.id)); if (fresh) { chime(fresh.id, fresh.hot, !!fresh.fest); if (fresh.fest || !visit(fresh.title, fresh.hot, () => { S.note = fresh.id; go('note'); })) toast(`${t('newmsg')}: ${fresh.title}`); if (fresh.fest && !celebrating()) S.fest = fresh.id; } else if (S.key !== key) toast(t('updated')); }
+  S.seen = new Set(ids); S.key = key; const hk = tickets().filter(x => x.last.side !== 's').map(x => `${x.id}|${x.last.ts}`), hn = S.hk && fresh().find(x => !S.hk.has(`${x.id}|${x.last.ts}`) && !(S.view === 'ticket' && H.id === x.id && !document.hidden)); if (hn) { const w = `${t('hdnew')}: ${hn.last.text || t('hphoto')}`.slice(0, 110); if (!visit(w, false, () => { H.id = hn.id; H.text = ''; go('ticket'); })) toast(w); chime(''); } S.hk = new Set(hk); drawMe();
   // A gift that comes while the app is open is shown at once, unless the person is in the middle of something.
   if (S.fest) { const id = S.fest; S.fest = ''; const e = document.activeElement; if (!me.preview && !document.hidden && TABS.some(x => x[0] === S.view) && !S.form && !(e && /INPUT|TEXTAREA|SELECT/.test(e.tagName)) && !document.querySelector('dialog[open]')) { if (gift()) once(`${id}|${stage(gift())}`); openGift(id); } }
 }
+// A message comes with a visit: Rocky on his motorbike, or Chinni as a fairy (show.js). Not in the middle of something, and not when the person sent them away. Gives back whether they come.
+// News that came while the app was in the background is brought when the person is back.
+let later = null; const visit = (title, hot, open) => {
+  const kind = palOf(me.sex), e = document.activeElement; if (me.preview || !kind || friend.away || celebrating() || S.form || (e && /INPUT|TEXTAREA|SELECT/.test(e.tagName)) || document.querySelector('dialog[open]')) return false;
+  if (document.hidden) { later = () => visit(title, hot, open) || toast(title); return true; } return alertShow({ kind, l: S.lang, name: firstName(), title, hot, open }) || (setTimeout(() => friend.react('news'), 300), false);
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden || !later) return; const f = later; later = null; setTimeout(() => root && f(), 900); });
 // The sound of the open app, for news that this page noticed itself.
 const chime = (id, hot, fest) => { if (me.preview) return; if (me.alerts && me.alerts.bell) me.alerts.bell(id, hot); else ring(id, { hot, fest }); };
 // Opens a screen. how: 'tab' is the bottom bar; without it the screen opens on top of this one, and Back returns here.
@@ -549,7 +557,7 @@ async function detail(e) { const k = e.dataset.det; DT.v[k] = e.value; if (DT.ba
 export const wantsDetails = () => C.selfNeed((me.feed || {}).blank, me.ids, who()).length > 0;
 const keepAsk = () => { const a = root.querySelector('#h-text'), b = root.querySelector('#h-priv'); if (a) H.words = a.value; if (b) H.priv = b.checked; };
 export function openMe(el, tools) {
-  root = el; ({ esc, toast, ic } = tools); onExit = tools.exit ? () => { friend.stop(); stopFest(); tools.exit(); } : null; Object.assign(S, { view: tools.view || 'home', seen: null, key: null, form: null, ink: [], month: 0, chk: null, cmp: null, eyes: false }); Object.assign(SD, { sheet: null, dirty: false, err: '' }); Object.assign(DT, { v: {}, bad: '', busy: false });
+  root = el; ({ esc, toast, ic } = tools); onExit = tools.exit ? () => { friend.stop(); endShow(); stopFest(); tools.exit(); } : null; Object.assign(S, { view: tools.view || 'home', seen: null, key: null, form: null, ink: [], month: 0, chk: null, cmp: null, eyes: false }); Object.assign(SD, { sheet: null, dirty: false, err: '' }); Object.assign(DT, { v: {}, bad: '', busy: false });
   if (!el.dataset.on) {
     el.dataset.on = 1;
     el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b && ACT[b.dataset.m]) ACT[b.dataset.m](b); });
