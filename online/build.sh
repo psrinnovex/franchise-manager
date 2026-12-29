@@ -2,7 +2,6 @@
 # build.sh <supabase url> <publishable key>: makes the folder that goes online.
 set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist; cp -r ../app/js ../app/css ../app/art ../app/voice ../app/vendor dist/; cp web/online.js web/cloud.js web/alerts.js web/bytes.js web/update.js dist/js/; echo "export const sample = () => { throw new Error('The online app has no examples'); };" > dist/js/sample.js; cp web/online.css dist/css/; cp web/icon-*.png web/staff-*.png web/badge-96.png web/_headers dist/; cp -r web/.well-known dist/; for a in staff owner; do [ ! -f web/store-$a.apk ] || cp web/store-$a.apk dist/; done
 echo "export * from '@supabase/supabase-js'" > ../test/sb-entry.js; (cd ../test && npx esbuild sb-entry.js --bundle --format=esm --minify --target=es2020 --outfile=../online/dist/vendor/supabase.js --log-level=error)
-V=$(cat dist/js/*.js dist/css/*.css | sha256sum | cut -c1-12); sed "s/__V__/$V/" web/sw.js > dist/sw.js
 python3 - "$1" "$2" <<'P'
 import sys,json,re
 s=open('../app/index.html').read(); u,k=sys.argv[1:3]; h=u.split('://')[1]
@@ -17,7 +16,7 @@ for kind,name,short,icon,col in (('owner','Store Owner','Store Owner','icon','#4
     assert t.count(f'data-app="{kind}"')==1 and name in t and f'{kind}.webmanifest' in t
     open(f'dist/{kind}.html','w').write(t)
     json.dump({'id':f'/{kind}','name':name,'short_name':short,'start_url':f'/{kind}','scope':f'/{kind}','display':'standalone','background_color':col,'theme_color':col,'icons':[{'src':f'{icon}-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':p} for n in (192,512) for p in ('any','maskable')],'related_applications':[{'platform':'play','id':'com.pshrinnovex.franchise'+('manager' if kind=='owner' else 'staff')}],'prefer_related_applications':False},open(f'dist/{kind}.webmanifest','w'))
-open('dist/_redirects','w').write('/owner /owner.html 200\n/staff /staff.html 200\n')
+open('dist/_redirects','w').write('/ /index.html 200\n/owner /owner.html 200\n/staff /staff.html 200\n')
 # 2: an app that can show alerts under its own name. 1: the first one, which cannot.
 import os,zipfile
 def shell(f):
@@ -47,4 +46,5 @@ tell=int(open('web/tell.txt').read())
 open('dist/config.js','w').write('window.FM = '+json.dumps({'url':u,'key':k,**{n:v for n,v in (('tell',tell),('apk',shell('dist/store-staff.apk')),('ownerapk',shell('dist/store-owner.apk')),('apkv',ver('dist/store-staff.apk')),('ownerapkv',ver('dist/store-owner.apk'))) if v}})+';\n')
 json.dump({'name':'Franchise Manager','short_name':'Franchise','start_url':'./','display':'standalone','background_color':'#ffffff','theme_color':'#4a16a5','icons':[{'src':f'icon-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':p} for n in (192,512) for p in ('any','maskable')]},open('dist/app.webmanifest','w'))
 P
+python3 files.py dist
 echo built $(du -sh dist | cut -f1)

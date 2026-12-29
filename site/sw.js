@@ -1,12 +1,68 @@
-// Opens the app quickly on weak internet. App files only: pay, scores and letters are never kept here.
-// The big files of the photo reader have their own place, 'reader-…' (app/js/reader.js), and stay when the app is updated.
-const C = 'app-0b083d0d299c';
-self.addEventListener('install', e => { self.skipWaiting(); });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C && !/^reader-/.test(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+// The app on the phone. App files only: pay, scores, letters and photos are never kept here.
+// The phone keeps one whole copy of the app and opens from it, also without internet and when the website is switched off because its free limit is used up.
+// When the app opens it asks for one small file, files.json (online/files.py), instead of all 130. If that names a newer app, the files that changed are fetched first, all or none, and then the new app opens.
+// A file is kept under its fingerprint, so a file that did not change is never fetched twice. The big files of the photo reader have their own place, 'reader-…' (app/js/reader.js).
+const V = '2f25b8b12094', BOX = 'files-1', OWN = location.origin;
+// A second website with the same files, such as 'https://franchise-manager.<name>.workers.dev'. When it is set, phones ask it first, and this website only if it does not answer or is behind. A phone never goes back to an older app.
+const SPARE = '';
+const FROM = SPARE ? [SPARE, OWN] : [OWN], SAFE = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(), geolocation=()' };
+const at = k => `${OWN}/-/${k}`, keep = async (k, x) => (await caches.open(BOX)).put(at(k), x), kept = async k => (await caches.open(BOX)).match(at(k)), parse = t => ({ ...JSON.parse(t), t });
+const get = async (from, path, ms = 25000) => { const r = await fetch(from + path, { cache: 'no-cache', credentials: 'omit', signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(`${r.status} ${path}`); return r; };
+const list = async () => { const r = await kept('now'); return r ? parse(await r.text()) : null; };
+// Where a file is kept. '' for a file that the list does not know.
+const place = (L, p) => { if (!L) return ''; const d = Object.keys(L.dirs).find(x => p.startsWith(x)); return L.must[p] || L.later[p] || (d ? L.dirs[d] + p : ''); };
+// Fetches one file and keeps it, if it is the one that the list means: an error page or a file of another version is not. Netlify writes a comment into the pages, so a page is known by what it opens.
+async function bring(from, p, want) {
+  const r = await get(from, p), b = await r.arrayBuffer(), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(n => n.toString(16).padStart(2, '0')).join('').slice(0, 12);
+  if (/^\/(staff|owner)?$/.test(p) ? !new TextDecoder().decode(b).includes('src="js/online.js"') : h !== want) throw new Error(`not the right file: ${p}`); await keep(want, new Response(b, { headers: { ...SAFE, 'content-type': r.headers.get('content-type') || '' } }));
+}
+const each = async (L, n, f) => { L = [...L]; await Promise.all(Array.from({ length: n }, async () => { for (let x; (x = L.shift()); ) await f(x).catch(e => { L.length = 0; throw e; }); })); };
+const missing = async o => { const have = new Set((await (await caches.open(BOX)).keys()).map(r => r.url)); return Object.entries(o).filter(([, h]) => !have.has(at(h))); };
+// The pictures and the parts that are not used every day come after the app is open.
+const rest = async L => { const M = L ? await missing(L.later) : []; for (const from of FROM) if (M.length) try { return await each(M, 2, ([p, h]) => bring(from, p, h)); } catch (e) { console.warn(from, e); } };
+let busy = null; const update = () => (busy ||= renew().catch(e => { console.warn(e); return list(); }).finally(() => { busy = null; }));
+async function renew() {
+  const old = await list();
+  for (const from of FROM) try {
+    const L = parse(await (await get(from, '/files.json', 8000)).text()); if (!L.must['/staff'] || !L.at) continue; if (old && L.at === old.at) return old; if (old && L.at < old.at) continue;
+    await each(await missing(L.must), 8, ([p, h]) => bring(from, p, h)); await keep('now', new Response(L.t));
+    return L;
+  } catch (e) { console.warn(from, e); }
+  return old;
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// Which list each open screen was opened with, so that it never gets files of two versions. It is kept on the phone too ('use/…'), because every new version brings a new helper, which takes over the open screens. null: that screen has everything from the website.
+const using = new Map(), use = async (id, L) => { using.set(id, L); await keep(`use/${id}`, new Response(L ? L.t : '')); };
+const used = async id => { if (!using.has(id)) { const r = id ? await kept(`use/${id}`) : null, t = r ? await r.text() : ''; using.set(id, r ? (t ? parse(t) : null) : undefined); } return using.get(id); };
+// Removes what neither the newest version nor an open screen needs.
+async function sweep() {
+  const box = await caches.open(BOX), K = (await box.keys()).filter(r => r.url.startsWith(at(''))), L = [await list()]; if (!L[0]) return;
+  for (const r of K) { const id = r.url.split('/-/use/')[1]; if (id) { if (await self.clients.get(id)) L.push(await used(id)); else { using.delete(id); await box.delete(r); } } }
+  const good = L.filter(Boolean).flatMap(l => [l.must, l.later, l.dirs].flatMap(o => Object.values(o))); for (const r of K) if (!/\/-\/(now$|odd$|use\/)/.test(r.url) && !good.some(h => r.url.startsWith(at(h)))) await box.delete(r);
+}
+// From the website, and from the phone when the website does not answer or answers with an error.
+async function site(q, k) {
+  const r = await fetch(q).catch(() => null); if (r && r.ok) return r; const x = k && (await kept(k)); if (x) return x;
+  if (SPARE && new URL(q.url).origin === OWN) { const s = await get(SPARE, new URL(q.url).pathname).catch(() => null); if (s) return new Response(await s.blob(), { headers: { ...SAFE, 'content-type': s.headers.get('content-type') || '' } }); }
+  return r || Response.error();
+}
+async function open(e, p) {
+  const old = await list(), odd = await kept('odd').then(r => (r ? r.text() : '')), job = old && update(); if (job) e.waitUntil(job);
+  // Someone changed the website and did not run files.py: the list is not true, and everything comes from the website until there is a new list.
+  const L = old && ((await Promise.race([job, wait(3500)])) || old), k = place(L, p), own = !L || L.v === odd; e.waitUntil(use(e.resultingClientId, own ? null : L)); if (own) return site(e.request, k);
+  return (k && (await kept(k))) || site(e.request, k);
+}
+async function part(e, p) {
+  const mine = await used(e.clientId), L = mine || (await list()), k = place(L, p); if (mine === null) return site(e.request, k);
+  const x = k && (await kept(k)); if (x) return x; const r = await site(e.request, k); if (k && k.endsWith(p) && r.status === 200) e.waitUntil(keep(k, r.clone())); return r;
+}
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(get(OWN, '/files.json', 8000).then(r => r.json()).then(L => keep('odd', new Response(L.v === V ? '' : L.v))).catch(() => {})); });
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^app-/.test(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('message', e => { if (e.data && e.data.fm === 'copy') e.waitUntil(list().then(L => L || update()).then(rest).then(sweep)); });
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || /\.apk$|\/vendor\/ocr\/.*\.gz$/.test(u.pathname) || (u.origin !== location.origin && !/^fonts\.(gstatic|googleapis)\.com$/.test(u.hostname))) return;
-  const keep = r => { if (r.ok) { const x = r.clone(); caches.open(C).then(c => c.put(e.request, x)); } return r; };
-  e.respondWith(/\.(webp|png|woff2|ttf|gz|mp3)$|\/vendor\/ocr\//.test(u.pathname) ? caches.match(e.request).then(r => r || fetch(e.request).then(keep)) : fetch(e.request).then(keep).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
+  const u = new URL(e.request.url), p = u.pathname.replace(/^\/(staff|owner)\.html$/, '/$1').replace(/^\/index\.html$/, '/'); if (e.request.method !== 'GET' || /\.apk$|\/vendor\/ocr\/.*\.gz$|^\/(sw\.js|files\.json)$/.test(p)) return;
+  if (u.origin !== OWN) { if (/^fonts\.gstatic\.com$/.test(u.hostname)) e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(r => { if (r.ok) { const x = r.clone(); e.waitUntil(caches.open(BOX).then(c => c.put(e.request, x))); } return r; }))); return; }
+  e.respondWith(e.request.mode === 'navigate' ? open(e, p) : part(e, p));
 });
 
 // The New Year gift (app/js/fest.js) has its own words, picture and button. Its message has an id that begins with "fest-", and with "fest-z" when it is about the night of 31 December.
