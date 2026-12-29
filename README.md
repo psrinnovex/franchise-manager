@@ -16,7 +16,7 @@ No staff data, passwords or secret keys belong in this repository. The key in `s
 
 An owner or the store's manager adds a person (Staff, People, Add one or Add many), and the `join` service makes a Staff ID and a first password. The app shows them to whoever added the person, to copy and hand over. A manager can add people only to their own store, and never a salary. The person must choose their own password before anything opens, within 7 days. The first password is never kept online: only the phone that made it keeps it, until the person logs in, its 7 days end, a newer one is made or that phone logs out. If someone forgets theirs, the owner taps New password.
 
-- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql`, `014-own-details.sql`, `015-zepto-payroll-manager-desk.sql`, `016-zepto-payroll-alerts.sql`, `017-delete-person.sql` and `018-one-login-many-stores.sql`.
+- Database: `online/db/schema.sql`, then `002-staff-id.sql`, `003-copy-login.sql`, `004-manager-details-reports.sql`, `005-activity-log.sql`, `006-support-leaving-help.sql`, `007-roster-view-owner.sql`, `008-bills-pay-owners.sql`, `009-attendance-log.sql`, `010-roster-marks.sql`, `011-delete-invoices.sql`, `012-alerts.sql`, `013-own-screenshots.sql`, `014-own-details.sql`, `015-zepto-payroll-manager-desk.sql`, `016-zepto-payroll-alerts.sql`, `017-delete-person.sql` and `018-one-login-many-stores.sql`, `019-new-year.sql`.
 - Service: run `online/functions/join/make.sh`, then put `publish/index.ts` and `publish/core.js` whole into the `join` function in Supabase and deploy it. Supabase does not take code from our own site. Empty the editor first, and check the length of the one line in `core.js` with Ctrl+G. Afterwards the service address answers `{"error":"method"}`, and its log shows `core` and `parts`, which must be the ones that `make.sh` printed. If `app/js/core.js` changed, publish the service before the site.
 - After changing `app/js/core.js` (scores, prizes, salary), publish the service again as well as the site.
 - In Supabase’s code editor, new text can land after the old text, so empty the file first. After **Deploy updates**, open the service address once: `{"error":"method"}` means that it runs, and its log shows the fingerprints of make.sh.
@@ -445,6 +445,23 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - `online/web/alerts.js` is the phone's side, and `sw.js` shows the alert and opens the right screen. Each app has its own scope (`/owner`, `/staff`), because Android uses it to find the app that shows the alert.
 - Android 13 and newer: Chrome asks the installed app for the permission, so the APK needs `Alerts.java`. Older APKs are told to update. The site offers `/store-staff.apk` and `/store-owner.apk` only when they are the new kind. iPhones need iOS 16.4 or newer and the app on the Home Screen.
 - `test/alert-text.test.mjs` checks that numbers are hidden and ordinary words, dates and times are not. `test/push.test.mjs` checks the locking with the numbers of the standard, `test/attack9.mjs` who gets what and the clock, `test/alerts.py` the screens and taps.
+
+### The sound of an alert
+- An app that is open on the screen plays the store's own tone, `app/js/chime.js`. It is made from notes in the browser, so a change reaches every phone with the site and needs no new Android app.
+- `sw.js` asks the open page (`fm: 'ring'`). It has 0.45 seconds to say yes, and then the notification is silent. Without a yes the phone rings as before. The same news rings once, also when it comes as an alert and over the live channel.
+- With the app closed, Android plays the sound of its channel "Alerts". A website cannot change that. The Alerts page of both apps has the tone as a file (`art/store-tone.mp3`) and says where to choose it on the phone. A tone that is there from the start would need a new Android app. An iPhone always uses its own sound.
+- `localStorage` `fm-sound` = `0` switches the tone off on this phone. The quiet hours count for it too.
+- `node test/ring.browser.mjs` checks this with a real alert.
+
+## The New Year bonus
+- The owner opens More, New Year bonus, or the card on Today, from 10 December to 10 January. For 2027 Zepto's two bonuses stand ready: `app/js/fest-zepto.js` has the amounts, times and cities of its posters (`art/ny27-night.webp`, `art/ny27-slot.webp`), `fest-words.js` the rules in four languages. Zepto pays them directly. The owner can add a bonus of their own, which the owner pays with Bonus or advance. Nothing here touches a salary.
+- It is one message in `notices` with `fest` in it, so older apps show it as a plain message. The id begins with `fest-`, or `fest-z-` when Zepto's are in it. `sw.js` uses that for the words and the picture of the alert. The alert never has an amount in it.
+- In the Staff app (`fest.js`, `fest.css`) it opens by itself on Home: when it comes, on 31 December, and in the new year. Later it is a card on Home with a clock until 9 PM. "Opened" is the same `read` reply as for any message.
+- Two characters bring it, drawn and moved with SVG and CSS in `buddy.js` and `buddy.css`: Chinni for girls, Rocky for boys. `my_sex()` in `online/db/019-new-year.sql` gives the app the letter F or M of the person who is logged in, and nothing about anyone else. Without it, or when the record does not say, the person chooses. Nobody guesses it from a name. The choice stays on the phone (`fm-pal`).
+- They answer to a tap, a swipe, a long press and too many taps. The small one on the main pages covers the eyes when the salary shows, points at a new message, and sleeps when nothing happens. "Hide" sends it away.
+- With "reduce motion" on the phone nothing flies or shakes.
+- For another year: a new `ZNY` in `fest-zepto.js` with its posters and words. Without one the owner writes only their own bonus.
+- Tests: `node test/fest.test.mjs`, and `node test/fest.browser.mjs` after `fresh.sh`.
 
 ## Prizes and minimum targets
 

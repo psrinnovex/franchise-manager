@@ -2,6 +2,7 @@
 import * as C from './core.js';
 import { box, handle } from './data.js';
 import { alertCard } from './alerts-view.js';
+import { festToday } from './festive.js';
 import { newHelp } from './desk.js';
 import { nextDates } from './bank.js';
 import { threeOf } from './profit.js';
@@ -88,7 +89,7 @@ V.today = () => {
     return { l: esc(st.name), s: avg ? `${n0(avg)} orders a day${g ? `, target ${n0(g)}` : ''}` : zu ? `${n0(zu)} items put away a day` : 'No reports this week', ...(p && p.ready ? { v: inr(got), c: got < 0 ? 'fix' : 'good', w: `${got < 0 ? 'loss' : 'profit'} so far` } : { v: '' }), act: p && p.ready ? `data-do="monthof" data-s="${esc(st.id)}"` : `data-do="store" data-s="${esc(st.id)}"` }; }));
   const quick = `<h2 class="mh2">Reports</h2><div class="quick"><button data-do="edrep" data-s="${esc(sts.length === 1 ? sts[0].id : '')}" data-d="" data-n="*"><span class="ic1 v">${ic('report')}</span>Store report</button><button data-do="edrep" data-s="${esc(sts.length === 1 ? sts[0].id : '')}" data-d="" data-n="*" data-p="m"><span class="ic1 o">${ic('gauge')}</span>Store metrics</button><button data-do="tocompare"${sts.length === 1 ? ` data-s="${esc(sts[0].id)}"` : ''}><span class="ic1 b">${ic('compare')}</span>Compare shifts</button><button data-do="daily" data-d="${y}"><span class="ic1 y">${ic('send')}</span>Daily report</button><button data-do="replog"><span class="ic1 p">${ic('clock')}</span>All reports</button><button data-do="store" data-s="${esc(sts[0].id)}"><span class="ic1 g">${ic('store')}</span>${sts.length === 1 ? 'My store' : esc(sts[0].name)}</button></div>`;
   return `<section class="band"><h1>${urgent ? `${plural(urgent, 'thing')} to fix today` : shown.length ? 'Nothing urgent today' : sts.length > 1 ? 'All stores are on track' : `${esc(sts[0].name)} is on track`}${hint('Under it is one mark for each day. A tick: every shift did well. An exclamation mark: look at that day. A dash: the store report did not come. Tap a day to open it.')}</h1>${shelf(sts)}</section>
-  <div class="wrap two"><section class="sec tdy">${alertCard()}${wait ? `<button class="tock" data-do="nav" data-v="check">${ic('report')}<span><b>${plural(wait, 'report')} to check</b><br>With photos and files from your incharges and managers</span>${ic('next')}</button>` : ''}${!box.admin && !box.view && sts[0] ? dutyCard(sts[0]) : ''}
+  <div class="wrap two"><section class="sec tdy">${alertCard()}${festToday()}${wait ? `<button class="tock" data-do="nav" data-v="check">${ic('report')}<span><b>${plural(wait, 'report')} to check</b><br>With photos and files from your incharges and managers</span>${ic('next')}</button>` : ''}${!box.admin && !box.view && sts[0] ? dutyCard(sts[0]) : ''}
     <h2 class="mh2">To do${shown.length ? `<span class="r mut">${shown.length}</span>` : ''}</h2>
     ${!shown.length ? empty('All clear', 'The app keeps checking every report you add.') : `<div class="list" data-list="todo">${(ui.all ? P.rows : shown.slice(0, 4)).map((s, i) => line(s, shown.indexOf(s), !ui.all && !i)).join('')}</div>${ui.all ? P.nav : ''}`}${shown.length > 4 ? `<button class="link" data-do="all">${ui.all ? 'Show less' : `See all ${shown.length}`}</button>` : ''}
     ${quick}</section>
