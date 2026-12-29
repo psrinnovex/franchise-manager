@@ -1,10 +1,10 @@
 // Under Salary: the sum that opens and closes, and two pages of their own. One is for the days that nobody reported, the other for who gets no salary because the notice was not served.
 // The Salary page only has a small button for each of them, as the owner asked on 29 December 2026.
 import * as C from './core.js';
-import { box, needFrom } from './data.js';
+import { box, needFrom, hasMonth } from './data.js';
 import { sheetOf } from './files.js';
 import { allStores, each, wide } from './storebar.js';
-import { V, A, ui, esc, inr, day, ic, oneStore, empty, today, team, payMonthSelect, spanText, spanOf, listSpan, SUP, monthName, plural, hint, paged, search, blanks, slipRows } from './ui.js';
+import { V, A, ui, esc, inr, day, ic, stores, oneStore, empty, today, team, payMonthSelect, spanText, spanOf, listSpan, SUP, monthName, plural, hint, paged, search, blanks, slipRows, notHere } from './ui.js';
 
 const people = n => plural(n, 'person').replace('persons', 'people'), days = n => plural(n, 'day'), first = p => p.name.split(' ')[0];
 // ‘16 Dec’ and ‘94 days’ are not cut in two at the end of a line.
@@ -40,6 +40,8 @@ document.addEventListener('click', e => { const s = e.target.closest && e.target
 const page = (title, tip, body) => `<div class="wrap"><section class="top"><button class="link" data-do="nav" data-v="money">${ic('back')}Money</button><h1>${title}${hint(tip)}</h1><div class="g2" style="margin-top:14px">${wide(payMonthSelect())}</div>${body}</div>`;
 const total = (sum, text) => `<p style="margin-top:16px"><span class="big">${inr(sum)}</span></p><p class="lead">${text}</p>`;
 const shutNote = p => (fixed(p) ? `<p class="note" style="margin-top:14px"><b>${monthName(ui.sal)} is closed${half(p) ? ', but not for housekeeping and security' : ''}.</b> ${half(p) ? 'The salaries of everyone else are' : 'Its salary list is'} fixed. To change ${half(p) ? 'them' : 'it'}, open the month again on the Salary page.</p>` : '');
+// The days of an older month come first, or every day would look as if it was not reported.
+const wait1 = (title, tip) => { const got = hasMonth(ui.sal); return got === true ? '' : page(title, tip, `<div class="shs">${notHere(got)}</div></section>`); };
 // All stores: a line for each, and a tap opens the store.
 const every = (title, tip, f, text) => { const X = new Map(); let sum = 0; const list = each(s => { const x = f(sheetOf(s, ui.sal)); X.set(s.id, x); sum += x.sum; return { say: x.say, v: inr(x.sum), c: x.sum ? '' : 'mut' }; }); return page(title, tip, `${total(sum, text)}</section>${list}`); };
 
@@ -52,7 +54,7 @@ function calendar(s, miss) {
 const NR = 'A day that is not in Zepto’s report, not in the uploaded roster and not marked by hand. Nothing is paid for it and nothing is cut. As soon as it is reported, the salary follows by itself.';
 A.nrfind = el => { ui.nrq = el.value; };
 V.noreport = () => {
-  if (!box.admin) return V.money(); const T = 'Days not reported';
+  if (!box.admin) return V.money(); const T = 'Days not reported', w1 = stores().length ? wait1(T, NR) : ''; if (w1) return w1;
   if (allStores()) return every(T, NR, p => { const g = gaps(p); return { sum: g.sum, say: fixed(p) && !half(p) ? 'Closed, the list is fixed' : g.n ? `${days(g.n)}, ${people(g.L.length)}` : 'Every day is reported' }; }, 'not paid in all stores until these days are reported');
   const s = oneStore(); if (!s) return V.today(); const p = sheetOf(s, ui.sal), g = gaps(p), row = new Map(p.rows.map(r => [r.id, r]));
   if (!g.L.length) return page(T, NR, `${shutNote(p)}</section>${fixed(p) && !half(p) ? '' : `<section class="sec">${empty('Every day is reported', `Nothing waits for a report in ${half(p) ? spanText(ui.sal, SUP) : listSpan(ui.sal, p.rows)}.`)}</section>`}`);
@@ -67,7 +69,7 @@ V.noreport = () => {
 const NN = () => `By your rule, someone who leaves before the notice is over, or just stops coming, gets no salary that is not paid yet. Open a person to settle it, or to pay it after all.\nThe law says days that were worked are to be paid. If someone complains, the labour office can ask you to pay.`;
 A.nnfind = el => { ui.nnq = el.value; };
 V.nonotice = () => {
-  if (!box.admin) return V.money(); const T = 'Notice not served';
+  if (!box.admin) return V.money(); const T = 'Notice not served', w1 = stores().length ? wait1(T, NN()) : ''; if (w1) return w1;
   if (allStores()) return every(T, NN(), p => { const K = kept(p); return { sum: C.num(p.held), say: K.length ? people(K.length) : 'Nobody' }; }, 'kept back in all stores');
   const s = oneStore(); if (!s) return V.today(); const p = sheetOf(s, ui.sal), K = kept(p);
   if (!K.length) return page(T, NN(), `</section><section class="sec">${empty('No salary is kept back', `Nobody left without serving the notice in ${listSpan(ui.sal, p.rows)}.`)}</section>`);

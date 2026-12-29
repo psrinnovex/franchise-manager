@@ -3,8 +3,10 @@
 import * as C from './core.js';
 import * as B from './bill.js';
 import { box, put, patch, remove, removeAll, unhandle, newId, needMonth, hasMonth } from './data.js';
-import { V, A, ui, $, esc, inr, n0, ic, day, stores, oneStore, empty, form, open, close, confirm, go, render, save, toast, today, opt, hint, monthName, listSpan, profitOf, download, fileOf, plural, notHere } from './ui.js';
-import { pathCard, finalCard } from './bank.js';
+import { V, A, ui, $, esc, inr, n0, ic, day, stores, oneStore, empty, form, open, close, confirm, go, render, save, toast, today, opt, hint, monthName, profitOf, download, fileOf, notHere, allSpan } from './ui.js';
+import * as K from './books.js';
+import { staffOnBill } from './saving.js';
+import { headline, sumBox, parts, rowsBox, fold } from './plain.js';
 import { dress } from './kit.js';
 import { readerNews, stopReading, mb } from './reader.js';
 import { LETTER_DEFAULTS } from './letter.js';
@@ -17,14 +19,32 @@ const billMonth = () => ui.billMonth || C.addMonths(C.monthOf(today()), -1);
 const store = () => oneStore();
 
 /* ---------- the tab ---------- */
-export function billTab() {
+export function billTab(payouts = () => '') {
   const s = store(); if (!s) return empty('No store yet', 'Add a store first.');
-  const m = billMonth(), b = C.billOf(box.D, s.id, m), top = `<div class="g2" style="margin-top:14px"><label class="f w"><span class="mut sm">Month</span><select class="in" id="bl-month" data-ch="billmonth">${months().map(x => opt(x, monthName(x, true), m)).join('')}</select></label></div>`;
+  const m = billMonth(), b = C.billOf(box.D, s.id, m), top = `<div class="mpick"><label class="f"><span class="mut sm">Month</span><select class="in" id="bl-month" data-ch="billmonth">${months().map(x => opt(x, monthName(x), m)).join('')}</select></label></div>`, page = body => `<section class="sec mny">${body}</section>`;
   // All stores together: what Zepto pays each of them, and which bill is still to be added.
-  if (allStores()) { const X = Object.fromEntries(stores().map(x => [x.id, C.billOf(box.D, x.id, m)])), L = Object.values(X).filter(Boolean); return `<section class="sec"><h1>Zepto bills</h1>${top}${L.length ? `<p style="margin-top:16px"><span class="big">${inr(C.sum(L.map(x => x.net)))}</span></p><p class="mut">from Zepto for ${L.length === stores().length ? 'all stores' : `${L.length} of ${stores().length} stores`}, before GST</p>` : ''}<div style="height:16px"></div>${each(x => { const q = X[x.id], v = C.invoiceFor(box.D, x.id, m); return q ? { say: `${v ? `Invoice ${esc(v.no)}` : '<span class="watch b">No invoice yet</span>'}<br>${q.got ? '<span class="good b">Money came</span>' : 'Money not come yet'}`, v: inr(q.net) } : { say: '<span class="watch b">Bill not added yet</span>' }; })}<p class="mut sm" style="margin-top:14px">Tap a store to add its bill, see every line or make the invoice.</p></section>`; }
-  if (!b) return `<section class="sec"><h1>Zepto bill${hint('Zepto sends one payout bill for each month. Add its screenshots here. The app reads every line, checks that it adds up, works out your profit, and makes the invoice.')}</h1>${top}
-    <div class="card" style="margin-top:16px"><h3>${monthName(m, true)}</h3><p class="mut" style="margin:4px 0 14px">Add the bill. Two screenshots are fine, choose both together.</p>${upload(s)}</div></section>${setup(s)}${past(s)}`;
-  return `<section class="sec"><h1>Zepto bill</h1>${top}</section>${profitCard(s, m)}${invoiceCard(s, m, b)}${bankCard(s, m, b)}${linesCard(s, m, b)}${setup(s)}${past(s)}`;
+  if (allStores()) return page(billAll(m, top));
+  const last = `<div class="folds">${b ? linesFold(s, m, b) : ''}${past(s)}${payouts()}</div>${setup(s)}`;
+  if (!b) return page(`<h1>Zepto bill${hint('Zepto sends one payout bill for each month. Add its screenshots here. The app reads every line, checks that it adds up, works out your profit, and makes the invoice.')}</h1>${top}
+    <div class="card"><h3>${monthName(m)}</h3><p class="mut" style="margin:4px 0 14px">Add the bill. Two screenshots are fine, choose both together.</p>${upload(s)}</div>${last}`);
+  return page(`${billHead(s, m, b)}${top}${billSum(s, m, b)}${invoiceCard(s, m, b)}${afterCard(s, m, b)}${resultRows(s, m)}${last}`);
+}
+export function billAll(m, top) {
+  const S = stores(), X = Object.fromEntries(S.map(x => [x.id, C.billOf(box.D, x.id, m)])), L = Object.values(X).filter(Boolean);
+  return `${L.length ? headline({ name: `Zepto pays for ${monthName(m)}`, n: C.sum(L.map(x => x.net)), say: `Before GST, for ${L.length === S.length ? 'all stores' : `${L.length} of ${S.length} stores`}.` }) : '<h1>Zepto bills</h1>'}${top}<h2 class="mh2">Each store</h2>${each(x => { const q = X[x.id], v = C.invoiceFor(box.D, x.id, m); return q ? { say: q.got ? '<span class="good b">The money came</span>' : v ? `Invoice ${esc(v.no)}, money not come yet` : '<span class="watch b">No invoice yet</span>', v: inr(q.net) } : { say: '<span class="watch b">Bill not added yet</span>' }; })}<p class="mut sm mhow">Tap a store to ${box.view ? 'see every line of its bill' : 'add its bill, see every line or make the invoice'}.</p>`;
+}
+/* The bill in one look, the same in both apps: what comes, and the two halves of it. Every line of a half opens with a tap. */
+const cameBy = m => K.comesBy(box.D.cfg, m);
+export const billHead = (s, m, b, name = '') => headline({ name: `Zepto pays for ${monthName(m)}${name}`, n: B.checkBill(b).net, say: `${b.got ? `<b class="good">The money came</b>${b.got.date ? ` on ${day(b.got.date)}` : ''}.` : today() > cameBy(m) ? '<b class="watch">The money is not marked as received yet.</b>' : `The money comes by <b>${day(cameBy(m))}</b>.`} This is before GST.` });
+export function billSum(s, m, b) {
+  const c = B.checkBill(b), L = (k, sg) => parts(B.linesOf(b, k).on.map(([, l, n]) => [esc(l), '', n * sg])), heads = B.HEADS.filter(([k]) => C.num((b.heads || {})[k]));
+  return `${sumBox([{ l: 'Zepto pays', s: C.num(b.orders) ? `For ${n0(b.orders)} orders and your staff` : '', n: c.adj, k: `bla${s.id}`, more: `${L('plus', 1)}${heads.length ? `<p>Paid for ${heads.map(([k, l]) => `${b.heads[k]} ${l.toLowerCase()}`).join(', ')}.</p>` : ''}` }, { l: 'Zepto takes off', n: -c.minus, k: `blb${s.id}`, more: L('minus', -1) || '<p>Nothing was taken off.</p>' }], { l: 'Final payout', n: c.net })}${c.ok || box.view ? '' : '<p class="note"><b class="fix">The bill does not add up.</b> Open Change the bill below, and compare it with the screenshots before you make the invoice.</p>'}`;
+}
+/* What the bill means for the owner: the profit of the month, and if the money for the staff is right. */
+A.billprofit = el => { go(box.view ? 'cash' : 'money', { store: el.dataset.s, moneyTab: 'profit', month: el.dataset.m }); };
+export function resultRows(s, m) {
+  const got = hasMonth(m); if (got !== true) return notHere(got); const p = profitOf(s, m), q = staffOnBill(p), at = `data-do="billprofit" data-s="${esc(s.id)}" data-m="${m}"`;
+  return rowsBox([p.noSal ? { l: 'Final profit', s: '<b class="watch">The salaries of this month are not in the app</b>', v: 'Not known', c: 'mut', act: at } : { l: `Final ${p.profit < 0 ? 'loss' : 'profit'}`, s: 'After salaries and other costs', v: inr(p.profit), c: p.profit < 0 ? 'fix' : 'good', act: at }, ...(q ? [{ l: 'For your staff on this bill', s: `<b class="${q.c || 'mut'}">${q.say}</b>`, n: q.n, k: `bls${s.id}`, more: q.more }] : [])]);
 }
 const upload = () => `<div class="up2"><label tabindex="0"><span class="ic1 g">${ic('photo')}</span><b>Add the bill</b><span class="mut sm">Screenshots, PDF, Excel or CSV</span><input type="file" accept="image/*,.pdf,.xlsx,.xls,.csv,.txt" multiple data-ch="billfile" hidden></label><button type="button" class="upb" data-do="billtype"><span class="ic1 b">${ic('report')}</span><b>Type it in</b></button></div>`;
 A.billmonth = el => { ui.billMonth = el.value; needMonth(el.value); render(true); };
@@ -32,35 +52,29 @@ A.billmonth = el => { ui.billMonth = el.value; needMonth(el.value); render(true)
 /* The invoice: one tap makes it and saves the PDF in Downloads. */
 function invoiceCard(s, m, b) {
   const c = B.checkBill(b), t = C.billGst(box.D, s.id, c.net), v = C.invoiceFor(box.D, s.id, m), miss = B.needs(C.bizOf(box.D, s.id), s);
-  return `<section class="sec"><div class="card inv"><div class="flow"><div><span>Final net payout on the bill</span><span>${rs(t.taxable)}</span></div>${t.same ? `<div><span>CGST ${t.rate / 2}%</span><span>${rs(t.cgst)}</span></div><div><span>SGST ${t.rate / 2}%</span><span>${rs(t.sgst)}</span></div>` : `<div><span>IGST ${t.rate}%</span><span>${rs(t.igst)}</span></div>`}<div class="tot"><b>Invoice total</b><b class="big2">${rs(t.total)}</b></div></div>
-  ${c.ok ? '' : '<p class="note"><b class="fix">The bill does not add up.</b> Open Change, and compare it with the screenshots before you make the invoice.</p>'}
+  return `<h2 class="mh2">Invoice to Zepto</h2><div class="card inv"><div class="flow"><div><span>Final payout</span><span>${rs(t.taxable)}</span></div><div><span>GST ${t.rate}%${t.same ? '<span class="mut">, half CGST and half SGST</span>' : ''}</span><span>${rs(t.gst)}</span></div><div class="tot"><b>Invoice total</b><b class="big2">${rs(t.total)}</b></div></div>
   ${v ? `<div class="invno"><span class="ic1 g">${ic('check')}</span><span><b>${esc(v.no)}</b><br><span class="mut sm">${B.dmyLong(v.date)}${v.sent ? `, sent to Zepto on ${day(C.iso(new Date(v.sent)))}` : ', not marked as sent'}</span></span></div><div class="acts"><button class="btn main" data-do="invpdf" data-id="${esc(v.id)}">${ic('down')}Save PDF</button><button class="btn" data-do="invshare" data-id="${esc(v.id)}">${ic('send')}Share</button>${v.sent ? `<button class="btn line" data-do="invvoid" data-id="${esc(v.id)}">Cancel this invoice</button>` : `<button class="btn" data-do="invsent" data-id="${esc(v.id)}">Mark as sent</button><button class="btn line" data-do="invform" data-s="${esc(s.id)}" data-m="${m}">Number or date</button>`}<button class="btn bad" data-do="invdel" data-id="${esc(v.id)}">Delete</button></div>`
-    : `<div class="acts"><button class="btn main" data-do="invmake" data-s="${esc(s.id)}" data-m="${m}"${c.ok ? '' : ' disabled'}>${ic('down')}Make the invoice PDF</button><button class="btn line" data-do="invform" data-s="${esc(s.id)}" data-m="${m}">Choose number and date</button></div>${miss.length ? `<p class="mut sm" style="margin-top:10px">Needed once before the first invoice: ${esc(miss.join(', '))}.</p>` : `<p class="mut sm" style="margin-top:10px">It will be ${esc(proposed(s, m).no)}, dated ${B.dmyLong(proposed(s, m).date)}, and saved in Downloads.</p>`}`}</div></section>`;
+    : `<div class="acts"><button class="btn main" data-do="invmake" data-s="${esc(s.id)}" data-m="${m}"${c.ok ? '' : ' disabled'}>${ic('down')}Make the invoice PDF</button><button class="btn line" data-do="invform" data-s="${esc(s.id)}" data-m="${m}">Choose number and date</button></div>${miss.length ? `<p class="mut sm" style="margin-top:10px">Needed once before the first invoice: ${esc(miss.join(', '))}.</p>` : `<p class="mut sm" style="margin-top:10px">It will be ${esc(proposed(s, m).no)}, dated ${B.dmyLong(proposed(s, m).date)}, and saved in Downloads.</p>`}`}</div>`;
 }
-// The days that all salaries of a month are for. Housekeeping and security have the month of the calendar.
-const allSpan = (s, m) => listSpan(m, [{ team: 'packer' }, ...C.supportOf(box.D, s, true)]);
-/* The final profit: the final net payout, less the salaries, less the costs. It is the first thing after the bill is in. */
-function profitCard(s, m) {
-  const got = hasMonth(m); if (got !== true) return `<section class="sec">${notHere(got)}</section>`; const p = profitOf(s, m), at = `data-s="${esc(s.id)}" data-m="${m}"`;
-  return `<section class="sec">${finalCard(s, m, `${p.noSal ? `<p class="note"><b class="watch">The salaries of ${monthName(m, true)} are not in the app.</b> Write what you paid all staff together for ${allSpan(s.id, m)}, and the final profit is worked out.</p>` : ''}<div class="acts"><button class="btn ${p.noSal ? 'main' : 'line'}" data-do="handform" ${at}>Type the salaries</button>${p.noSal ? '' : `<button class="btn line" data-do="billsal" ${at}>Open salaries</button>`}<button class="btn" data-do="onecost" ${at}>${ic('plus')}Add a cost</button></div>`, p)}</section>`;
+/* The two things that are left after the invoice: the money that comes, and the GST that goes out again. Each has its date and one button. */
+function afterCard(s, m, b) {
+  if (hasMonth(m) !== true) return ''; const w = K.path(box.D, s.id, m, today(), profitOf(s, m)), z = w.zepto, g = w.gst, t = today(), at = `data-s="${esc(s.id)}" data-m="${m}"`;
+  const one = (done, name, say, button) => `<div class="row"><span class="ic1 ${done ? 'g' : 'y'}">${ic(done ? 'check' : 'clock')}</span><span class="g1"><b>${name}</b><small>${say}</small></span>${button}</div>`;
+  return `<h2 class="mh2">After the invoice</h2><div class="card stp">${one(z.got, 'Money from Zepto', z.got ? `${rs(z.got.amount)} came${z.got.date ? ` on ${day(z.got.date)}` : ''}${z.tds ? `, and ${rs(z.tds)} was cut as TDS` : ''}` : `${rs(z.sum)}, ${t > z.by ? `<b class="watch">it was due on ${day(z.by)}</b>` : `by ${day(z.by)}`}`, `<button class="btn ${z.got ? 'line' : 'main'}" data-do="gotform" ${at}>${z.got ? 'Change' : 'It came'}</button>`)}${z.gap > 1 ? `<p class="note"><b class="fix">${rs(z.gap)} less than the invoice.</b> Ask Zepto why, or add it as TDS if they cut tax.</p>` : ''}
+  ${one(g.done, 'GST to the government', `${rs(g.sum)}, ${g.done ? `paid on ${day(g.done)}` : g.by ? (t > g.by ? `<b class="fix">it was due on ${day(g.by)}. Ask your CA</b>` : `by ${day(g.by)}`) : 'after the invoice'}`, `<button class="btn line" data-do="gstdone" ${at}>${g.done ? 'Not paid' : 'It is paid'}</button>`)}</div>`;
 }
-/* What reaches the bank, what goes out of it, and what is really the owner's: the same lines as on the Profit page, with the buttons to mark each one. */
-function bankCard(s, m, b) {
-  if (hasMonth(m) !== true) return ''; const p = profitOf(s, m), x = p.cash, at = `data-s="${esc(s.id)}" data-m="${m}"`;
-  return `<section class="sec">${pathCard(s, m, `${x.gap > 1 ? `<p class="note"><b class="fix">${rs(x.gap)} less than the invoice.</b> Ask Zepto why, or add it as TDS if they cut tax.</p>` : ''}
-  <div class="acts"><button class="btn ${x.got || p.noSal ? 'line' : 'main'}" data-do="gotform" ${at}>${x.got ? 'Change what came' : 'Money received'}</button><button class="btn line" data-do="gstdone" ${at}>${b.gstDone ? 'GST not paid' : 'GST is paid'}</button></div>`, p)}</section>`;
+// Counting the orders again, and changing the bill. Rarely needed, so it is closed.
+function linesFold(s, m, b) {
+  const own = C.sum(C.storeDays(box.D, s.id, `${m}-01`, `${m}-${C.daysIn(m)}`).map(x => C.num(x.orders))), off = own && C.num(b.orders) && Math.abs(own - b.orders) / b.orders > 0.02;
+  return fold(`blm${s.id}${m}`, 'Change the bill', `${parts([['Orders on the bill', C.num(b.opd) ? `${n0(b.opd)} a day` : '', n0(b.orders)], ...(own ? [['Orders in your own reports', '', `<b class="${off ? 'watch' : 'good'}">${n0(own)}</b>`]] : [])])}
+  <div class="acts"><button class="btn half" data-do="billedit" data-s="${esc(s.id)}" data-m="${m}">Change</button><label class="btn half" tabindex="0">Read again<input type="file" accept="image/*,.pdf,.xlsx,.xls,.csv,.txt" multiple data-ch="billfile" hidden></label><button class="btn line" data-do="billdel" data-s="${esc(s.id)}" data-m="${m}">Delete the bill</button></div>`, off ? '<span class="watch b">The orders differ from your own reports</span>' : '');
 }
-function linesCard(s, m, b) {
-  const P = B.linesOf(b, 'plus'), M = B.linesOf(b, 'minus'), c = B.checkBill(b), own = C.sum(C.storeDays(box.D, s.id, `${m}-01`, `${m}-${C.daysIn(m)}`).map(x => C.num(x.orders))), heads = B.HEADS.filter(([k]) => C.num((b.heads || {})[k])), list = (L, sg) => L.map(([, l, n]) => `<div><span>${esc(l)}</span><span>${rsm(n * sg)}</span></div>`).join('');
-  return `<section class="sec"><h2>The bill</h2><div class="list"><details class="acc" data-k="bla${s.id}${m}"><summary><span>Zepto pays</span><b>${inr(c.adj)}</b></summary><div class="flow">${list(P.on, 1)}</div>${heads.length ? `<p class="mut sm" style="margin-top:8px">Paid for ${heads.map(([k, l]) => `${b.heads[k]} ${l.toLowerCase()}`).join(', ')}.</p>` : ''}</details><details class="acc" data-k="blb${s.id}${m}"><summary><span>Zepto takes off</span><b class="fix">${inr(c.minus)}</b></summary><div class="flow">${list(M.on, -1)}</div></details><div class="row"><span>Orders on the bill${C.num(b.opd) ? `<br><span class="mut sm">${n0(b.opd)} a day</span>` : ''}</span><b>${n0(b.orders)}</b></div>${own ? `<div class="row"><span>Orders in your own reports</span><b class="${C.num(b.orders) && Math.abs(own - b.orders) / b.orders > 0.02 ? 'watch' : 'good'}">${n0(own)}</b></div>` : ''}</div>
-  <div class="acts"><button class="btn" data-do="billedit" data-s="${esc(s.id)}" data-m="${m}">Change</button><label class="btn" tabindex="0">Read again<input type="file" accept="image/*,.pdf,.xlsx,.xls,.csv,.txt" multiple data-ch="billfile" hidden></label><button class="btn line" data-do="billdel" data-s="${esc(s.id)}" data-m="${m}">Delete the bill</button></div></section>`;
-}
-const setup = s => { const z = C.bizOf(box.D, s.id), miss = B.needs(z, s); return `<section class="sec"><h2>Business details${hint('Your GSTIN, addresses and invoice numbers. Set once. They are used for every invoice, letter and payslip.')}</h2><div class="list"><button class="row" data-do="nav" data-v="biz"><span><b>${esc(z ? bizName(z) : 'Not added yet')}</b><br><span class="${miss.length ? 'watch' : 'mut'} sm">${miss.length ? `Missing: ${esc(miss.join(', '))}` : `GSTIN ${esc(z.gstin)}`}</span></span>${ic('next')}</button></div></section>`; };
+const setup = s => { const z = C.bizOf(box.D, s.id), miss = B.needs(z, s); return `<div class="list" style="margin-top:12px"><button class="row" data-do="nav" data-v="biz"><span><b>Your business details</b><br><span class="${miss.length ? 'watch' : 'mut'} sm">${miss.length ? `Missing: ${esc(miss.join(', '))}` : `${esc(bizName(z))}, GSTIN ${esc(z.gstin)}`}</span></span>${ic('next')}</button></div>`; };
 function past(s) {
   const L = Object.values(box.D.bills).filter(b => b.storeId === s.id).sort((a, b) => b.month.localeCompare(a.month)); if (L.length < 2) return '';
-  return `<section class="sec"><h2>All bills</h2><div class="list people">${L.map((b, i) => { const v = C.invoiceFor(box.D, s.id, b.month), p = i < 4 && hasMonth(b.month) === true ? profitOf(s, b.month) : null; return `<button class="row" data-do="billopen" data-m="${b.month}"><span><b>${monthName(b.month, true)}</b><br><span class="mut sm">${v ? esc(v.no) : '<span class="watch">No invoice yet</span>'}${b.got ? ', money came' : ''}</span></span><span class="r"><b>${inr(b.net)}</b>${!p ? '' : p.noSal ? '<br><span class="sm watch">salaries missing</span>' : `<br><span class="sm ${p.profit < 0 ? 'fix' : 'good'}">${p.profit < 0 ? 'loss' : 'profit'} ${inr(Math.abs(p.profit))}</span>`}</span></button>`; }).join('')}</div></section>`;
+  return fold(`blp${s.id}`, 'All bills', `<div class="list people">${L.map((b, i) => { const v = C.invoiceFor(box.D, s.id, b.month), p = i < 4 && hasMonth(b.month) === true ? profitOf(s, b.month) : null; return `<button class="row" data-do="billopen" data-m="${b.month}"><span><b>${monthName(b.month, true)}</b><br><span class="mut sm">${v ? esc(v.no) : '<span class="watch">No invoice yet</span>'}${b.got ? ', money came' : ''}</span></span><span class="r"><b>${inr(b.net)}</b>${!p ? '' : p.noSal ? '<br><span class="sm watch">salaries missing</span>' : `<br><span class="sm ${p.profit < 0 ? 'fix' : 'good'}">${p.profit < 0 ? 'loss' : 'profit'} ${inr(p.profit)}</span>`}</span></button>`; }).join('')}</div>`, `${L.length} months`);
 }
-A.billopen = el => { ui.moneyTab = 'payout'; ui.billMonth = el.dataset.m; needMonth(el.dataset.m); render(true); scrollTo(0, 0); };
+A.billopen = el => { ui.moneyTab = 'payout'; ui.billMonth = ui.lbm = el.dataset.m; needMonth(el.dataset.m); render(true); scrollTo(0, 0); };
 A.billsal = el => { ui.store = el.dataset.s; ui.pm = el.dataset.m; ui.moneyTab = 'salary'; needMonth(ui.pm); render(true); scrollTo(0, 0); };
 
 /* ---------- reading the bill ---------- */

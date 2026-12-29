@@ -52,18 +52,6 @@ svg.i{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-wi
 .shelf{display:grid;gap:16px;margin-top:20px}
 .shelf .nm{display:flex;justify-content:space-between;gap:12px;font-size:16px;font-weight:600;margin-bottom:6px;width:100%;min-height:26px;color:#fff}
 .shelf .nm span{font-weight:400;color:#e3d6fb}
-.rack{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;border-bottom:4px solid var(--beam);padding-bottom:5px}
-.rack>div{display:grid;gap:3px}
-.bin{display:block;height:17px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden;width:100%;position:relative}
-.bin::after{content:"";position:absolute;inset:-2px 0}
-.bin i{display:block;height:100%;border-radius:3px 0 0 3px}
-.bin .good{background:#7af0b4}.bin .watch{background:#ffd21e}.bin .fix{background:#ff7452}
-.bin.none{background:none;border:1.5px dashed #ff9d85}
-.bin.wait{background:none;border:1.5px solid rgba(255,255,255,.2)}
-.dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;font-size:14px;color:#e3d6fb;text-align:center;margin-top:6px}
-.shelf>div:not(:last-child) .dow{display:none}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:14px;color:#e3d6fb}
-.key span{display:inline-flex;gap:6px;align-items:center}.key .bin{width:24px;height:12px;display:inline-block}
 
 /* figures */
 .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
@@ -176,7 +164,7 @@ dialog .foot .main{flex:1}
 #toast{position:fixed;z-index:60;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;font-size:16px;max-width:92vw;width:max-content}
 #toast.bad{background:var(--fix)}
 
-@media(min-width:620px){dialog{margin:auto;border-radius:16px}.figs{grid-template-columns:repeat(4,minmax(0,1fr))}.bin{height:19px}}
+@media(min-width:620px){dialog{margin:auto;border-radius:16px}.figs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:940px){
   body{display:grid;grid-template-columns:104px minmax(0,1fr)}
   #nav{position:sticky;top:0;height:100dvh;flex-direction:column;border:0;border-right:1px solid var(--line);padding-top:10px;justify-content:flex-start}
@@ -184,10 +172,10 @@ dialog .foot .main{flex:1}
   #nav [aria-current=page]::before{top:10px;bottom:10px;left:0;right:auto;width:4px;height:auto}
   #note{padding-inline:32px}.wrap{padding-inline:32px}.band{padding:22px 32px 30px}
   #view{padding-bottom:60px}.save{left:104px;bottom:0;padding-inline:32px}
-  .shelf{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px 34px}.shelf>div:not(:last-child) .dow{display:grid}
+  .shelf{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px 34px}
   .two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 48px;align-items:start}
   .two .figs{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;align-items:start}
+  .half:not(.btn){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;align-items:start}
   .people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
 }
 #nav[hidden]{display:none}

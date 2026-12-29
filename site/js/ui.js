@@ -96,6 +96,8 @@ export const spanned = () => C.payEnd(box.D.cfg) > 0;
 // The days of a salary list: '21 Nov to 20 Dec 2026, housekeeping and security 1 to 31 Dec 2026'. A list can also be only theirs.
 export const listSpan = (m, rows) => { const n = spanned() ? rows.filter(r => C.isSupport(r)).length : 0; return !n ? spanText(m) : n === rows.length ? spanText(m, SUP) : `${spanText(m)}, housekeeping and security ${spanText(m, SUP)}`; };
 // `salName` is for headings and files: 'December 2026 (21 Nov to 20 Dec 2026)'. With the rows of a list it has the days of everyone in it.
+// The days that all salaries of a month in one store are for, also when nobody is in the list.
+export const allSpan = (store, m) => listSpan(m, [{ team: 'packer' }, ...C.supportOf(box.D, store, true)]);
 export const salName = (m, p) => (spanned() ? `${monthName(m)} (${Array.isArray(p) ? listSpan(m, p) : spanText(m, p)})` : monthName(m));
 // The first month that housekeeping and security of these stores have a salary in. Empty without any.
 const supFirst = S => S.flatMap(s => C.supportOf(box.D, s.id, true).map(p => (a => C.monthOf(p.joined > a ? p.joined : a))(C.payFromOf(box.D, p) || s.since || today()))).sort()[0] || '';

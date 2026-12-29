@@ -21,7 +21,7 @@ def owner(p,k):
     for h in ('today','store','day','report','compare','more'): go(p,h); snap(p,f'{k}_{h}')
     go(p,'day'); p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)"); snap(p,k+'_day_open')
     go(p,'staff'); cl(p,'[data-do=stafftab][data-v=rank]'); snap(p,k+'_staff_rank'); cl(p,'[data-do=stafftab][data-v=attend]'); snap(p,k+'_staff_attend'); cl(p,'[data-do=stafftab][data-v=list]'); snap(p,k+'_staff_list')
-    dialog(p,'[data-do=addstaff]',k+'_dlg_addstaff'); find(p,ids['p']['id']); snap(p,k+'_person'); dialog(p,'[data-do=idsform]',k+'_dlg_ids')
+    dialog(p,'[data-do=addstaff]',k+'_dlg_addstaff'); find(p,ids['p']['id']); snap(p,k+'_person'); unfold(p,'pids'); dialog(p,'[data-do=idsform]',k+'_dlg_ids')
     for h in ('details','checks','bulkup','files','data','logs'): go(p,h); p.wait_for_timeout(500 if h=='logs' else 0); snap(p,f'{k}_{h}')
     if k=='o': cl(p,'[data-do=logtab][data-v=reps]'); snap(p,k+'_logs_reps'); cl(p,'[data-do=logtab][data-v=all]'); dialog(p,'[data-do=logfilter]',k+'_dlg_logfilter')
     for t in ('day','month','issues'): go(p,'support'); cl(p,f'[data-do=suptab][data-v={t}]') if p.locator(f'[data-do=suptab][data-v={t}]').count() else None; snap(p,f'{k}_support_{t}')

@@ -2,7 +2,7 @@
 // Their salary month is the month of the calendar, the 1st to the last day (`SUP`), as the owner asked on 28 December 2026.
 import * as C from './core.js';
 import { whereIs } from './place.js';
-import { box, put, newId, saveDay, hasDays } from './data.js';
+import { box, put, newId, saveDay, hasDays, hasMonth } from './data.js';
 import { V, A, ui, esc, inr, n0, day, dayName, ic, stores, oneStore, empty, form, close, go, render, save, toast, today, seg, team, payMonthSelect, spanText, spanned, spanOf, monthFor, salName, monthName, SUP, plural, opt, $, hint, tabs, paged, clock12, notHere, slipRows, paidDaysText } from './ui.js';
 import { TYPE, ST } from './desk.js';
 import { askTwice } from './twice.js';
@@ -19,6 +19,7 @@ V.support = () => {
 };
 // All stores together, for the tab that is open: who came, what they get, or what is not solved.
 function supportAll(T) {
+  if (T === 'month') { const m = supMonth(), got = hasMonth(m); if (got !== true) return `<section class="sec" style="padding-top:18px"><div class="g2">${wide(payMonthSelect('pm', m, SUP))}</div><div class="shs">${notHere(got)}</div></section>`; }
   const d = ui.supDate && ui.supDate <= today() ? ui.supDate : (ui.supDate = today()), M0 = T === 'month' ? supMonth() : '', R = Object.fromEntries(stores().map(s => [s.id, T === 'month' ? C.supportRows(box.D, s.id, M0, today()) : C.supportOf(box.D, s.id)]));
   if (T === 'issues') return `<section class="sec" style="padding-top:18px">${each(s => { const k = (box.D.tickets || []).filter(t => t.kind === 'issue' && t.storeId === s.id && t.status !== 'done' && t.staffId && C.isSupport(C.staffOf(box.D, t.staffId))).length; return { say: k ? `<span class="watch b">${k} not solved</span>` : 'Nothing open' }; })}</section>`;
   if (T === 'month') return `<section class="sec" style="padding-top:18px"><div class="g2">${wide(payMonthSelect('pm', M0, SUP))}</div><p style="margin:16px 0"><span class="big" style="font-size:44px">${inr(C.sum(Object.values(R).flat().map(r => r.net)))}</span><br><span class="mut">in all stores, for ${spanText(M0, SUP)}</span></p>${each(s => { const X = R[s.id], none = X.filter(r => r.noPay).length; return { say: `${ppl(X.length)}${none ? `, <span class="fix b">${none} without a salary</span>` : ''}`, v: X.length ? inr(C.sum(X.map(r => r.net))) : null }; })}</section>`;
