@@ -478,7 +478,7 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - Everybody chooses under More, or Account: Chinni, Rocky or nobody. It stays on the phone (`fm-pal`, `fm-pal-away`). A new owner sees them in turns until one is chosen.
 - From 20 December to 10 January (`yearAt`) the street has lights, fireworks and the number of the new year. The rest of the year it is a quiet evening.
 - Both of them also stand at the login page (`poster`).
-- **The icons** of both apps show them too. `node tools/nyicons.mjs 2027` draws them with party hats and the year, `node tools/nyicons.mjs` without, for after the season. Then build and publish as usual. The browser, the alerts and an app put on the home screen from the browser take the new icon by themselves. The Android app has its icon inside the app file, so there it changes only with a new build of the app.
+- **The icons** of both apps show them too. `node tools/nyicons.mjs 2027` draws them with party hats and the year, `node tools/nyicons.mjs` without, for after the season. Then build and publish as usual. The browser, the alerts and an app put on the home screen from the browser take the new icon by themselves. The Android app has its icon inside the app file, so there it changes only with a new build of the app. The tool has already put the new icon and opening picture into `android/`, for the next build.
 
 ## Prizes and minimum targets
 

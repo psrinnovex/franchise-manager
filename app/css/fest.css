@@ -74,7 +74,7 @@ body.haspal #me .mview,body.haspal #view{padding-bottom:calc(196px + env(safe-ar
 .ftd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;margin-bottom:14px;padding:10px 14px 10px 10px;border-radius:18px;text-align:left;color:#fff;background:linear-gradient(120deg,#2b0f73,#7a2bd0 60%,#ff5a7d);box-shadow:0 8px 20px rgba(74,18,166,.28)}.ftd img{border-radius:12px;display:block;height:66px;width:auto}.ftd b{display:block;font-size:20px;line-height:1.15}.ftd small{font-size:16px;font-weight:500}.ftd svg{width:24px;height:24px}
 /* the small friend walks: in the left half their words begin at the left (friend in fest.js) */
 #pal{will-change:translate}#pal.lft .pls{right:auto;left:0}#pal.lft .pls::after{right:auto;left:26px}
-body.showing #pal{opacity:0;pointer-events:none}#pal{transition:opacity .25s}
+body.showing #pal{opacity:0;pointer-events:none}#pal{transition:opacity .25s,margin-right .25s}
 /* a new message is brought: Rocky on the motorbike, Chinni as a fairy (show.js). Only the message can be touched. */
 #show{position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden;--w:min(76vw,320px,44vh)}#show,#show *{-webkit-tap-highlight-color:transparent}
 #show::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 78%,#4a16a5b0,#24104680 45%,#24104600 78%);opacity:0;transition:opacity .35s}#show.here::before{opacity:1}#show.hot.here::before{background:radial-gradient(circle at 50% 78%,#c4162cb0,#24104680 45%,#24104600 78%)}
@@ -120,6 +120,8 @@ body.showing #pal{opacity:0;pointer-events:none}#pal{transition:opacity .25s}
 .hb.ob{--ph:clamp(210px,54vw,320px);padding-bottom:0}.hb.ob>*{position:relative;z-index:1;max-width:1148px;margin-inline:auto}.hb.ob>.hero{max-width:none;margin-top:4px}.ob .hero .ftown{height:auto;max-height:none;height:calc(var(--ph)*.82)}
 @media(min-width:940px){body:not(.staff) #pal{bottom:14px;right:28px}.ob .hero .plb{right:max(32px,calc(50% - 540px))}.ob .hero .pls{right:calc(max(32px,50% - 540px) + (var(--ph) - 8px)*.783 - 30px)}.ob .hero.lft .pls{left:calc(max(32px,50% - 540px) + (var(--ph) - 8px)*.783 - 30px)}.ob .hyear{left:max(5%,calc(50% - 520px));bottom:calc(var(--ph)*.62)}}
 body.hassave:not(.staff) #pal{margin-bottom:72px}
+/* beside the button that goes back to the top, not behind it */
+body:has(#totop.on) #pal{margin-right:58px}
 .hb:has(.flights){padding-top:calc(max(12px,env(safe-area-inset-top)) + 34px)!important}.ob .hfw:not(.one){top:auto;bottom:calc(var(--ph)*.5)}.ob .hfw.f1{bottom:calc(var(--ph)*.62)}.ob .hfw.f3{bottom:calc(var(--ph)*.72)}
 /* the front door: both of them, not too high, so that the fields can be seen */
 .hb.door{--ph:clamp(190px,50vw,280px)}.hb.door .hyear{left:0;right:0;text-align:center;transform-origin:50% 60%;bottom:calc(var(--ph)*.6)}.door .hero.two .plb{height:calc(var(--ph)*.94);width:calc(var(--ph)*.736);left:calc(50% - var(--ph)*.97)}.door .hero.two .plb+.plb{left:calc(50% + var(--ph)*.234)}
