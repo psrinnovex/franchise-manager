@@ -61,9 +61,10 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   D.replies = [{ id: 'q', staffId: 'b', kind: 'request', status: 'yes', ts: 1, data: { type: 'leave', from: '2026-12-24', to: '2026-12-25' } }];
   assert.equal(C.firstMark(D, D.staff[0], '2026-12-23'), 'O'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-24'), 'L'); assert.equal(C.firstMark(D, D.staff[1], '2026-12-26'), 'P'); assert.deepEqual((({ L, U }) => [L, U])(C.attendance(D, 'b', '2026-12-24', '2026-12-25')), [0, 0]);
   assert.equal(C.addMonthsTo('2026-11-30', 3), '2027-02-28'); assert.ok(C.signals({ ...D, tasks: [] }, new Date(2026, 11, 20)).some(x => x.rule === 'probation')); }
-// 7. A person's feed holds only their own pay, and other people appear by name only on the winners board
+// 7. A person's feed holds only their own pay, and other people appear by name only on the winners board and among the best three (stars), there with points, IPP, orders and quantity and nothing else
 { const now = new Date(2026, 11, 24, 20, 45), D = sample(now), F = C.buildFeeds(D, '2026-12-24'), ids = Object.keys(F); assert.equal(ids.length, D.staff.length);
   const f = F[ids[0]], txt = JSON.stringify(f), pay = C.payroll(D, 's1', '2026-12', '2026-12-24').rows.find(r => r.id === ids[0]); assert.equal(f.months['2026-12'].pay.net, pay.net);
-  for (const o of D.staff.filter(x => x.id !== ids[0])) { assert.ok(!txt.includes(`"${o.id}"`), 'other id in feed'); if (txt.includes(o.name)) assert.ok(f.week.concat(Object.values(f.months).map(m => m.score)).some(w => w && w.top && w.top.some(t => t[0] === o.name))); }
+  for (const o of D.staff.filter(x => x.id !== ids[0])) { assert.ok(!txt.includes(`"${o.id}"`), 'other id in feed'); if (JSON.stringify({ ...f, stars: 0 }).includes(o.name)) assert.ok(f.week.concat(Object.values(f.months).map(m => m.score)).some(w => w && w.top && w.top.some(t => t[0] === o.name))); }
+  assert.ok(f.stars.d.top.length && [f.stars.d, f.stars.w].every(x => x.top.length <= 3 && x.top.every(r => r.length === 6 && typeof r[0] === 'string' && r.slice(1).every(v => v === null || typeof v === 'number'))));
   console.log('feed size', (txt.length / 1024).toFixed(1), 'KB'); }
 console.log('ALL PASS');
