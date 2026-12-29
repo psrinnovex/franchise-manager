@@ -8,3 +8,5 @@ create publication supabase_realtime;
 create schema net; create table net.calls (id bigint generated always as identity, url text, body jsonb, headers jsonb); create schema cron; create table cron.jobs (name text, at text, run text);
 create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint language sql as $$ insert into net.calls (url, body, headers) values (url, body, headers); select pg_notify('net', ''); select 1::bigint $$;
 create function cron.schedule(n text, a text, r text) returns bigint language sql as $$ insert into cron.jobs values (n, a, r); select 1::bigint $$;
+-- Stands in for the list of files that Supabase keeps. gate.mjs writes what is in its file store here.
+create schema storage; create table storage.objects (bucket_id text, name text, metadata jsonb, primary key (bucket_id, name));

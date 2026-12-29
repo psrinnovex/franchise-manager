@@ -14,7 +14,7 @@ const mailbox = id => `${id.toLowerCase()}@id.pshr-franchise-manager.netlify.app
 const weak = (p, id) => p.length < 8 || p.length > 72 || /^(.)\1+$/.test(p) || /^(12345678|87654321|password|qwertyui)/i.test(p) || p.toUpperCase().includes(id.slice(2));
 
 /* ---------- keeping the staff apps up to date ---------- */
-const LISTS = ['stores', 'staff', 'advances', 'warnings'], MAPS = ['pay', 'money', 'closed', 'letters', 'wins', 'rosters', 'wages', 'biz'];
+const LISTS = ['stores', 'staff', 'advances', 'warnings'], MAPS = ['pay', 'money', 'closed', 'letters', 'wins', 'rosters', 'wages', 'biz', 'rackplan'];
 async function all(make) { const out = []; for (let i = 0; ; i += 1000) { const { data, error } = await make().range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; } }
 const india = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
 // The same records the owner's app works from, for one store. The settings come first: how far back the reports are needed depends on the salary month.
@@ -36,7 +36,7 @@ async function feeds(admin, C, store) {
   const { D, now, st } = await load(admin, C, store), mv = st && C.rosterMoves(D, st, C.iso(now));
   // A roster that has begun: everyone with one shift all week has it as their usual shift now.
   if (mv) { const { error } = await admin.rpc('roster_apply', { k: mv.key, moves: mv.moves }); if (error) console.error('roster_apply', error.message); else D.staff = D.staff.map(s => (mv.moves[s.id] ? { ...s, ...mv.moves[s.id] } : s)); }
-  const want = C.buildFeeds(D, C.iso(now)), ids = Object.keys(want), have = {};
+  const want = C.allFeeds(D, C.iso(now)), ids = Object.keys(want), have = {};
   for (let i = 0; i < ids.length; i += 100) { const { data, error } = await admin.from('shared').select('id,data').eq('coll', 'feed').eq('gone', false).in('id', ids.slice(i, i + 100)); if (error) throw error; data.forEach(r => { have[r.id] = r.data; }); }
   const rows = ids.filter(id => !same(want[id], have[id])).map(id => ({ coll: 'feed', id, data: want[id], gone: false }));
   for (let i = 0; i < rows.length; i += 50) { const { error } = await admin.from('shared').upsert(rows.slice(i, i + 50)); if (error) throw error; }
@@ -121,6 +121,35 @@ async function selfPhotos(admin, C, m, boss, b) {
   }
   if (b.do !== 'put-done') return { error: 'file' }; const f = await ownFile(admin, dir, who, b.path); return f ? { ok: true, list: [f] } : { error: 'file' };   // it counts once the numbers are sent with it
 }
+// Rack cleaning, see rackplan.js. Only what one store and one day need is read, because this is asked for many times in a shift.
+const rackDir = (store, date) => `rack/${store}/${date}`, isDay = x => /^\d{4}-\d\d-\d\d$/.test(x);
+async function rackLoad(admin, C, store, date) {
+  const one = async (coll, id) => { const { data, error } = await admin.from('docs').select('data').eq('coll', coll).eq('id', id).eq('gone', false).maybeSingle(); if (error) throw error; return data && data.data; }, wk = `${store}_${C.weekStart(date)}`;
+  const [st, ros, plan, staff, day] = await Promise.all([one('stores', store), one('rosters', wk), one('rackplan', store), all(() => admin.from('docs').select('id,data').eq('coll', 'staff').eq('gone', false).eq('data->>storeId', store).order('id')), admin.rpc('rack_day', { store, dd: date })]); if (day.error) throw day.error;
+  return { D: { cfg: C.mergeCfg({}), stores: st ? [{ ...st, id: store }] : [], staff: staff.map(r => ({ ...r.data, id: r.id })), days: [], replies: [], rosters: ros ? { [wk]: ros } : {}, rackplan: plan ? { [store]: plan } : {}, clean: { [`${store}_${date}`]: { c: day.data || {} } } }, st: st ? { ...st, id: store } : null };
+}
+// The photos are kept for a week. Once a day the first one who opens the list of a store clears the older ones, so the space stays small.
+const swept = new Map();
+async function rackSweep(admin, rpc, C, store, today) {
+  if (swept.get(store) === today) return; swept.set(store, today); const box = admin.storage.from('proof'), before = C.rackSeen(today), { data, error } = await box.list(`rack/${store}`, { limit: 100, sortBy: { column: 'name', order: 'asc' } }); if (error) return; const old = (data || []).map(x => x.name).filter(x => isDay(x) && x < before).slice(0, 10); if (!old.length) return;
+  for (const d of old) for (;;) { const { data: F } = await box.list(rackDir(store, d), { limit: 500 }); if (!F || !F.length) break; const { error: e } = await box.remove(F.map(x => `${rackDir(store, d)}/${x.name}`)); if (e) return; if (F.length < 500) break; } await rpc('rack_old', { before });
+}
+// A photo of one clean rack. Everyone adds photos only of their own racks, for today or for the shift that began yesterday. Who leads the store may open them all.
+async function rackPhotos(admin, rpc, C, m, boss, b) {
+  const owner = m.role === 'owner', store = String((owner ? b.store : m.store_id) || ''), date = String(b.date || ''), who = String((b.do === 'look' && b.person) || m.staff_id || ''), today = C.iso(india()), box = admin.storage.from('proof'), rack = C.rackName(b.rack); if (!/^[A-Za-z0-9_-]{1,60}$/.test(store) || !/^[A-Za-z0-9_-]{1,60}$/.test(who) || !isDay(date) || date > today || !theirs(m, store)) return { error: 'shift' };
+  const one = async (coll, id) => { const { data, error } = await admin.from('docs').select('data').eq('coll', coll).eq('id', id).eq('gone', false).maybeSingle(); if (error) throw error; return data && data.data; }, me = owner ? null : await one('staff', m.staff_id); if (!owner && (!me || me.active === false || me.storeId !== store)) return { error: 'shift' };
+  if (b.do === 'look') {
+    if (!owner && who !== m.staff_id && !boss && me.team !== 'si') return { error: 'shift' }; const { data: day, error: e } = await admin.rpc('rack_day', { store, dd: date }); if (e) throw e; const L = Object.entries((day || {})[who] || {}).filter(([k, x]) => x.f && (!rack || k === rack)); if (!L.length) return { ok: true, files: [] };
+    const { data, error } = await box.createSignedUrls(L.map(x => x[1].f.p), 900); if (error) { console.error('look', error.message); return { error: 'busy' }; } return { ok: true, files: L.map(([k, x], i) => ({ rack: k, p: x.f.p, t: x.f.t, s: x.f.s, at: x.at, url: data[i] && data[i].signedUrl })).filter(x => x.url) };
+  }
+  if (owner || !rack || !C.rackDays(today).includes(date)) return { error: 'shift' }; const r = ((((await one('rackplan', store)) || {}).p || {})[who] || {}).r || []; if (!r.includes(rack)) return { error: 'rack' }; const dir = rackDir(store, date);
+  if (b.do === 'put-url') {
+    const ext = KINDS[b.type]; if (!['jpg', 'png', 'webp'].includes(ext) || !(b.size > 0) || b.size > 1048576) return { error: 'file' }; const { data: F, error: e } = await box.list(dir, { search: `${who}.`, limit: 300 }); if (e) { console.error('put-url', e.message); return { error: 'busy' }; } if ((F || []).filter(x => x.name.startsWith(`${who}.`)).length >= 200) return { error: 'many' };
+    const path = `${dir}/${who}.${Date.now().toString(36)}${pick(6, 'abcdefghijkmnpqrstuvwxyz23456789')}.${ext}`, { data, error } = await box.createSignedUploadUrl(path); if (error) { console.error('put-url', error.message); return { error: 'busy' }; } return { ok: true, path, token: data.token };
+  }
+  if (b.do !== 'put-done') return { error: 'file' }; const f = await ownFile(admin, dir, who, b.path); if (!f) return { error: 'file' }; const { at: _, ...file } = f, x = await rpc('rack_save', { u: m.user_id, store, dd: date, person: who, racks: [rack], val: { s: 'sent', f: file }, via: 'staff' }); if (x.error) { await box.remove([f.p]); return x; }
+  if (x.old && x.old.length) await box.remove(x.old); return { ok: true, rack, at: ((x.c || {})[rack] || {}).at || Date.now() };
+}
 const lately = new Map();   // one store is worked out at most once in 10 seconds when phones ask
 
 async function handle(req, admin, visitor, C) {
@@ -165,14 +194,14 @@ async function handle(req, admin, visitor, C) {
   if (b.do === 'sheet' || b.do === 'report') return J({ error: 'shift' }, 400);
 
   // The store report, the checklist, photos, rosters and everyone's own numbers and details. Every check runs here, not on the phone.
-  if (['day', 'day-save', 'refresh', 'checks', 'tick', 'put-url', 'put-done', 'put-del', 'look', 'own-save', 'details-save', 'proof-clean', 'help-del', 'roster', 'roster-save'].includes(b.do)) {
+  if (['day', 'day-save', 'refresh', 'checks', 'tick', 'put-url', 'put-done', 'put-del', 'look', 'own-save', 'details-save', 'proof-clean', 'help-del', 'roster', 'roster-save', 'racks', 'racks-save', 'rack-check', 'shrink'].includes(b.do)) {
     const me = await user(); if (!me) return J({ error: 'login' }, 401);
     const { data: m, error } = await admin.from('members').select('user_id,role,staff_id,store_id,must_change,level,stores').eq('user_id', me.id).maybeSingle();
     if (error) { console.error('members', error.message); return J({ error: 'busy' }, 500); } if (!m || m.must_change) return J({ error: 'login' }, 403);
     // An owner who may only look cannot add, change or remove anything here. Photos in the help desk are messages.
-    if (m.role === 'owner' && m.level !== 'full' && !['look', 'refresh', 'roster'].includes(b.do) && !(b.area === 'help' && /^put-(url|done)$/.test(b.do))) return J({ error: 'view' }, 403);
+    if (m.role === 'owner' && m.level !== 'full' && !['look', 'refresh', 'roster', 'racks'].includes(b.do) && !(b.area === 'help' && /^put-(url|done)$/.test(b.do))) return J({ error: 'view' }, 403);
     try {
-      if (/^put-|^look$/.test(b.do)) { let boss = false; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); boss = !!data; } const x = b.area === 'roster' ? await rosterPhotos(admin, C, m, boss, b) : b.area === 'self' ? await selfPhotos(admin, C, m, boss, b) : b.area ? await extra(admin, rpc, m, boss, b) : await proof(admin, rpc, C, m, boss, b); return J(x, x.error ? (x.error === 'busy' ? 500 : 403) : 200); }
+      if (/^put-|^look$/.test(b.do)) { let boss = false; if (m.role === 'staff') { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); boss = !!data; } const x = b.area === 'roster' ? await rosterPhotos(admin, C, m, boss, b) : b.area === 'self' ? await selfPhotos(admin, C, m, boss, b) : b.area === 'rack' ? await rackPhotos(admin, rpc, C, m, boss, b) : b.area ? await extra(admin, rpc, m, boss, b) : await proof(admin, rpc, C, m, boss, b); return J(x, x.error ? (x.error === 'busy' ? 500 : 403) : 200); }
       if (b.do === 'help-del') {
         const id = String(b.ticket || ''); if (m.role !== 'owner' || !/^h[a-z0-9]{8,40}$/.test(id)) return J({ error: 'shift' }, 403);
         const { data, error: e } = await admin.storage.from('proof').list(`help/${id}`, { limit: 1000 }); if (!e && data && data.length) await admin.storage.from('proof').remove(data.map(x => `help/${id}/${x.name}`));
@@ -192,6 +221,14 @@ async function handle(req, admin, visitor, C) {
         if (n) await rpc('log_add', { u: me.id, k: 'proof', a: 'cleared', person: null, x: { n, before: b.before } });
         return J({ ok: true, n });
       }
+      // Photos that are stored already are made smaller by the owner's phone or computer: it gets a few large ones with links, and puts each back in its place. Nothing is deleted.
+      if (b.do === 'shrink') {
+        if (m.role !== 'owner' || m.stores) return J({ error: 'shift' }, 403); const box = admin.storage.from('proof');
+        if (b.end && typeof b.end === 'object') { const n = k => Math.max(0, Math.round(Number(b.end[k]) || 0)); if (n('n')) await rpc('log_add', { u: me.id, k: 'proof', a: 'smaller', person: null, x: { n: n('n'), was: n('was'), now: n('now') } }); return J({ ok: true }); }
+        if (b.path) { const path = String(b.path), i = path.lastIndexOf('/'); if (i < 1 || path.includes('..')) return J({ error: 'file' }, 400); const { data, error: e } = await box.list(path.slice(0, i), { search: path.slice(i + 1), limit: 5 }), f = !e && (data || []).find(x => x.name === path.slice(i + 1)); if (!f || !f.metadata) return J({ error: 'file' }, 400); const x = await rpc('photo_size', { path, bytes: f.metadata.size, mime: f.metadata.mimetype }); return J(x.error ? x : { ok: true, s: f.metadata.size }, x.error ? 500 : 200); }
+        const r = await rpc('photos_big', { above: 225280, after: String(b.after || ''), n: 6 }); if (r.error) return J(r, 500); const L = r.list || []; if (!L.length) return J({ ok: true, ...r, list: [] });
+        const [{ data, error: e }, up] = await Promise.all([box.createSignedUrls(L.map(x => x.p), 900), Promise.all(L.map(x => box.createSignedUploadUrl(x.p, { upsert: true })))]); if (e) return J({ error: 'busy' }, 500); return J({ ok: true, ...r, list: L.map((x, i) => ({ ...x, url: data[i] && data[i].signedUrl, token: up[i].data && up[i].data.token })) });
+      }
       if (b.do === 'refresh') {
         const store = m.role === 'owner' ? String(b.store || '') : m.store_id; if (!store || !theirs(m, store)) return J({ error: 'shift' }, 400);
         if (m.role !== 'owner' && !b.now && Date.now() - (lately.get(store) || 0) < 10000) return J({ ok: true, n: 0 });
@@ -204,6 +241,19 @@ async function handle(req, admin, visitor, C) {
         if (b.do === 'roster') return J({ ok: true, sheet: C.rosterSheet(D, st, /^\d{4}-\d\d-\d\d$/.test(b.week || '') ? b.week : C.iso(now), C.iso(now)) });
         const x = C.cleanRoster(D, st, b, C.iso(now)); if (x.error) return J(x, 400); const s = await rpc('roster_save', { u: m.user_id, store: st.id, week: x.week, part: x.part, marks: x.marks, codes: x.codes, via }); if (s.error) return J(s, 500);
         let fed = true; if (s.n || s.m) try { await feeds(admin, C, st.id); } catch (e) { fed = false; console.error('feeds', e.message); } return J({ ok: true, n: s.n, m: s.m, c: s.c, fed });
+      }
+      // Who keeps which racks clean, and what was checked: the shift incharge and the manager for their own store, an owner for any store.
+      if (['racks', 'racks-save', 'rack-check'].includes(b.do)) {
+        const owner = m.role === 'owner', store = owner ? String(b.store || '') : m.store_id, today = C.iso(india()), date = isDay(String(b.date || '')) ? String(b.date) : today; if (!store || !theirs(m, store) || date > today || date < C.addDays(today, -62)) return J({ error: 'shift' }, 403);
+        const { D, st } = await rackLoad(admin, C, store, date), p = D.staff.find(s => s.id === m.staff_id && s.active !== false); if (!st) return J({ error: 'shift' }, 403);
+        let via = 'owner'; if (!owner) { const { data } = await admin.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); if (!p || (!data && p.team !== 'si')) return J({ error: 'shift' }, 403); if (!data || b.app === 'staff') via = 'staff'; }
+        if (b.do === 'racks') { await rackSweep(admin, rpc, C, store, today).catch(e => console.error('sweep', e.message)); return J({ ok: true, sheet: C.rackSheet(D, st, date, today) }); }
+        if (b.do === 'racks-save') {
+          const x = C.cleanRacks(D, st, b.part); if (x.error) return J(x, 400); const s = await rpc('rack_plan_save', { u: m.user_id, store, part: x.part, words: Object.fromEntries(Object.entries(x.part).filter(e => e[1]).map(([id, r]) => [id, C.rackSpan(r)])), via }); if (s.error) return J(s, 500);
+          let fed = true; if (s.n) try { await feeds(admin, C, store); } catch (e) { fed = false; console.error('feeds', e.message); } return J({ ok: true, n: s.n, fed });
+        }
+        const who = String(b.person || ''), t = D.staff.find(s => s.id === who), L = [...new Set((Array.isArray(b.racks) ? b.racks : []).map(C.rackName).filter(Boolean))].slice(0, C.RACK_MOST); if (!t || !L.length || date < C.rackSeen(today) || !['ok', 'no', 'back'].includes(b.v)) return J({ error: 'rack' }, 400);
+        const s = await rpc('rack_save', { u: m.user_id, store, dd: date, person: who, racks: L, val: { s: b.v, by: owner ? 'Owner' : p.name, who: owner ? null : p.id, why: b.v === 'no' ? String(b.why || '').replace(/[<>"]/g, '').slice(0, 120) : null }, via }); return J(s.error ? s : { ok: true, n: s.n, c: Object.fromEntries(Object.entries(s.c || {}).map(([k, { f, ...v }]) => [k, { ...v, ...(f ? { f: 1 } : {}) }])) }, s.error ? (s.error === 'busy' ? 500 : 409) : 200);
       }
       if (m.role !== 'staff') return J({ error: 'shift' }, 403);
       // What the owner and the manager left empty about a person, added by that person. The database fills only what is still empty, and says what is left.
