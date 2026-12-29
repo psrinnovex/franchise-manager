@@ -1,7 +1,8 @@
 // Chinni or Rocky all over the app. On the first screen they are big, in a picture of their own (`big`); everywhere else a small one walks along the bottom of the screen.
 // On each screen they say something that cheers the person up, chosen by what the screen shows about them (`show`), sometimes something funny. The words are in coach-words.js.
 // They answer to a tap, react to what the person does (`react`), and stay away for whoever sent them away.
-import { bring, PALS } from './buddy.js';
+import { bring, PALS, MOVES } from './buddy.js';
+import { LIKES, LITTLE } from './acts.js';
 import { play, sfx, canRing, atTouch } from './chime.js';
 import { speak, hush, speaking } from './voice.js';
 import { fw, answer } from './fest-words.js';
@@ -27,13 +28,23 @@ function mate(big) {
   let e = null, pal = null, c = null, look = null, i = 0, idle = 0, shut = 0, asleep = false, met = false, x = 0, leg = null, step = 0, ends = 0, off = false; const pokes = [], act = (m, vol = 0.4) => { pal.do(m); sfx(c.kind, m, vol); }, $ = s => e.querySelector(s), who = () => (big ? $('.plb') : e);
   // They walk from the right side to the left and back, and do something small at each end. x: how far they are from their place on the right, 0 or less.
   const SPEED = big ? 52 : 28, size = () => $('.plb').offsetWidth || 90, room = () => Math.max(0, big ? e.clientWidth - size() - 20 : Math.min(innerWidth, 560) - size() - 16), side = () => e && e.classList.toggle('lft', x < -room() / 2);
-  const ENDS = big ? { girl: ['twirl', 'wave', 'kiss', 'giggle', 'dance', 'jump', 'cheer', 'love'], boy: ['flex', 'cool', 'thumbs', 'wave', 'dance', 'jump', 'cheer'] } : { girl: ['twirl', 'wave', 'kiss', 'giggle'], boy: ['flex', 'cool', 'thumbs', 'wave'] };
+  const ENDS = big ? { girl: ['twirl', 'wave', 'kiss', 'giggle', 'dance', 'jump', 'love', ...LIKES.girl], boy: ['flex', 'cool', 'wave', 'dance', 'jump', ...LIKES.boy] } : { girl: ['twirl', 'wave', 'kiss', 'giggle', ...LITTLE.girl], boy: ['flex', 'cool', 'thumbs', 'wave', ...LITTLE.boy] };
+  // Everything they can do comes once, in a new order each time, before anything comes again.
+  let deck = [], of = ''; const next1 = () => { if (!deck.length || of !== c.kind) { of = c.kind; deck = [...ENDS[c.kind]]; for (let j = deck.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [deck[j], deck[r]] = [deck[r], deck[j]]; } } return deck.pop(); };
   const halt = () => { clearTimeout(step); if (!leg) return; x = parseFloat(getComputedStyle(who()).translate) || 0; who().style.translate = `${x}px 0`; leg.cancel(); leg = null; pal.walk(0); side(); }, next = ms => { clearTimeout(step); step = setTimeout(stroll, ms); };
   const go = (to, speed, then) => { const from = x; leg = who().animate([{ translate: `${from}px 0` }, { translate: `${to}px 0` }], { duration: Math.max(200, (Math.abs(to - from) / speed) * 1000), fill: 'forwards' }); pal.walk(to > from ? 1 : -1); const mine = leg; leg.onfinish = () => { if (leg !== mine) return; halt(); x = to; who().style.translate = `${x}px 0`; side(); if (then) then(); }; };
-  const trick = () => { const m = any(c.waiting ? ['wave', 'jump'] : ENDS[c.kind]); if (ends++ < 2) act(m, 0.14); else pal.do(m); };
+  const trick = () => { const m = c.waiting ? any(['wave', 'jump']) : next1(); if (ends++ < 6) act(m, 0.14); else pal.do(m); };
+  // Now and then the other one walks by in the street behind, does something and goes on.
+  let pass = 0, guest = null; const home = () => { clearTimeout(pass); if (guest) { guest.p.stop(); guest.g.remove(); guest = null; } }, soon = ms => { clearTimeout(pass); pass = setTimeout(walkBy, ms); };
+  async function walkBy() {
+    soon(34000 + Math.random() * 18000); if (!e || !pal || guest || !e.isConnected || document.hidden || still() || !c.kind || celebrating() || speaking() || e.classList.contains('away') || document.querySelector('dialog[open]')) return;
+    const g = document.createElement('div'), k = c.kind === 'girl' ? 'boy' : 'girl', W = e.clientWidth; g.className = 'hguest'; g.setAttribute('aria-hidden', 'true'); e.append(g); const p = bring(g, k, { eyes: false }), me = (guest = { g, p }), w = g.offsetWidth, right = Math.random() < 0.5, from = right ? -w - 30 : W + 30, to = right ? W + 30 : -w - 30, mid = Math.min(W - w - 8, Math.max(8, W * (x < -room() / 2 ? 0.74 : 0.16)));
+    const run = (a, b) => { p.walk(b > a ? 1 : -1); return g.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: (Math.abs(b - a) / 46) * 1000, fill: 'forwards' }).finished.catch(() => {}); }, wait = ms => new Promise(r => setTimeout(r, ms)), here = () => guest === me;
+    await run(from, mid); if (!here()) return; p.walk(0); p.do('wave'); await wait(1200); if (!here()) return; if (!pal.busy && !leg && !speaking() && !c.waiting) pal.do('wave'); await wait(1300); if (!here()) return; const m = any(LIKES[k]); p.do(m); await wait(MOVES[m][0] + 300); if (!here()) return; await run(mid, to); if (here()) { p.stop(); g.remove(); guest = null; }
+  }
   function stroll() {
     if (!pal || !e || asleep || leg || off || still()) return; if (!e.isConnected || document.hidden || pal.busy || speaking() || !$('.pls').hidden || document.body.matches('.showing,.talk,.picking') || celebrating() || e.classList.contains('away')) return next(1500);
-    if (room() < 60 || (big && Math.random() < 0.45)) { trick(); return next(5200 + Math.random() * 3500); } x = Math.max(x, -room()); go(x < -room() / 2 ? 0 : -room() * (big ? 1 : 0.8 + Math.random() * 0.2), SPEED, () => { trick(); next(4200 + Math.random() * 2500); });
+    if (room() < 60 || (big && Math.random() < 0.6)) { trick(); return next(big ? 4300 + Math.random() * 1800 : 5200 + Math.random() * 3500); } x = Math.max(x, -room()); go(x < -room() / 2 ? 0 : -room() * (big ? 1 : 0.8 + Math.random() * 0.2), SPEED, () => { trick(); next(big ? 3900 + Math.random() * 1500 : 4200 + Math.random() * 2500); });
   }
   const nap = () => { clearTimeout(idle); idle = setTimeout(() => { if (pal && !document.hidden && !speaking()) { halt(); asleep = true; pal.rest('sleep'); } }, 90000); }, base = () => (c.waiting ? 'hold' : 'idle'), up = () => { if (asleep) { asleep = false; pal.rest(base()); } nap(); };
   const wake = ev => { if (!pal) return; nap(); if (!asleep) return; asleep = false; pal.rest(base()); next(2500); if (ev && ev.target && e.contains(ev.target)) return; act('oh', 0.2); };
@@ -50,7 +61,7 @@ function mate(big) {
     const b = ev.target.closest('[data-p]'); if (!b) { if (big && !ev.target.closest('.pls') && c.year && !still()) { const r = $('.hsky').getBoundingClientRect(), f = document.createElement('i'); f.className = 'hfw one'; f.innerHTML = FIRE(any(COL)); f.style.cssText = `left:${ev.clientX - r.left}px;top:${ev.clientY - r.top}px`; $('.hsky').append(f); setTimeout(() => f.remove(), 1300); play('boom', false, 0.5); } return; }
     if (b.dataset.p === 'pick') { setPal(b.dataset.v); return c.picked && c.picked(); } if (b.dataset.p === 'off') { put(AWAY, '1'); hush(); return c.off && c.off(fw(c.l, 'hid', { p: fw(c.l, c.kind) })); } poke();
   };
-  const FIG = (p, v) => `<button type="button" class="plb" data-p="${p}"${v ? ` data-v="${v}"` : ''}><span class="plx"></span></button>`, stop = () => { if (!e) return; if (!celebrating()) hush(); if (pal) halt(); clearTimeout(step); x = 0; clearTimeout(idle); clearTimeout(shut); if (pal) pal.stop(); if (look) look.disconnect(); e.remove(); e = pal = null; if (!big) document.body.classList.remove('haspal'); removeEventListener('pointerdown', wake); removeEventListener('scroll', wake); };
+  const FIG = (p, v) => `<button type="button" class="plb" data-p="${p}"${v ? ` data-v="${v}"` : ''}><span class="plx"></span></button>`, stop = () => { if (!e) return; if (!celebrating()) hush(); if (pal) halt(); clearTimeout(step); x = 0; clearTimeout(idle); clearTimeout(shut); home(); if (pal) pal.stop(); if (look) look.disconnect(); e.remove(); e = pal = null; if (!big) document.body.classList.remove('haspal'); removeEventListener('pointerdown', wake); removeEventListener('scroll', wake); };
   return {
     // o: {kind, l, name, year, waiting: the gift is still closed, open, off, picked}. Without a kind the big place shows both, and the person takes one.
     sync(o, place) {
@@ -63,7 +74,8 @@ function mate(big) {
       }
       e.lang = LANGS[c.l][0]; off = false; asleep = false; for (const b of e.querySelectorAll('.plb')) b.setAttribute('aria-label', fw(c.l, c.waiting ? 'waiting' : b.dataset.v || c.kind)); if (pal) { halt(); pal.stop(); pal = null; } if (c.none) return;
       if (!c.kind) { const L = [...e.querySelectorAll('.plb')].map(b => bring(b.firstChild, b.dataset.v)); L.forEach((p, j) => setTimeout(() => p.svg.isConnected && p.do('wave'), 700 + j * 900)); pal = { stop: () => L.forEach(p => p.stop()) }; const b = $('.pls'); b.innerHTML = `<span>${fw(c.l, 'pickx')}</span>`; b.hidden = false; return; }
-      pal = bring($('.plx'), c.kind, { rest: base() }); nap(); next(2600);
+      pal = bring($('.plx'), c.kind, { rest: base() }); nap(); next(2600); if (big) { home(); soon(20000 + Math.random() * 9000); }
+      if (big && !landed) { landed = true; if (!still() && !c.waiting && !celebrating()) { e.classList.add('drop'); act('land', 0.3); } }
     },
     // Says lines one after the other: [movement, words, second line]. Gives back nothing; `done` is called after the last one.
     tell(L, aloud, done) { const id = ++talking; L = [...L]; up(); const one = () => { if (id !== talking || !e || !pal) return; const y = L.shift(); if (!y) return done && done(); const [m, w, sub] = y, ms = Math.max(3400, w.length * 85); if (aloud) act(m, 0.32); else pal.do(m); say(w, { sub, ms: ms + 900 }); const t0 = performance.now(), then = () => setTimeout(one, Math.max(350, (L.length ? 1500 : ms) - (performance.now() - t0))); if (aloud) speak(w, { l: c.l, kind: c.kind, pal, done: then }); else setTimeout(one, ms); }; one(); },
@@ -74,7 +86,7 @@ function mate(big) {
     stop, get there() { return !!e; }, get kind() { return c && c.kind; },
   };
 }
-let talking = 0; const small = mate(false), large = mate(true), act = () => (large.there ? large : small);
+let talking = 0, landed = false; const small = mate(false), large = mate(true), act = () => (large.there ? large : small);
 
 /* ---------- which line, on which screen ---------- */
 const seen = new Map(), used = {}, voiced = new Map(), QUIET = 3 * 6e4, AGAIN = 30 * 6e4; let cur = { key: '' }, timer = 0, met = 0, left = 0, silent = false;
@@ -92,11 +104,11 @@ let waits = null; const wait = () => { if (waits) return; waits = atTouch(() => 
 export const friend = {
   // Each time a screen is drawn. o: {on, view, about: what of it is open, tips: the lines that fit, best first, sub, fun, hello: the greeting, hero: the place of the big one, visit: they go again, kind, l, name, year, waiting, open, off, picked}
   show(o) {
-    if (door.length) { door.forEach(p => p.stop()); door = []; }
-    const away = this.away, place = o.hero, alone = !o.kind || away; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
+    if (door.length) shutDoor();
+    const away = this.away, place = o.hero, alone = !o.kind || away, first = o.hero && !landed && !still() ? 1250 : 750; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
     const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; if (speaking() && !celebrating()) hush(); }
     if (place) { small.stop(); large.sync(c, place === true ? null : place); } else { large.stop(); if (alone) small.stop(); else if (news || !o.visit) small.sync(c); }
-    if (!news) { if (cur.o) Object.assign(cur.o, { open: o.open, off: o.off, picked: o.picked, tips: o.tips, sub: o.sub }); return; } cur = { key, o: { ...o, hero: !!place }, told: false }; if (alone || !o.on) return; timer = setTimeout(speakUp, 750);
+    if (!news) { if (cur.o) Object.assign(cur.o, { open: o.open, off: o.off, picked: o.picked, tips: o.tips, sub: o.sub }); return; } cur = { key, o: { ...o, hero: !!place }, told: false }; if (alone || !o.on) return; timer = setTimeout(speakUp, first);
   },
   react: (what, quietly) => { if (!friend.away) act().react(what, quietly); },
   // Something was done on a screen where nobody stands: they look in, say it, and go again.
@@ -111,6 +123,11 @@ const FIELD = e => e.target && e.target.matches && e.target.matches('textarea,se
 document.addEventListener('visibilitychange', () => { if (document.hidden) left = Date.now(); else if (left && Date.now() - left > AGAIN) { cur.told = false; voiced.clear(); met = 0; clearTimeout(timer); timer = setTimeout(speakUp, 1200); } });
 // The three buttons to choose who comes along. `at` is what a button does in this app.
 export const chooser = (l, kind, at) => `<div class="palc" role="group" aria-label="${fw(l, 'with')}" translate="no">${['girl', 'boy', ''].map(k => `<button type="button" ${at} data-v="${k || 'none'}" aria-pressed="${friend.away ? !k : k === kind}">${k ? `<span class="fcp" data-pal="${k}" data-rest="idle" aria-hidden="true"></span>` : '<span class="pno" aria-hidden="true"></span>'}<b>${fw(l, k || 'nobody')}</b></button>`).join('')}</div>`;
-// The street with both of them, for a page before anybody is logged in. A tap makes them wave or dance.
-let door = []; export const poster = (place, year) => { door.forEach(p => p.stop()); place.className = `hero two${year ? ' ny' : ''}`; place.innerHTML = `${SCENE(year)}${['girl', 'boy'].map(k => `<button type="button" class="plb" tabindex="-1" aria-label="${PALS[k]}"><span class="plx"></span></button>`).join('')}`; const B = [...place.querySelectorAll('.plb')]; door = B.map((b, i) => bring(b.firstChild, i ? 'boy' : 'girl')); B.forEach((b, i) => { b.onclick = () => { const m = any(['wave', 'dance', 'jump', 'cheer', 'twirl', 'giggle', 'cool']); door[i].do(m); sfx(door[i].kind, m, 0.4); }; }); door.forEach((p, i) => setTimeout(() => p.svg.isConnected && p.do('wave'), 600 + i * 800)); };
+// The street with both of them, for a page before anybody is logged in. They do something in turns, and a tap makes them do something too.
+let door = [], turns = 0; const shutDoor = () => { clearInterval(turns); door.forEach(p => p.stop()); door = []; };
+export const poster = (place, year) => {
+  shutDoor(); place.className = `hero two${year ? ' ny' : ''}`; place.innerHTML = `${SCENE(year)}${['girl', 'boy'].map(k => `<button type="button" class="plb" tabindex="-1" aria-label="${PALS[k]}"><span class="plx"></span></button>`).join('')}`; const B = [...place.querySelectorAll('.plb')], mine = (door = B.map((b, i) => bring(b.firstChild, i ? 'boy' : 'girl')));
+  B.forEach((b, i) => { b.onclick = () => { const m = any(['wave', 'dance', 'jump', ...LIKES[mine[i].kind]]); mine[i].do(m); sfx(mine[i].kind, m, 0.4); }; }); mine.forEach((p, i) => setTimeout(() => p.svg.isConnected && p.do('wave'), 600 + i * 800));
+  let n = 0; turns = setInterval(() => { if (door !== mine || !place.isConnected) { if (door === mine) shutDoor(); return; } const p = mine[n++ % 2]; if (!document.hidden && !still() && !p.busy) p.do(any(LIKES[p.kind])); }, 4300);
+};
 export { palOf };

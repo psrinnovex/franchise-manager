@@ -45,6 +45,33 @@ const SOUNDS = {
   giggle: (c, o, t, k) => { for (let i = 0; i < 7; i++) tone(c, o, (1050 + (i % 2) * 180 - i * 25) * k, t + i * 0.12, 0.09, 0.2, 'triangle', (1300 - i * 30) * k); },
   sad: (c, o, t, k) => [[466, 0], [440, 0.35], [415, 0.7], [392, 1.05]].forEach(([f, d], i) => tone(c, o, f * k, t + d, i === 3 ? 0.8 : 0.3, 0.25, 'triangle', f * k * 0.96)),
   point: (c, o, t, k) => [0, 0.16].forEach(d => bell(c, o, E6 * k, t + d, 0.25, 0.25)),
+  // The acts with something in the hands (acts.js), at the pace of the pictures.
+  sparkler: (c, o, t, k) => { noise(c, o, t, 3.3, 0.1, 6200, 7600, 0.9); for (let i = 0; i < 34; i++) noise(c, o, t + i * 0.095 + Math.random() * 0.05, 0.03, 0.2 + Math.random() * 0.22, 5200, 8200, 2); [C6, E6, G6, C7, G6, E6].forEach((f, i) => bell(c, o, f * k, t + 0.2 + i * 0.35, 0.5, 0.12)); },
+  popper: (c, o, t, k) => { tone(c, o, 300, t + 0.1, 0.36, 0.12, 'sine', 620); tone(c, o, 170, t + 0.48, 0.16, 0.7, 'sine', 60); noise(c, o, t + 0.48, 0.3, 0.6, 2800, 700, 0.7); for (let i = 0; i < 16; i++) noise(c, o, t + 0.75 + i * 0.07, 0.04, 0.09, 6500, 8800, 2); [C6, E6, G6].forEach((f, i) => bell(c, o, f * k, t + 0.62 + i * 0.09, 0.7, 0.2)); },
+  balloons: (c, o, t, k) => { tone(c, o, 330 * k, t + 0.4, 1.1, 0.16, 'sine', 990 * k); [G5, C6, D6, E6, G6, E6, D6, C6].forEach((f, i) => bell(c, o, f * k, t + 0.7 + i * 0.32, 0.8, 0.13)); tone(c, o, 700 * k, t + 3.3, 0.5, 0.16, 'sine', 260 * k); },
+  chai: (c, o, t, k) => { for (const d of [0.75, 2.65]) { noise(c, o, t + d, 0.5, 0.3, 900, 3000, 5); tone(c, o, 392 * k, t + d + 0.62, 0.42, 0.18, 'triangle', 300 * k); } bell(c, o, G6, t, 0.3, 0.12); },
+  parcel: (c, o, t, k) => { for (const d of [0, 1, 2]) { noise(c, o, t + d + 0.05, 0.3, 0.2, 700, 2800, 1.2); tone(c, o, 420 * k, t + d + 0.05, 0.4, 0.12, 'sine', 980 * k); tone(c, o, 140, t + d + 0.92, 0.12, 0.45, 'sine', 70); noise(c, o, t + d + 0.92, 0.06, 0.25, 900, 400, 1); } },
+  selfie: (c, o, t, k) => { for (const d of [1.22, 2.1]) { noise(c, o, t + d, 0.035, 0.7, 3800, 2600, 2); noise(c, o, t + d + 0.08, 0.05, 0.6, 2600, 4200, 2); bell(c, o, G6 * k, t + d + 0.14, 0.4, 0.14); } bell(c, o, E6, t + 0.35, 0.12, 0.14); bell(c, o, E6, t + 0.75, 0.12, 0.14); },
+  clap: (c, o, t) => { for (let i = 0; i < 7; i++) for (const x of [0, 0.012, 0.022]) noise(c, o, t + 0.28 + i * 0.3 + x, 0.05, i % 2 ? 0.3 : 0.6, 1700, 1100, 1.2); },
+  namaste: (c, o, t, k) => { bell(c, o, C6 / 2, t + 0.3, 2.2, 0.3); bell(c, o, G5, t + 0.32, 2, 0.16); [C6, E6].forEach((f, i) => bell(c, o, f * k, t + 1.3 + i * 0.2, 0.9, 0.12)); },
+  stretch: (c, o, t, k) => { tone(c, o, 300 * k, t + 0.2, 0.9, 0.24, 'triangle', 640 * k); tone(c, o, 640 * k, t + 1.1, 1.1, 0.24, 'triangle', 210 * k); noise(c, o, t + 1.1, 1, 0.07, 1500, 700, 1); },
+  coins: (c, o, t) => { for (let i = 0; i < 13; i++) { const d = 0.35 + i * 0.17; bell(c, o, [A5, D6, E6, G6][i % 4] * 1.5, t + d, 0.35, 0.15); tone(c, o, 3100 + (i % 3) * 420, t + d + 0.04, 0.12, 0.06, 'sine'); } },
+  trophy: (c, o, t, k) => { [[G5, 0, 0.16], [G5, 0.18, 0.16], [G5, 0.36, 0.16], [C6, 0.54, 0.5], [A5, 1.08, 0.3], [C6, 1.4, 1.1]].forEach(([f, d, l]) => { for (const q of [0.5, 0.75]) tone(c, o, f * q * (k < 1 ? 0.75 : 1), t + d, l, 0.13, 'sawtooth'); bell(c, o, f, t + d, l, 0.12); }); for (let i = 0; i < 14; i++) noise(c, o, t + 1.5 + i * 0.09, 0.045, 0.25, 1500, 1100, 1.2); },
+  kite: (c, o, t, k) => { noise(c, o, t, 3.6, 0.13, 500, 1300, 1.4); noise(c, o, t + 1.2, 1.6, 0.1, 1500, 700, 2); [G5, C6, E6, D6, G6, E6, C6].forEach((f, i) => bell(c, o, f * k, t + 0.2 + i * 0.45, 0.7, 0.11)); },
+  cake: (c, o, t, k) => { [[G5, 0], [G5, 0.2], [A5, 0.36], [G5, 0.7], [C6, 1.04], [G5 * 1.26, 1.4]].forEach(([f, d]) => bell(c, o, f * k, t + d, 0.5, 0.2)); noise(c, o, t + 2.35, 0.35, 0.45, 2200, 900, 0.8); [E6, G6, C7].forEach((f, i) => bell(c, o, f * k, t + 2.8 + i * 0.09, 0.5, 0.16)); },
+  clip: (c, o, t, k) => { for (let i = 0; i < 3; i++) { for (let j = 0; j < 4; j++) noise(c, o, t + i * 0.8 + j * 0.11, 0.07, 0.12, 3600, 5200, 3); bell(c, o, [C6, E6, G6][i] * k, t + 0.55 + i * 0.8, 0.4, 0.22); } },
+  shout: (c, o, t, k) => { for (const d of [0.05, 0.75, 1.45]) { tone(c, o, 392 * k, t + d, 0.2, 0.15, 'square', 420 * k); tone(c, o, 523 * k, t + d + 0.2, 0.34, 0.15, 'square', 540 * k); } },
+  land: (c, o, t, k) => { tone(c, o, 1300 * k, t, 0.46, 0.2, 'sine', 260 * k); tone(c, o, 130, t + 0.5, 0.2, 0.7, 'sine', 48); noise(c, o, t + 0.5, 0.16, 0.3, 700, 250, 0.8); tone(c, o, 300 * k, t + 0.62, 0.22, 0.2, 'sine', 800 * k); },
+  bubbles: (c, o, t) => { for (let i = 0; i < 10; i++) { tone(c, o, 500 + (i % 4) * 120, t + 0.1 + i * 0.24, 0.12, 0.16, 'sine', 1200 + (i % 3) * 200); if (i > 2) tone(c, o, 1500, t + 0.6 + i * 0.3, 0.05, 0.2, 'sine', 700); } },
+  skip: (c, o, t, k) => { for (let i = 0; i < 6; i++) { noise(c, o, t + i * 0.55, 0.26, 0.2, 600, 2200, 1.6); tone(c, o, 150, t + i * 0.55 + 0.24, 0.07, 0.35, 'sine', 80); bell(c, o, [C6, E6, G6, E6, C6, G6][i] * k, t + i * 0.55 + 0.24, 0.3, 0.13); } },
+  hoop: (c, o, t, k) => { for (let i = 0; i < 6; i++) { noise(c, o, t + i * 0.56, 0.5, 0.13, i % 2 ? 2600 : 900, i % 2 ? 900 : 2600, 2.5); tone(c, o, 130, t + i * 0.56, 0.12, 0.35, 'sine', 55); tone(c, o, [C6, G6, E6, A5, D6, G6][i] * k, t + i * 0.56 + 0.14, 0.2, 0.12, 'triangle'); } },
+  flower: (c, o, t, k) => { [C6 / 2, E6 / 2, G5, C6, E6, G6].forEach((f, i) => bell(c, o, f * k, t + i * 0.07, 1.1, 0.18)); bell(c, o, C7 * k, t + 0.9, 1, 0.12); },
+  guitar: (c, o, t) => { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2300; f.connect(o); [[164.8, 0, 0.24], [164.8, 0.25, 0.12], [196, 0.5, 0.24], [220, 0.75, 0.4], [164.8, 1.25, 0.12], [196, 1.5, 0.24], [233, 1.75, 0.12], [220, 2, 0.45], [164.8, 2.5, 0.24], [196, 2.75, 0.24], [220, 3, 0.2], [196, 3.25, 0.2], [164.8, 3.5, 0.5]].forEach(([n, d, l]) => { for (const q of [1, 1.5, 2.004]) tone(c, f, n * q, t + d, l + 0.06, 0.15, q > 1.8 ? 'square' : 'sawtooth'); }); for (let i = 0; i < 8; i++) { tone(c, o, 120, t + i * 0.5, 0.12, 0.4, 'sine', 45); noise(c, o, t + i * 0.5 + 0.25, 0.08, 0.2, 2400, 1500, 0.8); } },
+  football: (c, o, t) => { for (let i = 0; i < 4; i++) { tone(c, o, 190, t + i * 0.9, 0.13, 0.6, 'sine', 70); noise(c, o, t + i * 0.9, 0.05, 0.3, 900, 400, 1); noise(c, o, t + i * 0.9 + 0.06, 0.34, 0.07, 600, 1800, 1.4); } },
+  skate: (c, o, t) => { for (const d of [0, 1.8]) { noise(c, o, t + d, 0.95, 0.24, 260, 520, 1.2); noise(c, o, t + d + 0.98, 0.05, 0.6, 1600, 900, 2); noise(c, o, t + d + 1.3, 0.09, 0.6, 700, 300, 1); noise(c, o, t + d + 1.34, 0.4, 0.22, 300, 480, 1.2); } },
+  lift: (c, o, t, k) => { for (const d of [0, 1.1, 2.2]) { tone(c, o, 150 * k, t + d + 0.08, 0.42, 0.3, 'sawtooth', 235 * k); noise(c, o, t + d + 0.86, 0.09, 0.35, 2600, 1800, 6); tone(c, o, 90, t + d + 0.9, 0.16, 0.5, 'sine', 50); } },
+  boxing: (c, o, t) => { for (let i = 0; i < 10; i++) { const d = 0.12 + i * 0.3; noise(c, o, t + d, 0.08, 0.25, 700, 2200, 1.5); tone(c, o, 170, t + d + 0.06, 0.1, 0.55, 'sine', 60); } bell(c, o, A5, t, 0.7, 0.2); },
+  moonwalk: (c, o, t) => { for (let i = 0; i < 7; i++) { const d = i * 0.55; tone(c, o, 115, t + d, 0.15, 0.55, 'sine', 46); noise(c, o, t + d + 0.275, 0.1, 0.28, 2000, 1400, 0.8); for (const x of [0, 0.1375, 0.275, 0.4125]) noise(c, o, t + d + x, 0.03, 0.1, 7500, 9500, 1); tone(c, o, [110, 110, 131, 147, 131, 98, 110][i], t + d, 0.22, 0.3, 'triangle'); tone(c, o, [220, 262, 294, 262, 220, 196, 220][i] * 2, t + d + 0.275, 0.12, 0.09, 'square'); } },
   // The poster: the letters shine, and the genie comes out of them.
   magic: (c, o, t) => { [G5, A5, C6, D6, E6, G6, A5 * 2, C7].forEach((f, i) => bell(c, o, f, t + i * 0.07, 0.5, 0.22)); noise(c, o, t + 0.2, 0.9, 0.07, 6000, 9500, 0.8); },
   genie: (c, o, t) => { noise(c, o, t, 1, 0.4, 260, 2600, 0.9); tone(c, o, 110, t, 1, 0.3, 'triangle', 440); [E6 / 2, G6 / 2, C7 / 2].forEach((f, i) => bell(c, o, f, t + 0.55 + i * 0.09, 0.8, 0.2)); },
@@ -56,7 +83,7 @@ const SOUNDS = {
   dizzy: (c, o, t) => { for (let i = 0; i < 5; i++) tone(c, o, 620 - i * 60, t + i * 0.14, 0.16, 0.24, 'sine', 450 - i * 40); },
   tap: (c, o, t) => tone(c, o, 640, t, 0.07, 0.2, 'sine', 900),
 };
-const LEN = { alert: 1.7, hot: 1.4, fest: 3, pop: 3.2, bang: 1.4, string: 1.5, dance: 3.8, love: 1.8, kiss: 1.8, sad: 2, flex: 2, cool: 1.5, cheer: 1.7, twirl: 1.3, peek: 1.3, magic: 1.4, genie: 1.6, bike: 1.4 };
+const LEN = { alert: 1.7, hot: 1.4, fest: 3, pop: 3.2, bang: 1.4, string: 1.5, dance: 3.8, love: 1.8, kiss: 1.8, sad: 2, flex: 2, cool: 1.5, cheer: 1.7, twirl: 1.3, peek: 1.3, magic: 1.4, genie: 1.6, bike: 1.4, sparkler: 3.6, popper: 2.2, balloons: 4, chai: 3.8, parcel: 3.2, selfie: 2.8, clap: 2.4, namaste: 2.6, stretch: 2.4, coins: 3, trophy: 3, kite: 3.8, cake: 3.6, clip: 2.8, shout: 2.2, bubbles: 3.6, skip: 3.4, hoop: 3.6, flower: 2, guitar: 4.2, football: 3.4, skate: 3.7, lift: 3.4, boxing: 3.2, moonwalk: 4 };
 export const draw = (c, to, name, t = 0, k = 1) => SOUNDS[name](c, to, t, k);
 
 /* ---------- playing them ---------- */
@@ -70,13 +97,15 @@ export async function wakeUp() { try { const c = start(); if (!c) return false; 
 // Calls this at the first touch of the page, when the sound was not allowed until then.
 const waits = new Set(); export const atTouch = f => { waits.add(f); return () => waits.delete(f); };
 // Plays a sound, also a small one of the characters. `always` is for the button that lets someone hear it, `vol` makes it softer.
-export async function play(name, always, vol, k) {
+// The sound of a movement ends when the next movement begins: no guitar goes on while he is already on the skateboard.
+let moving = null; export const hushMove = () => { if (!moving) return; const { c, to } = moving; moving = null; try { to.gain.setTargetAtTime(0, c.currentTime, 0.05); setTimeout(() => to.disconnect(), 400); } catch {} };
+export async function play(name, always, vol, k, move) {
   if (!SOUNDS[name] || (!always && (!get() || !ready())) || document.hidden) return false;
-  try { const c = start(); if (!c) return false; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return false; let to = out; if (vol) { to = c.createGain(); to.gain.value = vol; to.connect(out); } draw(c, to, name, c.currentTime + 0.02, k); awake(LEN[name] || 1); return true; } catch (e) { console.warn('sound', e); return false; }
+  try { const c = start(); if (!c) return false; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return false; let to = out; if (vol) { to = c.createGain(); to.gain.value = vol; to.connect(out); } if (move) { hushMove(); moving = { c, to, name }; } draw(c, to, name, c.currentTime + 0.02, k); awake(LEN[name] || 1); return true; } catch (e) { console.warn('sound', e); return false; }
 }
 // The babble of a character, when the phone has no voice for the language: one short sound for each open mouth. Gives back how to stop it, or nothing when it cannot sound.
 // The sound of a movement of a character: higher for her, lower for him.
-export const sfx = (kind, move, vol = 0.5) => play(move, false, vol, kind === 'boy' ? 0.67 : 1);
+export const sfx = (kind, move, vol = 0.5) => play(move, false, vol, kind === 'boy' ? 0.67 : 1, true);
 export async function chatter(kind, L) {
   if (!get() || !ready() || document.hidden) return null;
   try { const c = start(); if (!c) return null; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return null; const g = c.createGain(), f = c.createBiquadFilter(), t0 = c.currentTime + 0.03, hi = kind === 'girl' ? 430 : 135; g.gain.value = 0.55; f.type = 'lowpass'; f.frequency.value = kind === 'girl' ? 3200 : 1500; f.connect(g).connect(out);

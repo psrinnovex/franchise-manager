@@ -1,0 +1,24 @@
+// Every act of Chinni and Rocky with something in their hands, in a real Chrome: it starts, shows what they hold, has a sound, and everything is put away again. Run: node test/acts.browser.mjs
+import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright'), APP = new URL('../app', import.meta.url).pathname, TYPE = { '.js': 'text/javascript', '.css': 'text/css' }; let n = 0, bad = 0; const ok = (w, c, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', w, c ? '' : x); };
+const srv = http.createServer((q, s) => { const u = q.url.split('?')[0]; if (u === '/') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end('<!doctype html><html><head><link rel="stylesheet" href="/css/buddy.css"></head><body><div id="a" style="width:180px;height:230px;margin:80px auto"></div></body></html>'); } fs.readFile(path.join(APP, u), (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(u)] || 'image/webp' }); s.end(b); }); }).listen(0); await new Promise(r => srv.on('listening', r));
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+for (const calm of [false, true]) {
+  const p = await (await b.newContext({ viewport: { width: 390, height: 780 }, reducedMotion: calm ? 'reduce' : 'no-preference' })).newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/favicon/.test(m.location().url) && errs.push(m.text())); await p.goto(`http://127.0.0.1:${srv.address().port}/`);
+  const R = await p.evaluate(async () => {
+    const { bring, MOVES } = await import('/js/buddy.js'), { ACTS, LIKES, LITTLE } = await import('/js/acts.js'), css = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules].map(r => r.selectorText || ''); } catch { return []; } }).join(' '), out = [], src = await (await fetch('/js/chime.js')).text();
+    for (const kind of ['girl', 'boy']) for (const k of Object.keys(ACTS)) {
+      const box = document.querySelector('#a'); box.innerHTML = ''; const me = bring(box, kind, { eyes: false }); me.do(k); const svg = me.svg, held = svg.querySelectorAll('.prop').length, want = ACTS[k].parts(kind).length, cls = svg.classList.contains(`a-${k}`) || !!box.querySelector(`.a-${k}`), empty = [...svg.querySelectorAll('.prop')].filter(g => !g.childElementCount).length, odd = /undefined|NaN/.test(svg.outerHTML);
+      me.do('wave'); const left = svg.querySelectorAll('.prop').length; me.stop(); out.push({ kind, k, held, want, cls, empty, odd, left, time: !!MOVES[k] && MOVES[k][0] === ACTS[k].ms, css: css.includes(`.a-${k}`), snd: new RegExp(`\\n  ${k}: \\(c, o, t`).test(src) });
+    }
+    return { out, unknown: [...LIKES.girl, ...LIKES.boy, ...LITTLE.girl, ...LITTLE.boy].filter(k => !ACTS[k]), wide: document.documentElement.scrollWidth - innerWidth };
+  });
+  const f = (w, t) => ok(`${calm ? 'calm: ' : ''}${w}`, R.out.every(t), JSON.stringify(R.out.filter(x => !t(x))).slice(0, 400)), N = R.out.length;
+  f(`${N} acts: each starts`, x => x.cls && x.time); f(`${N} acts: each shows what they hold, and nothing is missing in the drawing`, x => x.held === x.want && !x.empty && !x.odd); f(`${N} acts: all is put away with the next movement`, x => x.left === 0); f(`${N} acts: each has its own movement and its own sound`, x => x.css && x.snd);
+  ok(`${calm ? 'calm: ' : ''}they only choose acts that exist`, !R.unknown.length, R.unknown.join()); ok(`${calm ? 'calm: ' : ''}no errors`, !errs.length, errs.join(' | '));
+}
+// The sounds, made into real samples: none silent, none too loud, none cut off before the picture ends.
+{ const p = await b.newPage(); await p.goto(`http://127.0.0.1:${srv.address().port}/`);
+  const L = await p.evaluate(async () => { const m = await import('/js/chime.js'), { ACTS } = await import('/js/acts.js'); const out = []; for (const k of Object.keys(ACTS)) for (const r of [1, 0.67]) { const c = new OfflineAudioContext(1, 44100 * 7, 44100), g = c.createGain(), z = c.createDynamicsCompressor(); g.gain.value = 0.45; g.connect(z).connect(c.destination); m.draw(c, g, k, 0.02, r); const d = await c.startRendering(), s = d.getChannelData(0); let top = 0, end = 0; for (let i = 0; i < s.length; i++) { const a = Math.abs(s[i]); if (a > top) top = a; if (a > 0.02) end = i; } out.push({ k, r, top, end: end / d.sampleRate, ms: ACTS[k].ms / 1000, len: d.duration }); } return out; });
+  { const t = (w, f) => ok(w, L.every(f), JSON.stringify(L.filter(x => !f(x)).map(x => [x.k, x.r, x.top.toFixed(2), x.end.toFixed(2), x.ms]))); t('every sound can be heard', x => x.top > 0.03); t('no sound is distorted', x => x.top <= 1); t('no sound goes on long after the act', x => x.end < x.ms + 0.9); } }
+await b.close(); srv.close(); console.log(`${n} checks, ${bad ? `${bad} FAILED` : 'ALL PASS'}`); process.exit(bad ? 1 : 0);
