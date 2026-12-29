@@ -3,8 +3,8 @@
 // 'nt', 's3' and 's5' are the bonuses that Zepto pays (fest-zepto.js). The others come from the owner: 'd31' work on 31 December, 'd1' work on 1 January, 'both' an extra for both days, 'all' everyone, '' the owner's own words in t.
 // Nothing here adds them to a salary.
 import { bring, PALS } from './buddy.js';
-import { play, sound } from './chime.js';
-import { speak, hush, speaking, active } from './voice.js';
+import { play, sound, sfx, music, canRing, wakeUp, atTouch } from './chime.js';
+import { speak, hush, speaking, prepare } from './voice.js';
 import { fw, answer } from './fest-words.js';
 import { genie, genieOpen, genieTap, genieShut, letters, LAMP } from './genie.js';
 import { LANGS, tr } from './lang.js';
@@ -96,10 +96,12 @@ export function celebrate(what) {
   d.innerHTML = `<canvas class="fsky" aria-hidden="true"></canvas>${TOWN}<canvas class="froad" aria-hidden="true"></canvas>${LIGHTS}<div class="fbar"></div><div class="fmain"></div><canvas class="fpaper" aria-hidden="true"></canvas>`;
   const say = text => { line = text; const b = $('.fsay'); if (!b) return; b.textContent = text; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); };
   // They say these lines one after another: [words, movement]. The mouth goes with the voice, also after the picture was drawn again.
-  // A phone lets a page sound only after a touch, so the first time that they can be heard they begin with the name.
+  // The first time that they can be heard they begin with the name.
   const face = { mouth: (...a) => { if (pal && pal.mouth) { pal.talk(true); pal.mouth(...a); } }, talk: on => pal && pal.talk && pal.talk(on) };
-  const talk = (L, end) => { const id = ++run; L = [...L]; if (active() && sound.on) { if (!met && !L[0][2]) L.unshift([t('hey'), 'wave']); met = true; } const go = () => { if (id !== run || now !== d) return; const x = L.shift(); if (!x) return end && end(); say(x[0]); if (x[1]) pal.do(x[1]); speak(x[0], { l, kind, pal: face, done: () => later(go, 260) }); }; go(); };
-  const greet = () => talk([[t(kind === 'girl' ? 'higirl' : 'hiboy'), 'wave', 1]], () => { if (step === 'gift' && !hits) say(t('tapgift')); });
+  const talk = (L, end) => { const id = ++run; L = [...L]; if (canRing()) { if (!met && !L[0][0].startsWith(t('hey'))) L.unshift([t('hey'), 'wave']); met = true; } const go = () => { if (id !== run || now !== d) return; const x = L.shift(); if (!x) return end && end(); say(x[0]); if (x[1]) act(x[1]); speak(x[0], { l, kind, pal: face, done: () => later(go, 260) }); }; go(); };
+  // Each movement has its own sound, and there is music: a music box while the gift is closed, a party after it.
+  const act = (m, vol = 0.45) => { pal.do(m); sfx(kind, m, vol); }, tune = () => music(step === 'open' ? 'party' : 'box');
+  const greet = () => talk([[t(kind === 'girl' ? 'higirl' : 'hiboy'), 'wave']], () => { if (step === 'gift' && !hits) say(t('tapgift')); });
   const proud = () => (kind === 'girl' ? 'cheer' : 'flex'), playing = () => step === 'open' && say(t('play'));
   // What they say when the gift is open: whose it is, what to do for it, and a happy new year.
   const news = () => { const eve = `${f.y - 1}-12-31`, on = today === eve && zepto.length; return [[t(on ? 'tonight' : 'yours')], ...(zepto.length && today < eve ? [[t('tell'), 'point']] : []), [t('happy'), kind === 'girl' ? 'kiss' : 'thumbs']]; };
@@ -112,7 +114,7 @@ export function celebrate(what) {
   // Each bonus of Zepto with what one has to do for it, and its poster. What the owner gives comes after it.
   const prize = () => (j = 0, `<div class="fgot"><h3>${t('can')}</h3>${tick(l, R)}${zepto.map(([k, L]) => `<section class="fz"><h4>${t(k)}</h4>${lines(L)}<ul class="fwhat">${ZNY[k].say.map(s => `<li>${t(s)}</li>`).join('')}</ul><button type="button" class="fposter" data-f="genie" data-v="${k}">${LAMP}${letters(t('poster'), l)}</button></section>`).join('')}${zepto.length ? `<p class="fsla"><b>${t('zpay')}</b> ${t('sla')}</p>` : ''}${ours.length ? `<section class="fz">${zepto.length ? `<h4>${t('own')}</h4>` : ''}${lines(ours)}</section>` : ''}${f.note ? `<div class="fnote"><small>${what.by ? t('fromm', { n: html(what.by) }) : t('from')}</small><p>${html(f.note).replace(/\n/g, '<br>')}</p></div>` : ''}</div>`);
   function draw(keep) {
-    if (!keep) { run++; hush(); } d.lang = LANGS[l][0]; d.className = `f-${step} ${kind || ''}`; if (pal) pal.stop(); pal = null; bar(); if (S) S.heavy(step === 'open');
+    if (!keep) { run++; hush(); } d.lang = LANGS[l][0]; d.className = `f-${step} ${kind || ''}`; if (pal) pal.stop(); pal = null; bar(); if (S) S.heavy(step === 'open'); if (canRing()) tune();
     if (step === 'pick') { $('.fmain').innerHTML = `<h2 id="festh" tabindex="-1">${t('pickh')}</h2><p class="fx">${t('pickx')}</p><div class="fpick">${['girl', 'boy'].map(k => `<button type="button" data-f="pick" data-v="${k}"><span class="fcp" data-pal="${k}" data-rest="idle"></span><b>${t(k)}</b></button>`).join('')}</div>`; const two = [...d.querySelectorAll('.fpick .fcp')].map(e => bring(e, e.dataset.pal)); pal = { stop: () => two.forEach(x => x.stop()) }; two.forEach((x, j) => later(() => x.svg.isConnected && x.do('wave'), 500 + j * 900)); return; }
     $('.fmain').innerHTML = `${head()}<p class="fsay" role="status"></p><div class="fpal"><span class="fyear" aria-hidden="true">${f.y}</span><div class="fbud"></div>${step === 'gift' ? '<i class="fhint" aria-hidden="true"></i>' : ''}</div>${step === 'open' ? prize() : ''}<div class="fact">${acts()}</div>`;
     pal = bring($('.fbud'), kind, { rest: step === 'gift' ? 'hold' : 'idle' });
@@ -121,33 +123,36 @@ export function celebrate(what) {
   const box = () => { const g = d.querySelector('.fbud .gift'), r = g && g.getBoundingClientRect(); return r && r.width ? r : $('.fbud').getBoundingClientRect(); };
   function shake() { hits++; pal.svg.classList.remove('shake'); void pal.svg.getBoundingClientRect(); pal.svg.classList.add('shake'); play('shake'); try { navigator.vibrate && navigator.vibrate(40 + hits * 25); } catch {} if (hits >= 3) { run++; hush(); return later(unwrap, 330); } talk([[t(hits === 1 ? 'again' : 'once')]]); }
   function unwrap() {
-    if (step !== 'gift') return; step = 'open'; const r = box(); d.classList.add('flash'); pal.do('pop'); play('pop'); S.paper(r.left + r.width / 2, r.top + r.height * 0.3); S.heavy(true); try { navigator.vibrate && navigator.vibrate([60, 40, 160]); } catch {} say(met ? news()[0][0] : t('hey')); $('.fact').inert = true; d.classList.add('boom'); later(() => step === 'open' && talk(news(), playing), 650);
+    if (step !== 'gift') return; step = 'open'; const r = box(); d.classList.add('flash'); pal.do('pop'); play('pop'); if (canRing()) tune(); S.paper(r.left + r.width / 2, r.top + r.height * 0.3); S.heavy(true); try { navigator.vibrate && navigator.vibrate([60, 40, 160]); } catch {} say(met ? news()[0][0] : t('hey')); $('.fact').inert = true; d.classList.add('boom'); later(() => step === 'open' && talk(news(), playing), 650);
     if (!told) { told = true; opened = true; if (onOpen) onOpen(); }
     // First the fireworks alone, then the amounts.
-    if (!still()) later(() => step === 'open' && pal.do(proud()), 1500); later(() => { if (now !== d || step !== 'open') return; draw(true); count(); pal.do(proud()); $('#festh').focus({ preventScroll: true }); }, still() ? 300 : 2900);
+    if (!still()) later(() => step === 'open' && act(proud(), 0.6), 1500); later(() => { if (now !== d || step !== 'open') return; draw(true); count(); act(proud(), 0.3); $('#festh').focus({ preventScroll: true }); }, still() ? 300 : 2900);
   }
   // The amounts run up to what they are.
   const count = () => { if (still()) return; for (const e of d.querySelectorAll('.fgot b[data-n]')) { const to = Number(e.dataset.n), t0 = performance.now(), run = x => { const q = Math.min(1, (x - t0) / 900); e.textContent = inr(to * (1 - (1 - q) ** 3)); if (q < 1 && e.isConnected) requestAnimationFrame(run); else e.textContent = inr(to); }; requestAnimationFrame(run); } later(() => play('coin'), 500); };
-  const react = how => { const T = Date.now(); pokes = [...pokes.filter(x => T - x < 3500), T]; if (pokes.length > 5) { how = 'many'; pokes = []; } else if (pal.busy === 'dizzy') return; const [m, w] = answer(l, kind, how, how === 'tap' ? i++ : 0, v()); if (how === 'many') play('dizzy'); talk([[w, m]], () => later(playing, 900)); if (['jump', 'cheer', 'dance'].includes(m) && S && !still()) S.rocket(); };
+  const react = how => { const T = Date.now(); pokes = [...pokes.filter(x => T - x < 3500), T]; if (pokes.length > 5) { how = 'many'; pokes = []; } else if (pal.busy === 'dizzy') return; const [m, w] = answer(l, kind, how, how === 'tap' ? i++ : 0, v()); talk([[w, m]], () => later(playing, 900)); if (['jump', 'cheer', 'dance'].includes(m) && S && !still()) S.rocket(); };
   // The genie with the poster. The character below him talks with the same voice.
-  const lamp = b => { run++; hush(); const w = t('wow'); genie({ from: b, img: `art/${ZNY[b.dataset.v].poster}.webp`, alt: t(b.dataset.v), kind, words: { close: tr(l, 'close'), big: t('big') }, into: d, hush, busy: on => { for (const s of ['.fmain', '.fbar']) if ($(s)) $(s).inert = on; if (!on) playing(); }, wow: (p, e) => { e.textContent = w; e.hidden = false; e.classList.add('in'); if (active() && sound.on) met = true; p.do('point'); speak(w, { l, kind, pal: p }); } }); };
+  const lamp = b => { run++; hush(); const w = t('wow'); genie({ from: b, img: `art/${ZNY[b.dataset.v].poster}.webp`, alt: t(b.dataset.v), kind, words: { close: tr(l, 'close'), big: t('big') }, into: d, hush, busy: on => { for (const s of ['.fmain', '.fbar']) if ($(s)) $(s).inert = on; if (!on) playing(); }, wow: (p, e) => { e.textContent = w; e.hidden = false; e.classList.add('in'); if (canRing()) met = true; p.do('point'); sfx(kind, 'point', 0.4); speak(w, { l, kind, pal: p }); } }); };
   const DO = {
-    genie: lamp, shut: () => d.close(), sound: () => { sound.set(!sound.on); bar(); if (!sound.on) return hush(); play('tap'); if (step === 'gift') greet(); else if (step === 'open') talk([[t('happy'), proud()]], playing); }, open: () => { if (step !== 'gift' || hits >= 3) return; hits = 2; shake(); },
+    genie: lamp, shut: () => d.close(), sound: () => { sound.set(!sound.on); bar(); if (!sound.on) { music(null); return hush(); } play('tap'); tune(); if (step === 'gift') greet(); else if (step === 'open') talk([[t('happy'), proud()]], playing); }, open: () => { if (step !== 'gift' || hits >= 3) return; hits = 2; shake(); },
     pick: b => { kind = b.dataset.v; if (!look) put(PAL, kind); step = opened ? 'open' : 'gift'; draw(); $('#festh').focus({ preventScroll: true }); }, other: () => { step = 'pick'; hits = 0; draw(); $('#festh').focus({ preventScroll: true }); },
     as: b => { kind = b.dataset.v; hits = 0; draw(); }, lang: b => { l = Number(b.dataset.v); draw(); },
     ring: async b => { b.disabled = true; const r = await alerts.on(); if (now !== d) return; asked = r !== 'net'; $('.fact').innerHTML = acts(); if (r === 'on') play('fest', false, 0.5); talk([[tr(l, r === 'on' ? 'alyes' : r === 'net' ? 'jnet' : 'alblockx'), r === 'on' ? 'cheer' : '']], playing); },
   };
   d.back = () => genieShut(); d.addEventListener('cancel', e => { if (genieOpen()) { e.preventDefault(); genieShut(); } });
-  d.addEventListener('click', e => { if (genieOpen()) { const g = e.target.closest('[data-g]'); return g ? genieTap(g) : e.target.closest('.gen') && !e.target.closest('.gfig,.gpal') && genieShut(); } const b = e.target.closest('[data-f]'); if (b) return DO[b.dataset.f](b); if (!met && step === 'gift' && !hits) greet(); });
+  d.addEventListener('click', e => { if (genieOpen()) { const g = e.target.closest('[data-g]'); return g ? genieTap(g) : e.target.closest('.gen') && !e.target.closest('.gfig,.gpal') && genieShut(); } const b = e.target.closest('[data-f]'); if (b) DO[b.dataset.f](b); });
   // A tap, a swipe and a long press on the character are three different things. A tap on the sky sends up a rocket.
   let at = null, held = 0;
   d.addEventListener('pointerdown', e => { if (genieOpen() || e.target.closest('[data-f],.fgot,.fact') || step === 'pick') return; if (e.target.closest('.fpal')) { at = [e.clientX, e.clientY]; clearTimeout(held); held = setTimeout(() => { if (at && step === 'open') { at = null; react('hold'); } }, 560); } else if (e.clientY < innerHeight * 0.6 && S && !still()) S.rocket(e.clientX, e.clientY, true); });
   d.addEventListener('pointerup', e => { if (!at) return; const dx = e.clientX - at[0], dy = e.clientY - at[1]; at = null; clearTimeout(held); if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) return; if (step === 'gift') { const g = box(); if (hits < 3 && (e.clientY > g.top - 26 || Math.abs(dx) > 40)) shake(); else if (hits < 3 && met) talk([[t('tapgift'), 'jump']]); } else if (step === 'open' && !(pal.busy === 'pop')) react(Math.abs(dx) > 40 ? 'swipe' : 'tap'); });
   d.addEventListener('pointercancel', () => { at = null; clearTimeout(held); }); d.addEventListener('contextmenu', e => e.target.closest('.fpal') && e.preventDefault());
   // Back in the app with the gift still closed: they say hello again.
-  const back = () => { if (!document.hidden && step === 'gift' && !hits) later(() => step === 'gift' && !hits && greet(), 500); }; document.addEventListener('visibilitychange', back);
-  d.addEventListener('close', () => { now = null; run++; hush(); genieShut(true); document.removeEventListener('visibilitychange', back); timers.forEach(clearTimeout); if (pal) pal.stop(); if (S) S.stop(); d.remove(); if (onShut) onShut({ opened, kind }); });
-  document.body.append(d); draw(); d.showModal(); $('#festh').focus({ preventScroll: true }); S = sky($('.fsky'), $('.froad'), $('.fpaper')); if (step === 'open') { S.heavy(true); count(); } play('fest', false, 0.5);
+  const back = () => { if (document.hidden) return; later(async () => { if (now === d && (await wakeUp()) && now === d) tune(); if (now === d && step === 'gift' && !hits) greet(); }, 500); }; document.addEventListener('visibilitychange', back);
+  d.addEventListener('close', () => { now = null; run++; hush(); music(null); untouch(); genieShut(true); document.removeEventListener('visibilitychange', back); timers.forEach(clearTimeout); if (pal) pal.stop(); if (S) S.stop(); d.remove(); if (onShut) onShut({ opened, kind }); });
+  // The sound. An app that is installed may sound at once. Everywhere else the first touch of the screen, wherever it is, starts the music and the voice.
+  let untouch = () => {}; const begin = () => { if (now !== d) return; play('fest', false, 0.5); tune(); };
+  document.body.append(d); draw(); d.showModal(); $('#festh').focus({ preventScroll: true }); S = sky($('.fsky'), $('.froad'), $('.fpaper')); if (step === 'open') { S.heavy(true); count(); }
+  if (kind) prepare([t(kind === 'girl' ? 'higirl' : 'hiboy'), t('again'), t('once'), ...news().map(x => x[0])], l, kind); wakeUp().then(ok => { if (now !== d) return; if (ok) return begin(); untouch = atTouch(() => { begin(); if (now !== d || met) return; if (step === 'gift' && !hits) greet(); else if (step === 'open' && told) talk(news(), playing); }); });
 }
 export const stopFest = () => now && now.close();
 
@@ -156,23 +161,31 @@ export const stopFest = () => now && now.close();
 const SAY = { pay: k => (k === 'girl' ? 'look' : 'lookboy'), sent: () => 'sent', news: () => 'news', prize: () => 'prize', goal: () => 'goal', woke: k => (k === 'girl' ? 'woke' : 'wokeboy'), waiting: () => 'waiting' };
 const DOES = { pay: () => 'cover', paid: () => 'peek', sent: () => 'thumbs', news: () => 'point', prize: () => 'cheer', goal: k => (k === 'girl' ? 'jump' : 'flex'), woke: () => 'oh', waiting: () => 'point', tab: () => 'wave' };
 export const friend = (() => {
-  let e = null, pal = null, c = null, i = 0, idle = 0, shut = 0, asleep = false, met = false; const pokes = [];
-  const nap = () => { clearTimeout(idle); idle = setTimeout(() => { if (pal && !document.hidden) { asleep = true; pal.rest('sleep'); } }, 28000); }, base = () => (c.waiting ? 'hold' : 'idle');
-  const wake = ev => { if (!pal) return; nap(); if (!asleep) return; asleep = false; pal.rest(base()); if (ev && ev.target && e.contains(ev.target)) return; pal.do('oh'); };
-  const say = (text, off) => { const b = e.querySelector('.pls'); b.innerHTML = `<span role="status">${html(text)}</span>${off ? `<button type="button" data-p="off">${fw(c.l, 'hide', { p: fw(c.l, c.kind) })}</button>` : ''}`; b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); clearTimeout(shut); shut = setTimeout(() => { b.hidden = true; }, off ? 4200 : 3000); };
+  let e = null, pal = null, c = null, i = 0, idle = 0, shut = 0, asleep = false, met = false, x = 0, leg = null, step = 0, ends = 0; const pokes = [], act = (m, vol = 0.4) => { pal.do(m); sfx(c.kind, m, vol); };
+  // They walk along the bottom of the screen, from the right side to the left and back, and do something small at each end. x: how far they are from their place on the right, 0 or less.
+  const SPEED = 26, room = () => Math.max(0, Math.min(innerWidth, 560) - 90), side = () => e && e.classList.toggle('lft', x < -room() / 2), ENDS = { girl: ['twirl', 'wave', 'kiss', 'giggle'], boy: ['flex', 'cool', 'thumbs', 'wave'] };
+  const halt = () => { clearTimeout(step); if (!leg) return; x = parseFloat(getComputedStyle(e).translate) || 0; e.style.translate = `${x}px 0`; leg.cancel(); leg = null; pal.walk(0); side(); }, next = ms => { clearTimeout(step); step = setTimeout(stroll, ms); };
+  function stroll() {
+    if (!pal || !e || asleep || leg || still()) return; if (room() < 60 || document.hidden || pal.busy || speaking() || document.body.matches('.showing,.talk,.picking') || celebrating()) return next(1500); x = Math.max(x, -room()); const to = x < -room() / 2 ? 0 : -room() * (0.8 + Math.random() * 0.2), from = x; e.querySelector('.pls').hidden = true;
+    leg = e.animate([{ translate: `${from}px 0` }, { translate: `${to}px 0` }], { duration: (Math.abs(to - from) / SPEED) * 1000, fill: 'forwards' }); pal.walk(to > from ? 1 : -1); const mine = leg; leg.onfinish = () => { if (leg !== mine) return; halt(); x = to; e.style.translate = `${x}px 0`; side(); const L = c.waiting ? ['wave', 'jump'] : ENDS[c.kind]; const m = L[Math.floor(Math.random() * L.length)]; if (ends++ < 2) act(m, 0.14); else pal.do(m); next(4200 + Math.random() * 2500); };
+  }
+  const nap = () => { clearTimeout(idle); idle = setTimeout(() => { if (pal && !document.hidden) { halt(); asleep = true; pal.rest('sleep'); } }, 90000); }, base = () => (c.waiting ? 'hold' : 'idle');
+  const wake = ev => { if (!pal) return; nap(); if (!asleep) return; asleep = false; pal.rest(base()); next(2500); if (ev && ev.target && e.contains(ev.target)) return; act('oh', 0.2); };
+  const say = (text, off) => { halt(); next(off ? 5200 : 3800); const b = e.querySelector('.pls'); b.innerHTML = `<span role="status">${html(text)}</span>${off ? `<button type="button" data-p="off">${fw(c.l, 'hide', { p: fw(c.l, c.kind) })}</button>` : ''}`; b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); clearTimeout(shut); shut = setTimeout(() => { b.hidden = true; }, off ? 4200 : 3000); };
   // An answer to a tap can be heard too.
   const tell = w => { say(w, true); speak(w, { l: c.l, kind: c.kind, pal }); };
-  const poke = () => { if (c.waiting) return c.open(); const T = Date.now(); while (pokes.length && T - pokes[0] > 3500) pokes.shift(); pokes.push(T); const many = pokes.length > 5; if (many) pokes.length = 0; else if (pal.busy === 'dizzy') return; const was = asleep; if (asleep) { asleep = false; pal.rest(base()); } nap(); if (was) { pal.do('oh'); return tell(fw(c.l, SAY.woke(c.kind))); } if (!met && c.name) { met = true; pal.do('wave'); return tell(fw(c.l, 'hey', { n: c.name })); } const [m, w] = answer(c.l, c.kind, many ? 'many' : 'tap', i++, { n: c.name }); pal.do(m); if (many) play('dizzy'); tell(w); };
-  const end = () => { if (!e) return; if (!celebrating()) hush(); clearTimeout(idle); clearTimeout(shut); pal.stop(); e.remove(); e = pal = null; document.body.classList.remove('haspal'); removeEventListener('pointerdown', wake); removeEventListener('scroll', wake); };
+  const poke = () => { halt(); next(4500); if (c.waiting) return c.open(); const T = Date.now(); while (pokes.length && T - pokes[0] > 3500) pokes.shift(); pokes.push(T); const many = pokes.length > 5; if (many) pokes.length = 0; else if (pal.busy === 'dizzy') return; const was = asleep; if (asleep) { asleep = false; pal.rest(base()); } nap(); if (was) { act('oh'); return tell(fw(c.l, SAY.woke(c.kind))); } if (!met && c.name) { met = true; act('wave'); return tell(fw(c.l, 'hey', { n: c.name })); } const [m, w] = answer(c.l, c.kind, many ? 'many' : 'tap', i++, { n: c.name }); act(m); tell(w); };
+  const end = () => { if (!e) return; if (!celebrating()) hush(); halt(); x = 0; clearTimeout(idle); clearTimeout(shut); pal.stop(); e.remove(); e = pal = null; document.body.classList.remove('haspal'); removeEventListener('pointerdown', wake); removeEventListener('scroll', wake); };
   return {
     // c: {on, kind, l, name, waiting: the gift is still closed, open, off}
     sync(x) {
       if (!x.on || !x.kind || get(AWAY) === x.id) return end(); const same = c && e && c.kind === x.kind && c.waiting === x.waiting && c.l === x.l; c = x; if (same) return;
       if (!e) { e = document.createElement('div'); e.id = 'pal'; e.innerHTML = '<div class="pls" hidden></div><button type="button" class="plb" data-p="poke"><span class="plx"></span></button>'; e.addEventListener('click', ev => { const b = ev.target.closest('[data-p]'); if (!b) return; if (b.dataset.p === 'off') { put(AWAY, c.id); end(); return c.off && c.off(); } poke(); }); document.body.append(e); document.body.classList.add('haspal'); addEventListener('pointerdown', wake, { passive: true }); addEventListener('scroll', wake, { passive: true }); }
-      e.lang = LANGS[c.l][0]; e.querySelector('.plb').setAttribute('aria-label', fw(c.l, c.waiting ? 'waiting' : c.kind)); if (pal) pal.stop(); asleep = false; pal = bring(e.querySelector('.plx'), c.kind, { rest: base() }); nap(); if (c.waiting) setTimeout(() => pal && c.waiting && !celebrating() && say(fw(c.l, 'waiting')), 1200);
+      e.lang = LANGS[c.l][0]; e.querySelector('.plb').setAttribute('aria-label', fw(c.l, c.waiting ? 'waiting' : c.kind)); if (pal) { halt(); pal.stop(); } asleep = false; pal = bring(e.querySelector('.plx'), c.kind, { rest: base() }); nap(); next(2600); if (c.waiting) setTimeout(() => pal && c.waiting && !celebrating() && say(fw(c.l, 'waiting')), 1200);
     },
     // Something happened in the app. `quietly` moves without words.
-    react(what, quietly) { if (!pal || !e || celebrating() || !DOES[what]) return; if (asleep) { asleep = false; pal.rest(base()); } nap(); e.querySelector('.pls').hidden = true; pal.do(DOES[what](c.kind)); if (SAY[what] && !quietly) say(fw(c.l, SAY[what](c.kind))); },
-    stop: end, get there() { return !!e; },
+    react(what, quietly) { if (!pal || !e || celebrating() || !DOES[what]) return; if (asleep) { asleep = false; pal.rest(base()); } nap(); halt(); next(4000); e.querySelector('.pls').hidden = true; act(DOES[what](c.kind)); if (SAY[what] && !quietly) { const w = fw(c.l, SAY[what](c.kind)); say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
+    // The person sent them away: then nobody comes with a message either.
+    get away() { return !!get(AWAY); }, stop: end, get there() { return !!e; },
   };
 })();
