@@ -25,14 +25,14 @@ const base = () => ({ stores: [{ id: 'x', name: 'X', since: '2026-12-01' }], sta
   D.pay.a = { mode: 'daily', amount: 700 }; const d = C.payrollRow(D, D.staff[0], '2026-12', '2026-12-31', 0); assert.equal(d.base, 700 * (31 - 2 - 1 - 4 + .5));
   D.staff[0].joined = '2026-12-16'; D.pay.a = { mode: 'monthly', amount: 31000 }; assert.equal(C.payrollRow(D, D.staff[0], '2026-12', '2026-12-31', 0).base, 16000 - 0); }
 
-// 3. Profit by hand: 10 days, 100 orders a day at 20, rent 62000, stock loss 50 a day half ours, one 700 cost, today the 10th
+// 3. Profit by hand: 10 days, 100 orders a day at 20, rent 62000, stock loss 50 a day half ours, which Zepto takes off before it pays, one 700 cost, today the 10th
 { let D = base(); D.staff = [{ id: 'a', name: 'A', team: 'other', storeId: 'x' }]; D.pay.a = { mode: 'monthly', amount: 3100 }; D.money.x = { perOrder: 20, lossShare: 50, costs: [{ name: 'Rent', amount: 62000 }] };
   for (let i = 1; i <= 10; i++) D.days.push({ storeId: 'x', date: `2026-12-${String(i).padStart(2, '0')}`, shifts: { Morning: { done: 1, orders: 100, stockLoss: 50, people: {} } } });
   D.costs = [{ storeId: 'x', name: 'Repair', amount: 700, date: '2026-12-04' }]; D = present(D, '2026-12-01', '2026-12-10');
   const p = C.profit(D, 'x', '2026-12', '2026-12-10');
-  near(p.income, 20000); near(p.salary, 1000); near(p.costs, 1000 + 20000 + 700 + 250); near(p.profit, -1950); near(p.projected, -1950 / 10 * 31);
+  near(p.income, 20000 - 250); near(p.salary, 1000); near(p.costs, 1000 + 20000 + 700); near(p.profit, -1950); near(p.projected, -1950 / 10 * 31);
   assert.equal(p.breakEven, Math.ceil((3100 + 62000 + 700) / (20 - .25) / 31));
-  D.money.x.minimum = 93000; near(C.profit(D, 'x', '2026-12', '2026-12-10').income, 30000);
+  D.money.x.minimum = 93000; near(C.profit(D, 'x', '2026-12', '2026-12-10').income, 30000 - 250);
   D.money.x.minimum = 0; const c = C.payoutCheck(D, { storeId: 'x', from: '2026-12-01', to: '2026-12-07', received: 13000, deducted: 400 }); near(c.expected, 14000); near(c.gap, 600); assert.equal(c.missing, 0); }
 
 // 3b. Same store, but it joins the app on the 6th: only 5 days of income and cost count
