@@ -29,6 +29,8 @@
 .fring{width:100%;max-width:460px;background:rgba(10,2,40,.55);border-radius:22px;padding:14px;display:grid;gap:10px;justify-items:center}#fest .fring p{margin:0;font-size:18px;font-weight:600;line-height:1.3}
 #fest .fx{margin:8px 0 0;font-size:19px;font-weight:600}.f-pick .fmain{justify-content:center}.fpick{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;margin-top:26px}.fpick button{background:rgba(255,255,255,.14);border-radius:26px;padding:22px 8px 14px;display:grid;justify-items:center;gap:10px;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35);transition:transform .15s}.fpick button:active{transform:scale(.95)}.fpick .fcp{position:relative;display:block;width:min(100%,190px);aspect-ratio:260/332}.fpick b{font-size:24px;font-weight:800}
 #fest :focus-visible,#pal :focus-visible,.fcard:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px #4a12a6}#fest h2:focus-visible{outline:none;box-shadow:none}
+/* a tablet: the character is bigger, and the words stay right above */
+@media(min-height:960px){.f-gift .fbud{height:min(54vh,620px)}.f-gift .fpal{flex:0 0 auto}.f-gift #festh{font-size:46px}#fest.f-gift .fsay{margin-top:auto!important;font-size:23px}}
 @media(max-height:620px){.fbud{height:46vh}.fsay{font-size:17px;padding:9px 15px}.f-open .fbud{height:34vh}}
 
 /* the bonuses of Zepto, with what one has to do */

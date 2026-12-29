@@ -193,14 +193,19 @@ async function openGift(id) {
   const n = messages().find(x => x.id === id); if (!n || !n.fest || celebrating()) return; friend.stop();
   celebrate({ n, l: S.lang, name: firstName(), sex: me.sex, opened: !!n.read, today: today(), by: n.by && n.by.side === 'm' ? n.by.name : '', alerts: me.preview ? null : me.alerts, onOpen: () => { if (!me.preview && !my('read', n.id)[0]) me.send('read', n.id, {}); }, onShut: () => { if (root && document.body.classList.contains('staff')) drawMe(true); } });
 }
-// It opens by itself when it comes, again on 31 December, and once more in the new year.
+// A gift that is still closed opens by itself every time the app is opened or comes back to the front, until the person opens it.
+// After that it comes by itself on 31 December, and once more in the new year.
 const stage = G => (today() >= `${G.fest.y}-01-01` ? 2 : today() === `${G.fest.y - 1}-12-31` ? 1 : 0);
 const once = k => { try { if (localStorage.getItem('fm-fest') === k) return false; localStorage.setItem('fm-fest', k); return true; } catch { return false; } };
+let due = true;   // the app was just opened
+const free = () => TABS.some(x => x[0] === S.view) && !S.form && !me.preview && !celebrating() && !document.hidden && !document.querySelector('dialog[open]');
 function season() {
   const G = gift(), on = !!G && today() <= `${G.fest.y}-01-05` && TABS.some(x => x[0] === S.view) && !S.form; friend.sync({ on, id: G && G.id, kind: palOf(me.sex), l: S.lang, name: firstName(), waiting: !!G && !G.read, open: () => openGift(G.id), off: () => toast(fw(S.lang, 'hid', { p: fw(S.lang, palOf(me.sex)) })) });
-  if (!G || S.view !== 'home' || me.preview || celebrating() || document.hidden || document.querySelector('dialog[open]')) return;
-  if (once(`${G.id}|${stage(G)}`)) setTimeout(() => { if (S.view === 'home' && !document.querySelector('dialog[open]')) openGift(G.id); }, 650);
+  if (!free()) return; const came = due; due = false; if (!G) return;
+  const again = came && !G.read; if (!again && S.view !== 'home') return;
+  if (once(`${G.id}|${stage(G)}`) || again) setTimeout(() => { if (free()) openGift(G.id); }, 650);
 }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden || celebrating() || me.preview || !root || !me.feed || !document.body.classList.contains('staff')) return; due = true; season(); });
 const X = {
   home() {
     const f = me.feed, m = f.months[f.pm || C.monthOf(today())] || {}, w = f.week[0] || {}, s = w.none || w.rank == null ? null : w, [img, col] = TEAM[f.team] || TEAM.other, d = f.days[today()], td = todos(), first = f.name.split(' ')[0], ranked = C.RANKED.includes(f.team), L = lead(), ld = lastDay(), sent = !!L && (L.sd || []).includes(ld);
