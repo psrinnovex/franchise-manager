@@ -21,6 +21,9 @@ ok('the amounts', Object.fromEntries(Z.KINDS.flatMap(k => Z.ZNY[k].rows.map(r =>
 ok('every line of them has words', Z.KINDS.flatMap(k => [k, ...Z.ZNY[k].say, ...Z.ZNY[k].rows.flatMap(r => [r.w, `s${r.w}`])]).filter(k => !F[k]), []); ok('and the numbers of a line are the same in all languages', wrong(w => new Set(w.map(x => (x.match(/\d+/g) || []).sort().join())).size !== 1), []);
 ok('the clock', ['2026-12-29T17:30', '2026-12-29T21:00', '2026-12-30T20:30', '2026-12-31T20:00', '2026-12-31T20:01', '2026-12-31T21:00', '2027-01-01T03:59', '2027-01-01T04:00'].map(t => now(t)), ['Starts in 2 days 4 hours', 'Starts in 48 hours', 'Starts in 25 hours', 'Starts in 1 hour', 'Starts in 59 minutes', 'It is on now, until 4 AM!', 'It is on now, until 4 AM!', 'Night bonus: paid from 8 to 12 January']);
 ok('no clock for a bonus of the owner alone, nor a pay day of the night for slots alone', [now('2026-12-30T10:00', [{ w: 'd31' }]), now('2027-01-02T10:00', [{ w: 's3' }])], [null, null]);
+// ---- a message that somebody made by hand
+const M = (rows, y = 2027) => ({ id: 'x', fest: { k: 'ny', y, until: '2027-01-12', rows } });
+ok('only known rows and a real year make a gift', [M([{ w: 'nt', a: 200 }]), M([{ w: '', t: '<b>x</b>', a: 5 }]), M([{ w: '<img src=x>', a: 5 }]), M([{ w: 'nt', a: '5' }]), M([null]), M([{ w: 'all', a: 5 }], '<b>'), M('x'), {}, null].map(isFest), [true, true, false, false, false, false, false, false, false]);
 // ---- the sound
 const at = (h, m = 0) => S.quietNow(true, new Date(2026, 11, 29, h, m)); ok('quiet from 10 at night to 7', [at(21, 59), at(22), at(3), at(6, 59), at(7)], [false, true, true, true, false]); ok('only for who wants it', S.quietNow(false, new Date(2026, 11, 29, 23)), false);
 ok('without a screen nothing rings, so the phone does', [S.canRing(), S.ring('a')], [false, false]);

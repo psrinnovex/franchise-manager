@@ -8,7 +8,9 @@ import { fw, answer } from './fest-words.js';
 import { LANGS, tr } from './lang.js';
 import { ZNY, KINDS, kindOf, nightNow } from './fest-zepto.js';
 
-export const isFest = n => !!(n && n.fest && n.fest.k === 'ny' && Array.isArray(n.fest.rows));
+// Only what this app knows: a year, and rows of a known kind. Everything else in a message is a person's own text, and is written as text.
+const ROWS = ['', ...KINDS.flatMap(k => ZNY[k].rows.map(r => r.w)), 'd31', 'd1', 'both', 'all'];
+export const isFest = n => !!(n && n.fest && n.fest.k === 'ny' && Number.isInteger(n.fest.y) && Array.isArray(n.fest.rows) && n.fest.rows.every(r => r && ROWS.includes(r.w || '') && typeof r.a === 'number'));
 export const festOn = (n, today) => isFest(n) && today <= (n.fest.until || '');
 const PAL = 'fm-pal', AWAY = 'fm-pal-away', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
 // Who celebrates: the one the person chose on this phone, or by what their record says. Nobody guesses it from a name: without a record the person is asked.

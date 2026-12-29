@@ -1,6 +1,6 @@
 // Opens the app quickly on weak internet. App files only: pay, scores and letters are never kept here.
 // The big files of the photo reader have their own place, 'reader-…' (app/js/reader.js), and stay when the app is updated.
-const C = 'app-0165870b57b7';
+const C = 'app-2f7f75899bad';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C && !/^reader-/.test(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
