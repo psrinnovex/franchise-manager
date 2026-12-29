@@ -58,7 +58,7 @@ ok('Zepto’s amounts: the same day, or no day at all', [Z.newRates(z, R(21000),
 ok('Zepto’s amounts: without a day from the beginning', V(Z.newRates(z, R(21000), false, '')), [['', 21000]]);
 
 /* 7. a minimum target that has not started can move to another week */
-{ const W = '2026-12-28', next = C.addDays(W, 7), later = C.addDays(W, 14), g0 = { by: 'week', units: 5000, from: '2026-12-07', old: null }, g = C.newGoal(g0, { by: 'week', units: 6000 }, next, W), d = goal => ({ cfg: { ...cfg, goals: { putaway: goal } }, stores: [] }), at = (goal, w) => (q => q && q.units)(C.goalFor(d(goal), null, 'Morning', 'putaway', w));
-  ok('planned for next week', [W, next, later].map(w => at(g, w)), [5000, 6000, 6000]); ok('moved one week on', [W, next, later].map(w => at(C.newGoal(g, { by: 'week', units: 6000 }, later, W), w)), [5000, 5000, 6000]);
-  ok('one that counted before stays for the weeks before', ['2026-12-07', W, next].map(w => at(C.newGoal(g0, { by: 'week', units: 5000 }, next, W), w)), [5000, 5000, 5000]); }
+{ const W = '2026-12-28', next = C.addDays(W, 7), later = C.addDays(W, 14), g0 = { by: 'shift', units: 5000, from: '2026-12-07', old: null }, g = C.newGoal(g0, { by: 'shift', units: 6000 }, next, W), d = goal => ({ cfg: { ...cfg, goals: { putaway: goal } }, stores: [] }), at = (goal, w) => (q => q && q.units)(C.goalFor(d(goal), null, 'Morning', 'putaway', w));
+  ok('planned for next week', [W, next, later].map(w => at(g, w)), [5000, 6000, 6000]); ok('moved one week on', [W, next, later].map(w => at(C.newGoal(g, { by: 'shift', units: 6000 }, later, W), w)), [5000, 5000, 6000]);
+  ok('one that counted before stays for the weeks before', ['2026-12-07', W, next].map(w => at(C.newGoal(g0, { by: 'shift', units: 5000 }, next, W), w)), [5000, 5000, 5000]); }
 console.log(`${n - bad} of ${n} right`); if (bad) process.exit(1);
