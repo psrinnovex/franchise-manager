@@ -3,6 +3,8 @@
   "name": "franchise-manager",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./site"
+    "directory": "./site",
+    // site/_redirects names the pages. Without this, /staff is sent to /staff again and again.
+    "html_handling": "none"
   }
 }

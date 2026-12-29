@@ -219,4 +219,4 @@ async function owner(boss, who, own = {}) {
 sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT' && document.body.dataset.in) location.reload(); });
 code ? joining() : enter();
 // Each app has its own helper in the background, so that an alert shows with the name of that app. The old shared one goes.
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js', { scope: app ? `/${app}` : '/' }).then(async r => { if (!app) return; for (const x of await navigator.serviceWorker.getRegistrations()) if (x !== r && new URL(x.scope).pathname === '/') await x.unregister(); }).catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js', { scope: app ? `/${app}` : '/' }).then(async r => { if (!app) return; for (const x of await navigator.serviceWorker.getRegistrations()) if (x !== r && new URL(x.scope).pathname === '/') await x.unregister(); }).then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage({ fm: 'copy' })).catch(() => {});   // `copy`: it now takes its copy of the whole app, if it has none

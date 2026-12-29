@@ -3,14 +3,30 @@
 Owner app and staff app for the stores. Staff see only their own score, pay, letter and messages.
 
 - `site/` is what goes online. Netlify publishes this folder on every push to `main`.
+- **Every push to `main` uses up free credits.** See [Free limits](#free-limits) before you push: collect changes and publish them together.
 - `app/` is the app itself. `online/` holds the login screens, database rules and the joining service.
 - `online/build.sh <project url> <publishable key>` rebuilds `online/dist`; copy it over `site/`.
+- `online/files.py <folder>` writes `files.json`, the list of the app's files, and the version in `sw.js`. `build.sh` runs it. After a change in `site/` by hand, or after a merge that touched `site/`, run `python3 online/files.py site`, or phones may keep the version they have.
 - `online/db/schema.sql` is the database: tables and who may read what.
 - `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. From version 3.0 they can show alerts.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy. `base.mjs` fills that copy with the examples and logins that `attack3.mjs` to `attack9.mjs` and most tests in Python start from (`fresh.sh`, `mkcopy.mjs`, `base.mjs`, then the test). `new.py` and `new2.py` did this before; they still walk through the report for each shift, which the app does not have any more.
 - A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
+
+## Free limits
+
+Nothing here costs money, and no service can send a bill while no card and no paid plan is added. When a limit is reached the service stops instead. The figures are of December 2026.
+
+| Service | Free each month | When it is used up |
+| --- | --- | --- |
+| Netlify (the website) | 300 credits: 15 for each publish, 20 for each GB, 2 for each 10,000 requests | The website is paused until the next month |
+| Supabase (logins and data) | 5 GB sent out, 500 MB of database, 1 GB of files | An email first and some days to act, then the app cannot load data until the next month |
+
+- **The phone opens from its own copy.** `sw.js` keeps the whole app on the phone. At each opening it asks for `files.json` only, and fetches just the files that changed. So a paused website does not stop anyone who has opened the app before; their data comes from Supabase as always. A new phone, or a link opened for the first time, does need the website. `node test/copy.browser.mjs <dist folder>` checks all of it.
+- **Publish rarely.** 300 credits are at most 20 publishes a month, and fewer with the traffic. Work on a branch and push to `main` once for many changes.
+- **A second website on Cloudflare** is ready in `wrangler.jsonc`: files are free there and without a limit. It needs an account that is connected to this repository. Then its address goes into `SPARE` in `online/web/sw.js`, and phones take new versions from there, also while Netlify is paused.
+- **Photos** are fetched once while the app is open (`pic` in `app/js/proof.js`) and are never kept on the phone.
 
 ## Staff logins
 

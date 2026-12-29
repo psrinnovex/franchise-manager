@@ -1,7 +1,7 @@
-// The pages /get-staff and /get-owner, which put the app on the phone with its new icon. Run after build.sh: node get.browser.mjs
+// The pages /get-staff and /get-owner, which put the app on the phone with its new icon. Run after build.sh: node get.browser.mjs [dist folder]
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const DIST = new URL('../online/dist', import.meta.url).pathname, TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
+const DIST = process.argv[2] || new URL('../online/dist', import.meta.url).pathname, TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
 const go = Object.fromEntries(fs.readFileSync(`${DIST}/_redirects`, 'utf8').trim().split('\n').map(l => l.split(' ')));
 const srv = http.createServer((q, s) => { const u = q.url.split('?')[0], f = path.join(DIST, go[u] || u); fs.readFile(f, (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); s.end(b); }); }).listen(0); await new Promise(r => srv.on('listening', r)); const U = `http://localhost:${srv.address().port}`;
 let n = 0, bad = 0; const ok = (w, c, x = '') => { n++; if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', w, c ? '' : x); };
