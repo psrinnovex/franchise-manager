@@ -472,7 +472,12 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - Anything that opens a screen by the name it has in the main app, such as an alert, a link or a saved place, goes through `fit` in `ui.js` and lands on the matching screen, or on Home. `SHARED` lists the few screens that both apps use. There, buttons that change something are taken out (`EDITS`), and forms open as a list to read (`SEE`). The database refuses their changes in any case.
 - Today counts only when its store report is in. Until then the last full day is shown, and a week or a month ends with it. Counts are the average of a day, with the sum beside it. A chart has room below its zero line, for the losses and for shrinkage with a minus.
 - The main owner sees this app with **See what they see**, next to Add an owner. It stays in that browser tab until **Back to my app**.
+- The button left of the bell changes the language: English, हिन्दी, ಕನ್ನಡ or తెలుగు. The choice stays on that phone, and Account has it too. The main owner's own app is always in English. A main owner who tries a language in See what they see changes only that tab.
+- The screens are written in English. `speak.js` puts the other language on the page right after something is drawn, from the lines in `look-words.js` (`[English, Hindi, Kannada, Telugu]`, the marks are explained in `speak.js`) and from the words of the Staff app in `lang.js`. The file with the words is fetched only by a phone that needs it.
+- Names, stores, amounts, codes and what someone typed are never changed. Mark a new place for typed text with `translate="no"`. The files to download and the alerts on the phone itself stay in English.
+- After a change to a text on one of these screens, change its line in `look-words.js` too. A text without a line stays in English, and `test/speak.browser.mjs` names it.
 - `test/owners.browser.mjs` checks this app beside the main owner's, on half a year of made-up days (`richseed.mjs`): the same salary, profit and attendance to the rupee, none of the main owner's work, old days, weak internet and refused changes. It needs `fresh.sh`.
+- `node test/speak.test.mjs` checks every line of `look-words.js`: three languages, with the same numbers, names and bold parts. `node test/speak.browser.mjs` checks the button and walks through all screens in the four languages: no English left, every number the same as in English, nothing wider than a small phone. Neither needs a database.
 
 ## Shared touch parts
 

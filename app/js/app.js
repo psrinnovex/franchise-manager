@@ -20,7 +20,7 @@ import './support.js';
 import './rosters.js';
 import './leave.js';
 import './papers.js';
-import './look.js';
+import { tongue } from './look.js';
 import { newHelp, watchDesk, chatLive } from './desk.js';
 import { waiting, watchTick } from './team.js';
 
@@ -32,7 +32,7 @@ const UNDER = { day: 'today', check: 'today', files: 'more', prizes: 'more', goa
 
 const OUT = ['loading', 'error', 'locked', 'new'];
 V.frame = () => {
-  $('#nav').hidden = box.mode === 'new';
+  tongue(); $('#nav').hidden = box.mode === 'new';
   const list = box.view ? LOOK : box.admin ? MENU : MANAGER, cur = list.some(m => m[0] === ui.view) ? ui.view : list.some(m => m[0] === ui.tab) ? ui.tab : box.view ? ABOVE[ui.view] || 'home' : UNDER[ui.view] || ui.view, n = box.view || OUT.includes(box.mode) ? 0 : openCount(), more = box.view || OUT.includes(box.mode) ? 0 : (box.admin ? waiting() : 0) + newHelp();
   const html = list.map(([v, l, i]) => `<button data-do="nav" data-v="${v}"${v === cur ? ' aria-current="page"' : ''}>${ic(i)}<span>${l}</span>${v === 'today' && n ? `<i aria-label="${n} urgent">${n}</i>` : ''}${v === 'more' && more ? `<i aria-label="${more} waiting">${more}</i>` : ''}</button>`).join(''), nav = $('#nav'); if (nav.dataset.was !== html) { nav.innerHTML = html; nav.dataset.was = html; } nav.style.setProperty('--n', list.length); nav.style.setProperty('--i', Math.max(0, list.findIndex(x => x[0] === cur)));
   const L = stores(); if (ui.store !== 'all' && L.length && !L.some(s => s.id === ui.store)) ui.store = 'all';   // a store that was closed, or taken away from this owner
