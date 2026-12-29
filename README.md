@@ -2,8 +2,8 @@
 
 Owner app and staff app for the stores. Staff see only their own score, pay, letter and messages.
 
-- `site/` is what goes online. Netlify publishes this folder on every push to `main`.
-- **Every push to `main` uses up free credits.** See [Free limits](#free-limits) before you push: collect changes and publish them together.
+- `site/` is what goes online, on two websites, from `main`.
+- `site/` also goes online on Cloudflare, on every push to `main`. The phones take new versions from there. Netlify leaves out what it does not need, because each publish uses up free credits. See [Free limits](#free-limits).
 - `app/` is the app itself. `online/` holds the login screens, database rules and the joining service.
 - `online/build.sh <project url> <publishable key>` rebuilds `online/dist`; copy it over `site/`.
 - `online/files.py <folder>` writes `files.json`, the list of the app's files, and the version in `sw.js`. `build.sh` runs it. After a change in `site/` by hand, or after a merge that touched `site/`, run `python3 online/files.py site`, or phones may keep the version they have.
@@ -21,11 +21,13 @@ Nothing here costs money, and no service can send a bill while no card and no pa
 | Service | Free each month | When it is used up |
 | --- | --- | --- |
 | Netlify (the website) | 300 credits: 15 for each publish, 20 for each GB, 2 for each 10,000 requests | The website is paused until the next month |
+| Cloudflare (the second website) | Files without a limit, 3,000 minutes of publishing (a publish takes about one) | No new versions until the next month; what is there stays |
 | Supabase (logins and data) | 5 GB sent out, 500 MB of database, 1 GB of files | An email first and some days to act, then the app cannot load data until the next month |
 
 - **The phone opens from its own copy.** `sw.js` keeps the whole app on the phone. At each opening it asks for `files.json` only, and fetches just the files that changed. So a paused website does not stop anyone who has opened the app before; their data comes from Supabase as always. A new phone, or a link opened for the first time, does need the website. `node test/copy.browser.mjs <dist folder>` checks all of it.
-- **Publish rarely.** 300 credits are at most 20 publishes a month, and fewer with the traffic. Work on a branch and push to `main` once for many changes.
-- **A second website on Cloudflare** is ready in `wrangler.jsonc`: files are free there and without a limit. It needs an account that is connected to this repository. Then its address goes into `SPARE` in `online/web/sw.js`, and phones take new versions from there, also while Netlify is paused.
+- **Two websites.** The app's address stays `pshr-franchise-manager.netlify.app`. The same files are on `franchise-manager.psrinnovex.workers.dev` (Cloudflare, `wrangler.jsonc`, account of psrinnovex). `SPARE` in `online/web/sw.js` names it. Phones ask both which app is the newest and take the files from Cloudflare first. If one does not answer, the other is enough. Staff never open the Cloudflare address: logins and alerts belong to the Netlify address.
+- **Netlify publishes only when needed.** 300 credits are at most 20 publishes a month. `online/publish.py` decides (`ignore` in `netlify.toml`): when the pages, `sw.js`, an Android app, an icon or a rule changed, when what it has is older than 3 days, or when the last commit has `[netlify]` in its text. Every other change reaches the phones through Cloudflare the next time the app is opened. `node test/publish.test.mjs` checks it.
+- **Is a change live?** Compare `v` in `site/files.json` with `https://franchise-manager.psrinnovex.workers.dev/files.json`. Netlify may show an older one, and that is right.
 - **Photos** are fetched once while the app is open (`pic` in `app/js/proof.js`) and are never kept on the phone.
 
 ## Staff logins

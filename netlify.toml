@@ -2,3 +2,5 @@
 [build]
   publish = "site"
   command = ""
+  # Leaves a change out when the phones can take it from Cloudflare: each publish costs 15 of the 300 free credits of a month.
+  ignore = "python3 online/publish.py"
