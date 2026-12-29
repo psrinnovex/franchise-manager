@@ -51,10 +51,17 @@ A shift incharge or a store manager can be on Zepto's payroll. Zepto then pays t
 `ret` is a kind of work of its own, next to packer, putaway and shift incharge: **Return associate** in the app, `FR_Return Associate` in Zepto's lists.
 
 - The staff form, Add many, Zepto's attendance report and the rosters know it (`workType` in `readpeople.js`). `FR_Associate_R` is still a packer.
-- They have attendance, a salary with the attendance bonus, leave, an offer letter (Return Associate) and the Staff app. They are in no weekly list (`RANKED`), because Zepto gives no numbers for them, so their app has no Score page.
+- They have attendance, a salary with the attendance bonus, leave, an offer letter (Return Associate) and the Staff app. They have no weekly list, prize or target of their own (`RANKED`).
+- They do whatever is needed: putaway, packing, returns, CC. As the owner asked on 29 December 2026, what they pack counts in the packers' list and what they put away in the putaway list, with the same targets and prizes (`SCORED`). So their app has the Score page, and what they win goes with the salary. It counts from the week of 21 December 2026 (`RET_FROM`).
+  - Both lists are those of their own shift. A day with only other work is in neither of Zepto's lists: no points, and the average stays as it is. A day with only a little putaway or packing does count, as for everyone in that list.
+  - Someone who wins in both lists gets the bigger prize. Someone who did both in one shift has the better one as the score of that day.
+  - At night, a return associate who also packed is asked for putaway only for the hours after the store closes, like a night packer (`helps`). One who only put away has the target of the whole shift.
+  - The incharge of the shift loses nothing by them: their packing is not in the averages of the packers, and what they put away is added to the putaway of the shift.
+  - A shift without putaway people has no putaway prize until the owner sets amounts for it in Prizes (`hasPut`). A return associate alone does not change that.
+  - `buildFeeds` gives them `targets` and `rules.jobs`, for both lists, in place of `target` and `rules.prizes`.
 - Someone who is moved to another team loses the standard title of the old one, such as Picker-Packer (`oldTitle` in `letter.js`). A letter that was made before keeps its words.
 - The `join` service refuses a kind of work that it does not know, so it is published before the site.
-- Tests: `test/returns.test.mjs`.
+- Tests: `test/returns.test.mjs`, `test/retscore.test.mjs` for the points, and `node test/retscore.browser.mjs` for the screens. None needs a database.
 
 ### Added twice or by mistake
 
@@ -285,6 +292,7 @@ There is no report for each shift any more. Once a day the packers' list and the
 - `scoreDays` puts each person's numbers in the shift that the roster gives them that day. The end of a night shift, in the next day's list, goes to that night. The incharge of that shift gets the points of its people.
 - Points, from the week of 21 December 2026 (`POINTS_FROM`): a packer gets 60 for reaching the IPP target in a shift and 40 for the orders target (`PT`), all or nothing. Half a day in Attendance is half the orders target. The week is the average of the shifts, and `minScore` (70) can win. The same points: whoever is further above the IPP and orders targets (`over`, weighted 60 and 40) comes first, then more shifts. So there is always a 1st to 5th place.
 - Putaway has only a quantity, so it has its own rule: quantity against the target, and the whole target is needed to win.
+- Return associates are in the list of the work they did, see Return associates.
 - A False scan or Safety warning means no prize in that week.
 - Earlier weeks, and packers without any target, count the IPP and orders against the best in the shift.
 - **Shift % and the Defect % of a person are not used anywhere** since the end of December 2026: not read from a photo into the app, not saved, not shown, no points, no target, no alert. Numbers saved before stay in the record and are ignored. The store's own lines Total Defects, DH Defects and CAT Defects stay in Store metrics. To bring one of them back, start at `PT`, `packNums`, `GOALS` and `ASK` in `core.js` and `LISTS` in `daybox.js`; `readzepto.js` still recognises the columns.
@@ -404,7 +412,7 @@ Once a day Zepto also gives the packers of the whole store (Packer, IPP, Orders)
 
 ## A person's own screenshot after the shift
 
-After the shift each packer sends a screenshot of the screen **Shift Details** in Zepto's Thor app, from the staff app (home screen, or More, My shift numbers). The phone reads Orders, IPP and the time it was refreshed. The person checks the two boxes and sends. The defects on that screen only help to recognise it. Putaway staff and shift incharges can send one too, but are not reminded.
+After the shift each packer sends a screenshot of the screen **Shift Details** in Zepto's Thor app, from the staff app (home screen, or More, My shift numbers). The phone reads Orders, IPP and the time it was refreshed. The person checks the two boxes and sends. The defects on that screen only help to recognise it. Putaway staff, return associates and shift incharges can send one too, but are not reminded.
 
 - `readthor.js` reads it. The labels are found first, then each number is cut out and read again at least three times, and the reading must fit the shapes that are there: how many digits, where the point is, how many holes. What is not clear is marked and must be looked at before sending. Another picture is refused, and the numbers can be typed; the owner sees which ones were typed.
 - A photo of the phone works too, not only a screenshot. The picture is turned level and its light is made even (`straight`, `evenOut`), and all distances are measured in letters, because the phone can be a small part of the photo. Where Orders and IPP are too soft to read, their place comes from the other words of the screen (`thorGuess`) and the two labels are read again close up (`thorLabel`): at least one must be read, and the other must have the right length. Otherwise both numbers are marked, and a number under a label that does not fit stays empty.

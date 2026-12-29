@@ -21,6 +21,7 @@ for (const p of ['', 'x', `self/x1/${D1}/pA.none.jpg`, `self/x1/${D1}/../${D1}/$
 ok('refused: no photo of that day', (await svc(T.pA, { do: 'own-save', date: ago(2), v: V(3, 90), path: a.path })).error === 'proof');
 for (const [n, v] of [['text', V('abc', 90)], ['less than nothing', V(-1, 90)], ['half an order', V(1.5, 90)], ['too much', V(3, 1e9)], ['missing', { orders: 3 }], ['a list', [1, 2, 3, 4]], ['words', 'x']]) ok(`refused: ${n} for a number`, (await svc(T.pA, { do: 'own-save', date: D1, v, path: a.path })).error === 'number');
 for (const who of ['gA', 'mA', 'owner', 'look']) ok(`refused: ${who}`, (await svc(T[who], { do: 'own-save', date: D1, v: V(3, 90), path: a.path })).s === 403);
+{ const team = v => sql(`update public.docs set data = data || '{"team":"${v}"}' where coll='staff' and id='pC'`), try1 = async () => svc(T.pC, { do: 'put-url', area: 'self', date: D1, type: JPG, size: 900 }); team('ret'); const r = await try1(); team('other'); const o = await try1(); team('packer'); ok('a return associate may add one too, other staff not', r.ok === true && !o.ok, [r, o]); }
 ok('refused: a day that is too old', (await svc(T.pA, { do: 'own-save', date: ago(3), v: V(3, 90), path: a.path })).error === 'shift'); ok('refused: no login', (await svc('', { do: 'own-save', date: D1, v: V(3, 90), path: a.path })).s === 401);
 ok('nothing was saved by any of that', !((day('x1', D1) || {}).own));
 
