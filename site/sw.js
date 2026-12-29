@@ -2,7 +2,7 @@
 // The phone keeps one whole copy of the app and opens from it, also without internet and when the website is switched off because its free limit is used up.
 // When the app opens it asks for one small file, files.json (online/files.py), instead of all 130. If that names a newer app, the files that changed are fetched first, all or none, and then the new app opens.
 // A file is kept under its fingerprint, so a file that did not change is never fetched twice. The big files of the photo reader have their own place, 'reader-…' (app/js/reader.js).
-const V = '1fc9ed6cf8fe', BOX = 'files-1', OWN = location.origin;
+const V = '4c1bb01f48d6', BOX = 'files-1', OWN = location.origin;
 // A second website with the same files, such as 'https://franchise-manager.<name>.workers.dev'. When it is set, phones ask it first, and this website only if it does not answer or is behind. A phone never goes back to an older app.
 const SPARE = '';
 const FROM = SPARE ? [SPARE, OWN] : [OWN], SAFE = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(), geolocation=()' };
