@@ -10,7 +10,7 @@ export function whichApp(app) {
   const v = Number(new URLSearchParams(location.search).get('v')) || 0; if (v) { put(`fm-shell-${app}`, String(v)); try { history.replaceState(history.state, '', location.pathname + location.hash); } catch {} }
   try { if (/^android-app:\/\/com\.pshrinnovex\./.test(document.referrer)) sessionStorage.setItem('fm-shell', '1'); } catch {}
 }
-const inShell = () => { try { return sessionStorage.getItem('fm-shell') === '1'; } catch { return false; } };
+export const inShell = () => { try { return sessionStorage.getItem('fm-shell') === '1'; } catch { return false; } };
 
 // The first Android app: it opened this page, and it does not say ?v=.
 export const firstShell = app => inShell() && !get(`fm-shell-${app}`);

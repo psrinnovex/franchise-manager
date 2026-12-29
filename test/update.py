@@ -1,5 +1,6 @@
 # The "Update your app" message, in a real Chrome: who sees it, how often, what it does, and who never sees it. Run after new2.py.
-import json, subprocess, os, hashlib
+# `python update.py staff|owner|small|icon` runs one part, so that the parts can run side by side. No name: all of them.
+import json, subprocess, os, hashlib, sys
 import shot; from shot import *
 U='http://127.0.0.1:8790/'; bad=0; OUT='/tmp/update'; os.makedirs(OUT,exist_ok=True); st=json.load(open('/tmp/new/state.json')); ids=st['ids']
 def ok(n,v,x=''):
@@ -8,13 +9,15 @@ def psql(q): return subprocess.run(['psql','-h','/tmp','-p','5544','-U','postgre
 def snap(p,n): p.wait_for_timeout(420); p.screenshot(path=f'{OUT}/{n}.png')
 PKG={'staff':'com.pshrinnovex.franchisestaff','owner':'com.pshrinnovex.franchisemanager'}
 # What Chrome says about the phone: the installed app ('' nothing, None: Chrome cannot say, 'hang': it never answers), the Android version, and whether an app opened the page.
-def phone(app,have,android=14,byapp=True,fm=None,tell=1):
+# `icon`: is "Get the new icon" on? It stands in for this message (see the last part), so it is off in the other parts.
+PARTS=sys.argv[1:] or ['staff','owner','small','icon']
+def phone(app,have,android=14,byapp=True,fm=None,tell=1,icon=0):
     s="Object.defineProperty(navigator,'userAgentData',{value:{platform:'Android',getHighEntropyValues:async()=>({platformVersion:'%s.0.0'})}});"%android
     if byapp: s+="Object.defineProperty(document,'referrer',{value:'android-app://%s/'});"%PKG[app]
     s+="window.__have=%s;"%json.dumps(have)
     if have is None: s+="delete Navigator.prototype.getInstalledRelatedApps;Object.defineProperty(navigator,'getInstalledRelatedApps',{value:undefined});"
     else: s+="Object.defineProperty(navigator,'getInstalledRelatedApps',{value:()=>window.__have==='hang'?new Promise(()=>{}):Promise.resolve(window.__have?[{platform:'play',id:'%s',version:window.__have}]:[])});"%PKG[app]
-    s+="Object.defineProperty(window,'FM',{get(){return this.__fm},set(v){this.__fm={...%s,tell:%d}}});"%('v' if fm is None else '{url:v.url,key:v.key,...%s}'%json.dumps(fm),tell)
+    s+="Object.defineProperty(window,'FM',{get(){return this.__fm},set(v){this.__fm={...%s,tell:%d,icon:%d}}});"%('v' if fm is None else '{url:v.url,key:v.key,...%s}'%json.dumps(fm),tell,icon)
     return s
 IPHONE="Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});"
 ID=lambda k:psql(f"select login_id from members where staff_id='{ids[k]['id']}'")
@@ -28,6 +31,7 @@ with sync_playwright() as pw:
     again=lambda p,app,wait=1700:(p.goto(U+app),p.wait_for_selector({'staff':'.mnav','owner':'#nav:not([hidden])'}[app],timeout=20000),p.wait_for_timeout(wait))
     cfg=None
     for app,name in (('staff','Store Staff'),('owner','Store Owner')):
+        if app not in PARTS: continue
         file=f'/home/claude/online/web/store-{app}.apk'
         s=login(app,phone(app,'1.1')); cfg=s.evaluate('window.FM'); ok(f'{app}: the site knows its app versions',cfg.get('apkv')=='3.0' and cfg.get('ownerapkv')=='3.0' and cfg['apk']==2 and cfg['ownerapk']==2,{k:v for k,v in cfg.items() if k!='key'})
         ok(f'{app}: the old app gets the message at once',UP(s) and 'Update your app' in s.inner_text('#upd') and name in s.inner_text('#upd') and 'Update now' in s.inner_text('#upd'),s.inner_text('body')[:300]); snap(s,f'{app}1_message')
@@ -56,11 +60,25 @@ with sync_playwright() as pw:
         # opened by a tap on an alert: that comes first
         s.evaluate("localStorage.removeItem('fm-upd-%s')"%app); s.goto('about:blank'); go={'staff':'{"v":"ask"}','owner':'{"v":"licences"}'}[app]; s.goto(U+app+'#go='+__import__('urllib.parse').parse.quote(go)); s.wait_for_timeout(4000); ok(f'{app}: a tap on an alert opens that, without the message on top',not UP(s) and ('v-ask' in s.content() if app=='staff' else s.evaluate("import('./js/ui.js').then(m=>m.ui.view)")=='licences'),s.inner_text('body')[:200])
     # a small phone, large text, dark, and the four languages
-    for w,h in ((320,568),(360,640)):
+    for w,h in ((320,568),(360,640)) if 'small' in PARTS else ():
         p=login('staff',phone('staff','1.1'),w=w,h=h,dark=True); r=p.evaluate("(()=>{const d=document.querySelector('#upd'),r=d.getBoundingClientRect(),a=d.querySelector('button');a.scrollIntoView({block:'end'});const q=a.getBoundingClientRect();return {in:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+1,btn:q.bottom<=innerHeight+1&&q.top>=0,wide:d.scrollWidth-d.clientWidth}})()"); ok(f'{w}x{h}: fits, and Later can be reached',r['in'] and r['btn'] and r['wide']<=0,r); snap(p,f'small_{w}'); 
         if w==320:
             for l in ('hi','kn','te'):
                 p.evaluate("l=>{localStorage.setItem('staff-lang',l);localStorage.removeItem('fm-upd-staff')}",l); again(p,'staff'); r=p.evaluate("(()=>{const d=document.querySelector('#upd');return [d.scrollWidth-d.clientWidth,[...d.querySelectorAll('.mbtn')].map(x=>x.scrollWidth-x.clientWidth),d.lang]})()"); ok(f'{l}: nothing is cut off',r[0]<=0 and max(r[1])<=0 and r[2]==l,r); snap(p,f'lang_{l}')
+    # "Get the new icon": everyone in the Android app file sees it, old or new. Nobody else does.
+    if 'icon' in PARTS:
+        ICN='.alm.icn'; CARD=lambda p:p.locator(ICN).count()==1; OLD=lambda p:p.locator('.alm').filter(has_text='Update your').count()
+        for label,init,q,want in (('the new app file',phone('staff','3.0',icon=1),'?v=2',True),('the site in Chrome',phone('staff','',14,False,icon=1),'',False),('an iPhone',IPHONE,'',False),('switched off',phone('staff','3.0',icon=0),'?v=2',False)):
+            p=login('staff',init,q); ok(f'icon: {label}: '+('shown' if want else 'not shown'),CARD(p)==want and not UP(p),(p.locator(ICN).count(),UP(p))); p.click('.mnav [data-v=more]'); p.wait_for_timeout(400); ok(f'icon: {label}: under More as well' if want else f'icon: {label}: not under More',(p.locator('.mgrid [data-m=icon]').count()==1)==want); p.context.close()
+        p=login('staff',phone('staff','1.1',icon=1)); ok('icon: an old app gets this card, and not "Update your app" with it',CARD(p) and not UP(p) and OLD(p)==0,(p.locator(ICN).count(),UP(p),OLD(p))); p.evaluate("document.querySelector('.alm.icn').scrollIntoView({block:'center'})"); snap(p,'icon1_card')
+        r=p.evaluate("(()=>{const i=document.querySelector('.alm.icn img');return [i.complete&&i.naturalWidth,document.documentElement.scrollWidth-innerWidth]})()"); ok('icon: the picture is there and nothing sticks out',r[0]>=192 and r[1]<=0,r)
+        p.click(ICN+' [data-m=iconlater]'); p.wait_for_timeout(400); ok('icon: Not now puts it away, then the update card is back',not CARD(p) and OLD(p)==1); again(p,'staff'); ok('icon: the next opening it stays away',not CARD(p))
+        p.evaluate("localStorage.setItem('fm-icon-later',String(Date.now()-3.1*864e5))"); p.keyboard.press('Escape'); again(p,'staff'); ok('icon: after three days it is back',CARD(p))
+        for l in ('hi','kn','te'):
+            p.evaluate("l=>localStorage.setItem('staff-lang',l)",l); again(p,'staff'); r=p.evaluate("(()=>{const d=document.querySelector('.alm.icn');return [d.scrollWidth-d.clientWidth,Math.max(...[...d.querySelectorAll('.mbtn')].map(x=>x.scrollWidth-x.clientWidth)),d.innerText]})()"); ok(f'icon: {l}: fits',r[0]<=0 and r[1]<=0 and any('\u0900'<=c<='\u0d7f' for c in r[2]),r); p.evaluate("document.querySelector('.alm.icn').scrollIntoView({block:'center'})"); snap(p,f'icon2_{l}')
+            p.click(ICN+' [data-m=iconlater]'); p.wait_for_timeout(300); w=p.inner_text('.mnav [data-v=more]').strip(); ok(f'icon: {l}: it names the tab as the tab is called',w in p.inner_text('#toast') and '{' not in p.inner_text('#toast'),(w,p.inner_text('#toast'))); p.evaluate("localStorage.removeItem('fm-icon-later')")
+        p.evaluate("localStorage.setItem('staff-lang','en')"); again(p,'staff'); p.click(ICN+' [data-m=icon]'); p.wait_for_selector('.gicon img',timeout=9000); p.wait_for_timeout(900); ok('icon: the button leads to the page, which knows that it is inside the app',p.url.endswith('/get-staff') and p.locator('[data-g=copy]').count()==1 and p.locator('[data-g=put]').count()==0,p.url); snap(p,'icon3_page')
+        p.click('.gsec a[href="/staff"]'); p.wait_for_selector('.mnav',timeout=20000); ok('icon: and back to the app, still logged in',p.url.endswith('/staff'),p.url)
     for app,p in allp:
         if not p.is_closed(): ok(f'no errors on the {app} phone',not real(p),real(p)[:3])
     b.close()

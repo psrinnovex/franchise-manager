@@ -81,7 +81,8 @@ self.addEventListener('push', e => {
 });
 // A tap opens the right screen. What it opens may say m: 1, then the Staff app shows the store to its manager. If the app is on the screen already it goes there, otherwise it is opened.
 self.addEventListener('notificationclick', e => {
-  e.notification.close(); const { go, app } = e.notification.data || {}, page = `/${app === 'owner' ? 'owner' : 'staff'}`, url = page + (go ? `#go=${encodeURIComponent(JSON.stringify(go))}` : '');
+  e.notification.close(); const { go, app, get } = e.notification.data || {}; if (/^\/get-(staff|owner)$/.test(get)) return e.waitUntil(self.clients.openWindow(get));   // from get.js: only a tap on a message leads out of the Android app and into Chrome
+  const page = `/${app === 'owner' ? 'owner' : 'staff'}`, url = page + (go ? `#go=${encodeURIComponent(JSON.stringify(go))}` : '');
   e.waitUntil((async () => {
     const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(x => new URL(x.url).pathname === page), seen = c.find(x => x.visibilityState === 'visible');
     if (seen) { try { await seen.focus(); } catch {} return seen.postMessage({ fm: 'alert', go }); }

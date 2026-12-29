@@ -6,7 +6,7 @@ import { esc, ic, toast, saveBlob, $ } from './ui.js';
 import { proofBox } from './proof.js';
 import { heroPlace, poster, yearAt } from './friend.js';
 import * as nav from './nav.js';
-import { phoneAlerts, whichApp } from './alerts.js';
+import { phoneAlerts, whichApp, inShell } from './alerts.js';
 import { readGo } from './alert-go.js';
 import { appUpdate } from './update.js';
 
@@ -100,6 +100,8 @@ function setUp(what) {
     root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const x = await join({ email: $('#o-mail').value, password: $('#o-pass').value }); if (x.ok) return enter(); busy(b, false); say({ email: 'Check the email address.', short: 'Use a longer or less common password.', taken: 'This email has a login already. Type the password of that login, and the store is added to it.', locked: 'Too many wrong passwords. Ask for a new link.', old: 'This link has been used or is too old.', net: 'No internet. Check it and try again.' }[x.error] || 'It did not work. Try again in a minute.'); };
 }
 // The phone's own "install" offer. It becomes a button inside the app, and goes away once the app is installed.
+// "Get the new icon", only for someone inside the installed Android app file. "Not now" is for three days.
+const newIcon = () => { const K = 'fm-icon-later'; return { pic: '/staff-192.png', go: () => { location.href = '/get-staff'; }, later: () => { try { localStorage.setItem(K, String(Date.now())); } catch {} }, due: () => { try { return Date.now() - Number(localStorage.getItem(K) || 0) > 3 * 864e5; } catch { return true; } } }; };
 let offer = null, repaint = () => {}; const install = { can: () => !!offer, go: async () => { const o = offer; if (!o) return; offer = null; o.prompt(); await o.userChoice.catch(() => {}); repaint(); } };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; repaint(); }); addEventListener('appinstalled', () => { offer = null; repaint(); });
 // The activity log notes when an app is opened, logged in to or logged out of.
@@ -133,9 +135,9 @@ async function staff(id, who) {
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
   // F, M or nothing, from the person's own record: which character celebrates with them. Without the function in the database (019) they choose one.
   me.sexed = sb.rpc('my_sex').then(({ data }) => { me.sex = data || ''; if (open) refreshMe(); }, () => {});
-  me.logout = logout; me.manage = () => turn('desk'); me.install = install; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
+  me.logout = logout; me.manage = () => turn('desk'); me.install = install; me.icon = inShell() && window.FM.icon ? newIcon() : null; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
   let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic, view: newHere && wantsDetails() ? 'details' : 'home' });   // the first time, what is missing about the person is asked for before anything else
-    newHere = false; nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; update.start(byAlert); if (later) { const g = later; later = null; const wait = n => (n && g.v === 'ticket' && !got.tickets ? setTimeout(() => wait(n - 1), 100) : openAlert(g)); wait(30); } } else refreshMe(); };
+    newHere = false; nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; update.start(byAlert || !!(me.icon && me.icon.due())); if (later) { const g = later; later = null; const wait = n => (n && g.v === 'ticket' && !got.tickets ? setTimeout(() => wait(n - 1), 100) : openAlert(g)); wait(30); } } else refreshMe(); };
   alerts = me.alerts = phoneAlerts({ sb, call, app: 'staff', uid, lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }); alerts.open = g => (g && g.m ? turn('desk', g) : openAlert(g)); alerts.start();
   const update = me.update = appUpdate({ app: 'staff', lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }), byAlert = !!later;
   // At the start of a new week or month, or after an update of the app, the record is worked out again.

@@ -2,7 +2,7 @@
 // The phone keeps one whole copy of the app and opens from it, also without internet and when the website is switched off because its free limit is used up.
 // When the app opens it asks for one small file, files.json (online/files.py), instead of all 130. If that names a newer app, the files that changed are fetched first, all or none, and then the new app opens.
 // A file is kept under its fingerprint, so a file that did not change is never fetched twice. The big files of the photo reader have their own place, 'reader-…' (app/js/reader.js).
-const V = '4c1bb01f48d6', BOX = 'files-1', OWN = location.origin;
+const V = 'fbcf7f9e8151', BOX = 'files-1', OWN = location.origin;
 // A second website with the same files, such as 'https://franchise-manager.<name>.workers.dev'. When it is set, phones ask it first, and this website only if it does not answer or is behind. A phone never goes back to an older app.
 const SPARE = '';
 const FROM = SPARE ? [SPARE, OWN] : [OWN], SAFE = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(), geolocation=()' };
@@ -81,7 +81,8 @@ self.addEventListener('push', e => {
 });
 // A tap opens the right screen. What it opens may say m: 1, then the Staff app shows the store to its manager. If the app is on the screen already it goes there, otherwise it is opened.
 self.addEventListener('notificationclick', e => {
-  e.notification.close(); const { go, app } = e.notification.data || {}, page = `/${app === 'owner' ? 'owner' : 'staff'}`, url = page + (go ? `#go=${encodeURIComponent(JSON.stringify(go))}` : '');
+  e.notification.close(); const { go, app, get } = e.notification.data || {}; if (/^\/get-(staff|owner)$/.test(get)) return e.waitUntil(self.clients.openWindow(get));   // from get.js: only a tap on a message leads out of the Android app and into Chrome
+  const page = `/${app === 'owner' ? 'owner' : 'staff'}`, url = page + (go ? `#go=${encodeURIComponent(JSON.stringify(go))}` : '');
   e.waitUntil((async () => {
     const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(x => new URL(x.url).pathname === page), seen = c.find(x => x.visibilityState === 'visible');
     if (seen) { try { await seen.focus(); } catch {} return seen.postMessage({ fm: 'alert', go }); }

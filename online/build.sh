@@ -47,7 +47,9 @@ def ver(f):
     raise SystemExit('no version in '+f)
 # tell.txt: 1 shows "Update your app" to everyone on an older app, 0 shows it to nobody.
 tell=int(open('web/tell.txt').read())
-open('dist/config.js','w').write('window.FM = '+json.dumps({'url':u,'key':k,**{n:v for n,v in (('tell',tell),('apk',shell('dist/store-staff.apk')),('ownerapk',shell('dist/store-owner.apk')),('apkv',ver('dist/store-staff.apk')),('ownerapkv',ver('dist/store-owner.apk'))) if v}})+';\n')
+# icon.txt: 1 shows "Get the new icon" to the staff who are in the Android app file, 0 shows it to nobody. 0 when the app file has the same icon as the site.
+icon=int(open('web/icon.txt').read())
+open('dist/config.js','w').write('window.FM = '+json.dumps({'url':u,'key':k,**{n:v for n,v in (('tell',tell),('icon',icon),('apk',shell('dist/store-staff.apk')),('ownerapk',shell('dist/store-owner.apk')),('apkv',ver('dist/store-staff.apk')),('ownerapkv',ver('dist/store-owner.apk'))) if v}})+';\n')
 json.dump({'name':'Franchise Manager','short_name':'Franchise','start_url':'./','display':'standalone','background_color':'#ffffff','theme_color':'#4a16a5','icons':[{'src':f'icon-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':p} for n in (192,512) for p in ('any','maskable')]},open('dist/app.webmanifest','w'))
 P
 python3 files.py dist
