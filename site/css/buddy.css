@@ -139,6 +139,25 @@
 @keyframes pal-doze { 0%, 100% { transform: rotate(5deg) translateY(1px); } 50% { transform: rotate(8deg) translateY(5px); } }
 @keyframes pal-snore { 0%, 100% { transform: scale(.5); } 50% { transform: scale(.95); } }
 
+/* walking: two steps in .68 s, at the speed of the walk in fest.js, so the feet do not slide */
+.pal.walking .leg.l { animation: pal-step .34s ease-in-out infinite alternate; }
+.pal.walking .leg.r { animation: pal-step .34s ease-in-out infinite alternate-reverse; }
+.pal.walking .all { animation: pal-walk .34s ease-in-out infinite alternate; }
+.pal.walking:not(.a-hold) .arm.l { animation: pal-arml .34s ease-in-out infinite alternate; }
+.pal.walking:not(.a-hold) .arm.r { animation: pal-armr .34s ease-in-out infinite alternate; }
+@keyframes pal-step { from { transform: rotate(17deg); } to { transform: rotate(-17deg) translateY(-3px); } }
+@keyframes pal-walk { from { transform: translateY(0) rotate(calc(var(--dir, 1) * 1deg)); } to { transform: translateY(-6px) rotate(calc(var(--dir, 1) * 3deg)); } }
+@keyframes pal-arml { from { transform: rotate(-12deg); } to { transform: rotate(38deg); } }
+@keyframes pal-armr { from { transform: rotate(-38deg); } to { transform: rotate(12deg); } }
+/* on the motorbike with a letter in the hand, and as a fairy with the wand (show.js) */
+.pal.a-ride { --la: 122deg; --lb: 22deg; --ra: -50deg; --rb: -8deg; --tilt: 3deg; }
+.pal.a-ride .shades { transform: none; }
+.pal.a-ride .all, .pal.a-fairy .all { animation: none; }
+.pal.a-fairy { --la: 58deg; --lb: 26deg; --ra: -112deg; --rb: -26deg; }
+.cast .pal.a-fairy .arm.r { animation: pal-cast .5s ease-in-out 5 alternate; }
+.pal.a-fairy .leg.l { transform: rotate(9deg); } .pal.a-fairy .leg.r { transform: rotate(-6deg); }
+@keyframes pal-cast { from { transform: rotate(-92deg); } to { transform: rotate(-138deg); } }
+
 /* what flies up beside them */
 .fly { position: absolute; bottom: 46%; width: var(--w); height: var(--w); pointer-events: none; opacity: 0; animation: pal-fly 1.900s ease-out forwards; }
 .fly svg { display: block; width: 100%; height: 100%; }
