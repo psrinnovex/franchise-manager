@@ -18,8 +18,28 @@ export function bubbles(t, chats, side, { w, day, time }) {
   }
   return out.join('');
 }
+/* ---------- only the messages move ----------
+   The name above and the box below stand still, and `#chx` between them scrolls by itself (`body.talk` in kit.css). `at` is the conversation
+   on the screen: whether its last message is in sight, or how far up someone is reading. A new message, a photo that arrives or the keyboard
+   keep the last message in sight, and never pull away someone who reads older ones. */
+const at = { x: null, key: '', end: true, top: 0 }, calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+export const toEnd = soft => { const x = at.x; if (!x) return; at.end = true; x.scrollTo({ top: x.scrollHeight, behavior: soft && !calm() ? 'smooth' : 'instant' }); at.top = x.scrollTop; };
+const moved = () => { const x = at.x; if (x.scrollHeight - x.clientHeight - x.scrollTop < 60) at.end = true; else if (x.scrollTop < at.top - 1) at.end = false; at.top = x.scrollTop; };
+const sized = new ResizeObserver(() => { if (at.x && at.x.isConnected && at.end) toEnd(); });
+// Puts the messages in. What is there already stays as it is, with its photo, so nothing blinks or jumps.
+function fill(x, html) {
+  if (x.was === html) return false; const first = x.was === undefined, box = document.createElement('div'); x.was = html; box.innerHTML = html; const have = new Map([...x.children].map(e => [e.was, e]));
+  const L = [...box.children].map(e => { const k = e.outerHTML, same = have.get(k); if (same) { have.delete(k); return same; } e.was = k; const old = e.id && x.querySelector(`#${CSS.escape(e.id)}`); if (old) { const a = old.querySelector('.chp[data-on]'), b = e.querySelector('.chp'); if (a && b && a.dataset.chp === b.dataset.chp) b.replaceWith(a); } else if (!first && e.id) e.classList.add('new'); return e; });
+  let p = x.firstElementChild; for (const e of L) { if (e === p) p = p.nextElementSibling; else x.insertBefore(e, p); } while (p) { const n = p.nextElementSibling; p.remove(); p = n; } return !first;
+}
+// Shows a conversation in the empty `#chx` that a screen has drawn. `key`: which one it is. `here`: its messages have arrived.
+export function talk(root, key, html, here) {
+  let x = root.querySelector('#chx'); if (!x) return; const open = document.body.classList.contains('talk') && at.x && at.key === key, again = open && at.x !== x; document.body.classList.add('talk');
+  if (again) { x.replaceWith(at.x); x = at.x; } else if (!open) { if (at.x) sized.unobserve(at.x); Object.assign(at, { x, key, end: true, top: 0, here: false }); x.addEventListener('scroll', moved, { passive: true }); sized.observe(x); }
+  const more = fill(x, html); if (!at.end) { if (again) x.scrollTop = at.top; } else if (more || again || !open) toEnd(more && at.here && !again); if (here) at.here = true;
+}
 // Puts the real pictures in once their links arrive. Tapping one opens it large.
 export async function photos(root, proof, where) {
   const B = [...root.querySelectorAll('.chp:not([data-on])')]; if (!B.length || !proof) return; if (B.some(b => !(proof.has && proof.has(where, b.dataset.chp)))) proof.forget(where); const L = await proof.look(where); if (!L) return;
-  for (const b of B) { const f = L.find(x => x.p === b.dataset.chp); if (!f || !f.url) continue; b.dataset.on = 1; b.onclick = () => open(f.url, '_blank', 'noopener'); if (/^image\//.test(f.t || '')) { const img = new Image(); img.alt = ''; img.onload = () => { const low = scrollY + innerHeight > document.documentElement.scrollHeight - 160; b.replaceChildren(img); b.classList.add('pic1'); if (low) scrollTo(0, document.documentElement.scrollHeight); }; img.src = f.url; } }
+  for (const b of B) { const f = L.find(x => x.p === b.dataset.chp); if (!f || !f.url) continue; b.dataset.on = 1; b.onclick = () => open(f.url, '_blank', 'noopener'); if (/^image\//.test(f.t || '')) { const img = new Image(); img.alt = ''; img.onload = () => { b.replaceChildren(img); b.classList.add('pic1'); if (at.end) toEnd(); }; img.src = f.url; } }
 }

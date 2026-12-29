@@ -346,6 +346,15 @@ There is no report for each shift any more. Once a day the packers' list and the
 ## Help desk
 
 - Table `help`. Staff ask in their app; the store manager and owners answer. "Only the owners can see this" hides it from the manager. `test/attack4.mjs` and `test/attack5.mjs` try to break these rules.
+- In a conversation only the messages scroll, in the Staff app, for a store manager and for the owner. The bar with the name, the box to write in and the menu stand still. `body.talk` in `kit.css` makes the page as high as the screen, and `#chx` between the bars scrolls by itself. `talk` in `chat.js` puts the messages in: it opens at the last one, a new one comes into sight by itself, and whoever reads older ones is left there. What is on the screen already stays, so photos do not load again.
+- The keyboard covers a page without making it shorter. While someone writes, `room` in `kit.js` gives the page the height that is left. The menu, the buttons of the bar and the ready answers make room until the keyboard is gone.
+- `node test/talk.browser.mjs` checks all of this on three sizes of screen for all three. It needs no database.
+
+## The offer letter
+- The words are in `letter-text.js` and nowhere else. `letterHTML` shows them on screen, with the look in `kit.css` under "the offer letter". The Word file is made from the same words with `node online/letter-make.mjs`, which writes `online/letter-template.docx` and `app/js/letter-file.js`. Run it after any change of the words.
+- Above the letter is the offer in short (`letterShort`): job, salary, joining date, shift and weekly off, in the language of the Staff app. It says only what is in the letter.
+- A letter that was sent or accepted before has the new look too, but its own words and numbers.
+- `node test/letter.test.mjs` holds every word on screen and in the Word file against `letter-text.js`, for new, older and accepted letters.
 
 ## The store report, once a day
 

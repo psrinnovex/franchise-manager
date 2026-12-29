@@ -3,7 +3,7 @@ import * as C from './core.js';
 import { box, askAgain } from './data.js';
 import { profit } from './books.js';
 import * as nav from './nav.js';
-import { dress, enter, hint, picking, pressing, pager, PAGE, clock12 } from './kit.js';
+import { dress, enter, hint, picking, pressing, pager, PAGE, clock12, talkOff } from './kit.js';
 export { hint, flip, swipe, tabs, cheer, setPlace, clock12 } from './kit.js';
 
 export const V = {}, A = {};                     // views and actions, filled in by the view files
@@ -227,7 +227,7 @@ export function render(force) {
   if (!force && typing()) { wait = true; return; }
   wait = false; const [at0, with0] = fit(ui.view, ui); if (at0 !== ui.view) { Object.assign(ui, with0); ui.view = at0; if (root(at0)) ui.tab = at0; } V.frame();
   const main = $('#view'), was = document.activeElement, keep = was && was.id, at = cursor(was);
-  show(main, ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)());
+  show(main, ['loading', 'error', 'locked', 'new'].includes(box.mode) ? V.wait() : (V[ui.view] || V.today)()); talkOff();
   STORE.draw();
   // The back button at the top of a page goes to the screen that was open before, and says which one.
   const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); } else if (bk && box.view) bk.parentNode.lastChild.textContent = sayName[fit(bk.parentNode.dataset.v)[0]];
