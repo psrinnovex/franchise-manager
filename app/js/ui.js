@@ -7,6 +7,7 @@ import { dress, enter, hint, picking, pressing, pager, PAGE, clock12, talkOff } 
 export { hint, flip, swipe, tabs, cheer, setPlace, clock12 } from './kit.js';
 
 export const V = {}, A = {};                     // views and actions, filled in by the view files
+export const hooks = {}, tell = {};              // what owner-friend.js does after a screen was drawn or something was saved, and what a screen knows for it
 export const now = () => new Date();
 export const today = () => C.iso(now());
 export const ui = { view: 'today', store: 'all', month: C.monthOf(today()), staffTab: 'rank', moneyTab: 'profit', kind: 'week', week: C.weekStart(today()), all: false, rep: { storeId: '', date: '' }, checkDate: today(), plan: null };
@@ -109,7 +110,7 @@ export const monthSelect = () => { const t = C.monthOf(today()), L = [], S = sto
 let tt;
 export function toast(m, bad) { const t = $('#toast'); t.innerHTML = `${ic(bad ? 'alert' : 'ok')}<span></span>`; t.lastChild.textContent = m; t.className = bad ? 'bad' : ''; t.hidden = true; void t.offsetWidth; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => (t.hidden = true), bad ? 5200 : 2800); }
 const WHY = { invalid_argument: 'You can look at this but not change it. Ask the owner for Editor access.', quota_exceeded: 'Storage is full. Download your data, then delete old records.', resource_exhausted: 'Too many changes at once. Wait a moment and try again.', revoked: 'Your access has changed. Close the page and open it again.', offline: 'Open this in Claude while signed in to save.', kept: 'Nothing was deleted. The online database keeps sent invoices until its update 011-delete-invoices.sql is run once.' };
-export async function save(fn, ok) { try { await fn(); if (ok) toast(box.mode === 'sample' ? `${ok} (sample only)` : ok); return true; } catch (e) { console.warn(e); toast(WHY[e && e.code] || 'It did not save. Check your internet and try again.', true); return false; } }
+export async function save(fn, ok) { try { await fn(); if (ok) { toast(box.mode === 'sample' ? `${ok} (sample only)` : ok); if (hooks.saved) hooks.saved(); } return true; } catch (e) { console.warn(e); toast(WHY[e && e.code] || 'It did not save. Check your internet and try again.', true); return false; } }
 export async function copy(text, ok = 'Copied') { try { await navigator.clipboard.writeText(text); toast(ok); } catch { const t = $('#dlg textarea'); if (t) { t.focus(); t.select(); } toast('Press and hold the text to copy it', true); } }
 const TYPE = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json', csv: 'text/csv' };
 export const fileOf = (name, data) => new File([data], name, { type: TYPE[name.split('.').pop()] || 'application/octet-stream' });
@@ -235,7 +236,7 @@ export function render(force) {
   const bk = main.querySelector('button.link[data-do=nav] > svg.bk'); if (bk && nav.deep()) { const b = bk.parentNode; b.dataset.do = 'goback'; if (nav.prevName()) b.lastChild.textContent = nav.prevName(); } else if (bk && box.view) bk.parentNode.lastChild.textContent = sayName[fit(bk.parentNode.dataset.v)[0]];
   if (box.view) lookOnly(main);
   for (const d of main.querySelectorAll('details[data-k]')) if (openK.has(d.dataset.k)) d.open = openK.get(d.dataset.k);
-  dress(main); if (V.after[ui.view]) V.after[ui.view]();
+  dress(main); if (V.after[ui.view]) V.after[ui.view](); if (hooks.drawn) hooks.drawn();
   if (keep && !dlg().open) { const k = document.getElementById(keep); if (k && main.contains(k) && k !== document.activeElement) { k.focus({ preventScroll: true }); if (at) try { k.setSelectionRange(...at); } catch {} } }
   snap();
 }

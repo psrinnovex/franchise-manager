@@ -4,6 +4,7 @@ import { connect } from './cloud.js';
 import { tr, LANGS } from './lang.js';
 import { esc, ic, toast, saveBlob, $ } from './ui.js';
 import { proofBox } from './proof.js';
+import { heroPlace, poster, yearAt } from './friend.js';
 import * as nav from './nav.js';
 import { phoneAlerts, whichApp } from './alerts.js';
 import { readGo } from './alert-go.js';
@@ -17,7 +18,8 @@ whichApp(app); let later = readGo((/[#&]go=([^&]+)/.exec(location.hash) || [])[1
 addEventListener('hashchange', () => /[#&](join|go)=/.test(location.hash) && location.reload());   // a link tapped while this page is already open
 let lang = 0; try { lang = Math.max(0, LANGS.findIndex(l => l[0] === localStorage.getItem('staff-lang'))); } catch {}
 const t = k => tr(lang, k), staffMode = on => document.body.classList.toggle('staff', on);
-const door = (art, h, body) => { staffMode(true); root.lang = LANGS[lang][0]; root.innerHTML = `<main class="mview"><header class="mhero t-other" style="--c:#097d70"><h1>${h}</h1><img src="art/${art}.webp" alt=""></header>${body}</main>`; };
+// Chinni and Rocky stand at the front door.
+const door = (h, body) => { staffMode(true); root.lang = LANGS[lang][0]; root.innerHTML = `<main class="mview"><header class="mhero hb door"><h1>${h}</h1>${heroPlace()}</header>${body}</main>`; poster(root.querySelector('[data-hero]'), yearAt(new Date().toLocaleDateString('en-CA'))); };
 const chips = () => `<div class="mlangs">${LANGS.map((l, i) => `<button type="button" data-l="${i}" aria-pressed="${i === lang}">${l[1]}</button>`).join('')}</div>`;
 const pick = again => root.querySelectorAll('[data-l]').forEach(b => (b.onclick = () => { lang = Number(b.dataset.l); try { localStorage.setItem('staff-lang', LANGS[lang][0]); } catch {} again(); }));
 const say = m => { const e = $('#m-err'); if (e) e.textContent = m; };
@@ -48,7 +50,7 @@ const mailOf = id => `${id.toLowerCase()}@id.pshr-franchise-manager.netlify.app`
 const cleanId = v => { const x = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^\d{6}$/.test(x) ? 'FM' + x : x; };
 const idBox = () => { let last = ''; try { last = localStorage.getItem('staff-id') || ''; } catch {} return `<label>${t('lid')}<input id="o-id" value="${esc($('#o-id') ? $('#o-id').value : last)}" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="FM000000" required></label>`; };
 function staffLogin() {
-  door('team-other', t('jhead'), `<form class="mform msec">${chips()}${idBox()}${passBox(t('lpw'), 'current-password')}<p class="merr" id="m-err" role="alert"></p><button class="mbtn">${t('llog')}</button><p class="mmut">${t('lhelp')}</p></form>`); pick(staffLogin); eye();
+  door(t('jhead'), `<form class="mform msec">${chips()}${idBox()}${passBox(t('lpw'), 'current-password')}<p class="merr" id="m-err" role="alert"></p><button class="mbtn">${t('llog')}</button><p class="mmut">${t('lhelp')}</p></form>`); pick(staffLogin); eye();
   root.querySelector('form').onsubmit = async e => {
     e.preventDefault(); const b = root.querySelector('.mbtn'), id = cleanId($('#o-id').value), p = $('#o-pass').value.trim(); if (!/^FM\d{6}$/.test(id)) return say(t('lbad')); busy(b, true);
     const go = password => sb.auth.signInWithPassword({ email: mailOf(id), password });
@@ -58,43 +60,43 @@ function staffLogin() {
   };
 }
 function newPassword() {
-  door('lock', t('lnew'), `<form class="mform msec">${chips()}<p>${t('lnewx')}</p>${passBox(t('lnewp'), 'new-password')}<p class="merr" id="m-err" role="alert"></p><button class="mbtn">${t('lsave')}</button></form>`); pick(newPassword); eye();
+  door(t('lnew'), `<form class="mform msec">${chips()}<p>${t('lnewx')}</p>${passBox(t('lnewp'), 'new-password')}<p class="merr" id="m-err" role="alert"></p><button class="mbtn">${t('lsave')}</button></form>`); pick(newPassword); eye();
   root.querySelector('form').onsubmit = async e => {
     e.preventDefault(); const b = root.querySelector('.mbtn'), password = $('#o-pass').value; if (password.length < 8) return say(t('lshort')); busy(b, true);
     const r = await call({ do: 'password', password }); if (r.ok) { newHere = true; return enter(); }
-    if (r.error === 'old') { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); door('lock', t('lnew'), `<section><p class="mtip" style="margin-inline:0">${t('lold')}</p><button class="mbtn" id="o-back">${t('back')}</button></section>`); $('#o-back').onclick = () => location.replace(location.pathname); return; }
+    if (r.error === 'old') { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); door(t('lnew'), `<section><p class="mtip" style="margin-inline:0">${t('lold')}</p><button class="mbtn" id="o-back">${t('back')}</button></section>`); $('#o-back').onclick = () => location.replace(location.pathname); return; }
     busy(b, false); say(t({ short: 'lshort' }[r.error] || 'jnet'));
   };
 }
 
 function welcome() {
   if (app === 'owner') return login(); if (app === 'staff') return staffLogin();
-  door('team-other', 'Franchise Manager', '<section><button class="mbtn" id="o-staff">Staff login</button><button class="mbtn ghost" id="o-in">Owner login</button></section>'); $('#o-staff').onclick = () => location.assign('/staff'); $('#o-in').onclick = login;
+  door('Franchise Manager', '<section><button class="mbtn" id="o-staff">Staff login</button><button class="mbtn ghost" id="o-in">Owner login</button></section>'); $('#o-staff').onclick = () => location.assign('/staff'); $('#o-in').onclick = login;
 }
 function login() {
-  door('crate', 'Owner login', `<form class="mform msec"><p>For owners. Store managers and staff use the Store Staff app.</p><label>Email<input id="o-mail" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input id="o-pass" type="password" autocomplete="current-password" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Log in</button>${app ? '' : '<button type="button" class="mbtn ghost" id="o-back">Back</button>'}</form>`);
+  door('Owner login', `<form class="mform msec"><p>For owners. Store managers and staff use the Store Staff app.</p><label>Email<input id="o-mail" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input id="o-pass" type="password" autocomplete="current-password" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Log in</button>${app ? '' : '<button type="button" class="mbtn ghost" id="o-back">Back</button>'}</form>`);
   if ($('#o-back')) $('#o-back').onclick = welcome;
   root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const v = $('#o-mail').value.trim(), id = cleanId(v), isId = /^FM\d{6}$/.test(id), p = $('#o-pass').value, go = password => sb.auth.signInWithPassword({ email: isId ? mailOf(id) : v, password }); let { error } = await go(p); if (error && isId && error.status === 400 && p.trim().length === 8 && p !== p.toUpperCase()) ({ error } = await go(p.trim().toUpperCase())); if (error) { busy(b, false); return say(error.status === 429 ? 'Too many tries. Wait a few minutes.' : error.status ? 'The email or password is not right.' : 'No internet. Check it and try again.'); } fresh1 = true; enter(); };
 }
 async function joining() {
-  door('letter', '…', ''); const r = await join({});
+  door('…', ''); const r = await join({});
   if (r.role === 'owner' && app === 'staff') return location.replace(`/owner#join=${code}`);
   if (r.role === 'owner') {
     const what = (r.names || []).length ? r.names.map(esc).join(' and ') : 'every store', s = (await sb.auth.getSession()).data.session, me = s && (await sb.from('members').select('role,main').eq('user_id', s.user.id).maybeSingle()).data;
     // Already logged in as an owner on this phone: one tap adds the store to the same login. The main account made the link for somebody else.
     if (me && me.role === 'owner') {
       const mail = `<b style="overflow-wrap:anywhere">${esc(s.user.email || '')}</b>`;
-      door('crate', me.main ? 'This link is for another owner' : `Add ${what}`, `<section class="msec"><p>${me.main ? `You are logged in as the main account, ${mail}. Send the link to the new owner and let them open it on their own phone. It works once.` : `It is added to the login you have, ${mail}. Your email and password stay the same, and you switch between your stores at the top of the app.`}</p><p class="merr" id="m-err" role="alert"></p><button class="mbtn" id="o-yes">${me.main ? 'Back to my app' : 'Add it to my login'}</button><button class="mbtn ghost" id="o-new">Use another login</button></section>`);
+      door(me.main ? 'This link is for another owner' : `Add ${what}`, `<section class="msec"><p>${me.main ? `You are logged in as the main account, ${mail}. Send the link to the new owner and let them open it on their own phone. It works once.` : `It is added to the login you have, ${mail}. Your email and password stay the same, and you switch between your stores at the top of the app.`}</p><p class="merr" id="m-err" role="alert"></p><button class="mbtn" id="o-yes">${me.main ? 'Back to my app' : 'Add it to my login'}</button><button class="mbtn ghost" id="o-new">Use another login</button></section>`);
       $('#o-new').onclick = () => setUp(what); $('#o-yes').onclick = async () => { if (me.main) return enter(); const b = $('#o-yes'); busy(b, true); const x = await join({ add: 1 }); if (x.ok) return enter(); busy(b, false); say({ have: 'You have this already. Log in as usual.', old: 'This link has been used or is too old.', locked: 'This link is locked. Ask for a new one.', net: 'No internet. Check it and try again.' }[x.error] || 'It did not work. Try again in a minute.'); if (x.error === 'have') { b.textContent = 'Open the app'; b.onclick = enter; } };
       return;
     }
     return setUp(what);
   }
   if ((await sb.auth.getSession()).data.session) return enter();
-  const net = r.error === 'net' || r.error === 'busy'; door('crate', 'Owner login', `<section><p class="mtip" style="margin-inline:0">${net ? 'No internet. Check it and try again.' : 'This link has been used or is too old.'}</p><button class="mbtn" id="o-again">${net ? 'Try again' : 'Log in'}</button></section>`); $('#o-again').onclick = net ? joining : welcome;
+  const net = r.error === 'net' || r.error === 'busy'; door('Owner login', `<section><p class="mtip" style="margin-inline:0">${net ? 'No internet. Check it and try again.' : 'This link has been used or is too old.'}</p><button class="mbtn" id="o-again">${net ? 'Try again' : 'Log in'}</button></section>`); $('#o-again').onclick = net ? joining : welcome;
 }
 function setUp(what) {
-    door('crate', 'Set up your owner login', `<form class="mform msec"><p>For <b>${what}</b>. Choose the email and password you will log in with. Do not use a password from another app.</p><p class="note" style="margin:0">Do you have an owner login here already? Type the same email and password. The store is added to it, and you keep one login.</p><label>Email<input id="o-mail" type="email" autocomplete="username" required></label><label>New password, 10 letters or more<input id="o-pass" type="password" autocomplete="new-password" minlength="10" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Create my login</button></form>`);
+    door('Set up your owner login', `<form class="mform msec"><p>For <b>${what}</b>. Choose the email and password you will log in with. Do not use a password from another app.</p><p class="note" style="margin:0">Do you have an owner login here already? Type the same email and password. The store is added to it, and you keep one login.</p><label>Email<input id="o-mail" type="email" autocomplete="username" required></label><label>New password, 10 letters or more<input id="o-pass" type="password" autocomplete="new-password" minlength="10" required></label><p class="merr" id="m-err" role="alert"></p><button class="mbtn">Create my login</button></form>`);
     root.querySelector('form').onsubmit = async e => { e.preventDefault(); const b = root.querySelector('.mbtn'); busy(b, true); const x = await join({ email: $('#o-mail').value, password: $('#o-pass').value }); if (x.ok) return enter(); busy(b, false); say({ email: 'Check the email address.', short: 'Use a longer or less common password.', taken: 'This email has a login already. Type the password of that login, and the store is added to it.', locked: 'Too many wrong passwords. Ask for a new link.', old: 'This link has been used or is too old.', net: 'No internet. Check it and try again.' }[x.error] || 'It did not work. Try again in a minute.'); };
 }
 // The phone's own "install" offer. It becomes a button inside the app, and goes away once the app is installed.
@@ -111,7 +113,7 @@ async function enter() {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return welcome();
   uid = session.user.id; const who = () => sb.from('members').select('role,staff_id,must_change,level,stores,main').eq('user_id', session.user.id).maybeSingle();
   const { data: m, error } = await who();
-  if (error) { door('team-other', t('jhead'), `<section><p class="mtip" style="margin-inline:0">${t('jnet')}</p><button class="mbtn" id="o-again">${t('jgo')}</button></section>`); $('#o-again').onclick = enter; return; }
+  if (error) { door(t('jhead'), `<section><p class="mtip" style="margin-inline:0">${t('jnet')}</p><button class="mbtn" id="o-again">${t('jgo')}</button></section>`); $('#o-again').onclick = enter; return; }
   if (!m) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return welcome(); }
   if (m.role === 'owner') return owner(null, who, m);
   if (m.must_change) return newPassword();
@@ -120,7 +122,7 @@ async function enter() {
     const boss = await sb.from('docs').select('id').eq('coll', 'managers').eq('id', m.staff_id).eq('gone', false).maybeSingle(); if (newHere) try { sessionStorage.setItem(SIDE, 'me'); } catch {}
     return boss.data && (later ? later.m : side() !== 'me') ? owner(m.staff_id, who) : staff(m.staff_id, who);
   }
-  door('crate', 'This app is for the owners', `<section><p class="mtip" style="margin-inline:0">Staff and store managers use the Store Staff app, with the same Staff ID and password. A manager runs the store there too.</p><button class="mbtn" id="o-staffapp">Open the Staff app</button><button class="mbtn ghost" id="o-out">Log out</button></section>`); $('#o-staffapp').onclick = () => location.assign('/staff'); $('#o-out').onclick = logout;
+  door('This app is for the owners', `<section><p class="mtip" style="margin-inline:0">Staff and store managers use the Store Staff app, with the same Staff ID and password. A manager runs the store there too.</p><button class="mbtn" id="o-staffapp">Open the Staff app</button><button class="mbtn ghost" id="o-out">Log out</button></section>`); $('#o-staffapp').onclick = () => location.assign('/staff'); $('#o-out').onclick = logout;
 }
 
 /* ---------- one person's app: it can only ever fetch their own record ---------- */
