@@ -1,8 +1,8 @@
 // Fills the local test database with the app's own examples and older months behind them, all salary months closed: the state of a store that has used the app for half a year. Owners: main, full control, view only, and view only of one store.
-import crypto from 'node:crypto'; import { seed, sql, ago } from './ownseed.mjs'; import { sample } from '../app/js/sample.js'; import * as C from '../app/js/core.js';
+import crypto from 'node:crypto'; import { seed, sql, ago, india } from './ownseed.mjs'; import { sample } from '../app/js/sample.js'; import * as C from '../app/js/core.js';
 export const FIRST = C.addDays(C.weekStart(ago(0)), -7 * 24), OLD = C.addDays(C.weekStart(ago(0)), -7 * 18 + 2);   // the first day with a report, and a day long before the reports that load at the start
 export function rich() {
-  seed(); const D = sample(new Date()), q = x => `'${JSON.stringify(x).replace(/'/g, "''")}'::jsonb`, docs = [], sh = [], add = (c, i, d) => docs.push([c, i, d]), t = ago(0), pf = C.addDays(FIRST, 21);
+  seed(); const D = sample(india()), q = x => `'${JSON.stringify(x).replace(/'/g, "''")}'::jsonb`, docs = [], sh = [], add = (c, i, d) => docs.push([c, i, d]), t = ago(0), pf = C.addDays(FIRST, 21);
   for (const s of D.stores) add('stores', s.id, { ...s, since: FIRST, payFrom: s.id === 's1' ? pf : FIRST, vendor: s.id === 's1' ? 'VN-4471' : '' });
   for (const p of D.staff) add('staff', p.id, { ...p, joined: p.joined <= D.days.map(d => d.date).sort()[0] ? FIRST : p.joined, ...(p.id === 'p1' ? { edu: 'PUC', skill: 'SS', off: '2', code: 'ZP-77' } : {}) });
   // The same reports again, eight and sixteen weeks earlier. One old day has only Zepto's attendance.

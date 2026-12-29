@@ -3,6 +3,7 @@
 // 'nt', 's3' and 's5' are the bonuses that Zepto pays (fest-zepto.js). The others come from the owner: 'd31' work on 31 December, 'd1' work on 1 January, 'both' an extra for both days, 'all' everyone, '' the owner's own words in t.
 // Nothing here adds them to a salary.
 import { bring, PALS } from './buddy.js';
+import { LIKES } from './acts.js';
 import { play, sound, sfx, music, canRing, wakeUp, atTouch } from './chime.js';
 import { speak, hush, speaking, prepare } from './voice.js';
 import { fw, answer } from './fest-words.js';
@@ -124,7 +125,7 @@ export function celebrate(what) {
     if (step === 'pick') { $('.fmain').innerHTML = `<h2 id="festh" tabindex="-1">${t('pickh')}</h2><p class="fx">${t('pickx')}</p><div class="fpick">${['girl', 'boy'].map(k => `<button type="button" data-f="pick" data-v="${k}"><span class="fcp" data-pal="${k}" data-rest="idle"></span><b>${t(k)}</b></button>`).join('')}</div>`; const two = [...d.querySelectorAll('.fpick .fcp')].map(e => bring(e, e.dataset.pal)); pal = { stop: () => two.forEach(x => x.stop()) }; two.forEach((x, j) => later(() => x.svg.isConnected && x.do('wave'), 500 + j * 900)); return; }
     $('.fmain').innerHTML = `${head()}<p class="fsay" role="status"></p><div class="fpal"><span class="fyear" aria-hidden="true">${f.y}</span><div class="fbud"></div>${step === 'gift' ? '<i class="fhint" aria-hidden="true"></i>' : ''}</div>${step === 'open' ? prize() : ''}<div class="fact">${acts()}</div>`;
     pal = bring($('.fbud'), kind, { rest: step === 'gift' ? 'hold' : 'idle' });
-    if (keep) say(line); else if (step === 'gift') greet(); else talk(news(), playing);
+    if (step === 'open') revel(); if (keep) say(line); else if (step === 'gift') greet(); else talk(news(), playing);
   }
   const box = () => { const g = d.querySelector('.fbud .gift'), r = g && g.getBoundingClientRect(); return r && r.width ? r : $('.fbud').getBoundingClientRect(); };
   function shake() { hits++; pal.svg.classList.remove('shake'); void pal.svg.getBoundingClientRect(); pal.svg.classList.add('shake'); play('shake'); try { navigator.vibrate && navigator.vibrate(40 + hits * 25); } catch {} if (hits >= 3) { run++; hush(); return later(unwrap, 330); } talk([[t(hits === 1 ? 'again' : 'once')]]); }
@@ -134,6 +135,8 @@ export function celebrate(what) {
     // First the fireworks alone, then the amounts.
     if (!still()) later(() => step === 'open' && act(proud(), 0.6), 1500); later(() => { if (now !== d || step !== 'open') return; draw(true); count(); act(proud(), 0.3); $('#festh').focus({ preventScroll: true }); }, still() ? 300 : 2900);
   }
+  // While the gift is open they go on celebrating by themselves.
+  let party = 0; const revel = () => { clearTimeout(party); party = setTimeout(() => { if (now !== d || step !== 'open') return; if (pal && !pal.busy && !speaking() && !genieOpen() && !document.hidden && !still()) act(['sparkler', 'popper', 'cake', 'dance', ...LIKES[kind]][Math.floor(Math.random() * (LIKES[kind].length + 4))], 0.2); revel(); }, 5200); };
   // The amounts run up to what they are.
   const count = () => { if (still()) return; for (const e of d.querySelectorAll('.fgot b[data-n]')) { const to = Number(e.dataset.n), t0 = performance.now(), run = x => { const q = Math.min(1, (x - t0) / 900); e.textContent = inr(to * (1 - (1 - q) ** 3)); if (q < 1 && e.isConnected) requestAnimationFrame(run); else e.textContent = inr(to); }; requestAnimationFrame(run); } later(() => play('coin'), 500); };
   const react = how => { const T = Date.now(); pokes = [...pokes.filter(x => T - x < 3500), T]; if (pokes.length > 5) { how = 'many'; pokes = []; } else if (pal.busy === 'dizzy') return; const [m, w] = answer(l, kind, how, how === 'tap' ? i++ : 0, v()); talk([[w, m]], () => later(playing, 900)); if (['jump', 'cheer', 'dance'].includes(m) && S && !still()) S.rocket(); };
