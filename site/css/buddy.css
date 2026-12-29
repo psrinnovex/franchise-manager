@@ -147,3 +147,10 @@
   .pal *, .fly { animation: none !important; transition: none !important; }
   .pal.a-pop .lid { transform: translate(40px, -60px) rotate(40deg); }
 }
+/* speaking: the mouth of voice.js in place of every other one, and the head goes with the words */
+.pal.talking .mo { display: none !important; }
+.pal.talking .mo.talk { display: block !important; }
+.pal.talking .head { translate: 0 var(--nod, 0px); }
+.pal.talking .brow { translate: 0 calc(var(--nod, 0px) * -1.5); }
+.pal.talking .body { translate: 0 calc(var(--nod, 0px) * .35); }
+@media (prefers-reduced-motion: reduce) { .pal.talking .head, .pal.talking .brow, .pal.talking .body { translate: none; } }

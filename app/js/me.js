@@ -18,6 +18,7 @@ import { OWNNAME, ownChip, ownWhy, ownTable, ownPhotos, ownTeam, whenOf, readSho
 import { festCard, fillPals, isFest, festOn, palOf, celebrate, celebrating, stopFest, friend } from './fest.js';
 import { fw } from './fest-words.js';
 import { ring, sound, play } from './chime.js';
+import { callName } from './voice.js';
 import { dress, enter, sideways, swipeTip, reveal, tabs, setPlace, hint, flip, swipe, picking, pressing, pager, PAGE, setWords, cheer, talkOff } from './kit.js';
 
 export const me = { feed: null, notices: [], policy: null, replies: [], tickets: [], desk: null, ids: null, send: null, call: null, proof: null, preview: false, live: true };
@@ -186,7 +187,7 @@ const tried = a => { const x = a.tried, v = a.about((me.update || {}).have); ret
 /* ---------- the New Year gift ---------- */
 // The newest celebration for this person that is still shown. It is a card on the first screen, and opens by itself, see stage.
 const gift = () => messages().find(x => festOn(x, today()));
-const firstName = () => (me.feed.name || '').split(' ')[0];
+const firstName = () => callName(me.feed.name);
 async function openGift(id) {
   // me.sexed: the answer of the service about who the person is, on its way. Without it the person is asked who celebrates with them.
   if (me.sexed && !palOf(me.sex)) await Promise.race([me.sexed, new Promise(r => setTimeout(r, 1800))]);

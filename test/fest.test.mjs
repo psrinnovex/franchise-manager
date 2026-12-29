@@ -24,6 +24,11 @@ ok('no clock for a bonus of the owner alone, nor a pay day of the night for slot
 // ---- a message that somebody made by hand
 const M = (rows, y = 2027) => ({ id: 'x', fest: { k: 'ny', y, until: '2027-01-12', rows } });
 ok('only known rows and a real year make a gift', [M([{ w: 'nt', a: 200 }]), M([{ w: '', t: '<b>x</b>', a: 5 }]), M([{ w: '<img src=x>', a: 5 }]), M([{ w: 'nt', a: '5' }]), M([null]), M([{ w: 'all', a: 5 }], '<b>'), M('x'), {}, null].map(isFest), [true, true, false, false, false, false, false, false, false]);
+// ---- the voice
+const { beats, callName, pick } = await import('../app/js/voice.js'), shut = x => beats(x).list.filter(b => b.s[0] === 0).length;
+ok('people are called by their own name', ['Putha Sri Hari Reddy', 'S NAVEEN RAO', 'NAVEEN KUMAR R', 'KUNCHALA VARA PRASAD', 'SUSHIL KUMAR SINGH', 'Katika Bibi Fathima', 'Shaik Irfan', 'Ravi Kumar', 'Asha', ' ', undefined].map(callName), ['Sri', 'Naveen', 'Naveen', 'Vara', 'Sushil', 'Fathima', 'Irfan', 'Ravi', 'Asha', '', '']);
+ok('the lips close for m, b and p, in every script', ['mama', 'papa', 'मामा', 'మామ', 'ಮಾಮಾ', 'lala', 'लाला'].map(shut), [2, 2, 2, 2, 2, 0, 0]); ok('every line gives the mouth something to do', lines.flatMap(([k, w]) => w.map((x, l) => [k, l, beats(x)])).filter(([, , q]) => q.list.length < 2 || !q.list.some(b => b.s[0] > 0.25) || !q.list.every(b => b.len > 0)).map(x => x.slice(0, 2)), []);
+const V = [{ lang: 'en_IN', name: 'far', localService: false }, { lang: 'en-IN', name: 'Heera', localService: true }, { lang: 'en-IN', name: 'Ravi', localService: true }, { lang: 'hi-IN', name: 'far Hindi', localService: false }]; ok('a voice of the phone itself, a man for him and a woman for her, and never one from far away', [pick(V, 0, 'boy').name, pick(V, 0, 'girl').name, pick(V, 1, 'girl'), pick([], 0, 'boy')], ['Ravi', 'Heera', false, null]);
 // ---- the sound
 const at = (h, m = 0) => S.quietNow(true, new Date(2026, 11, 29, h, m)); ok('quiet from 10 at night to 7', [at(21, 59), at(22), at(3), at(6, 59), at(7)], [false, true, true, true, false]); ok('only for who wants it', S.quietNow(false, new Date(2026, 11, 29, 23)), false);
 ok('without a screen nothing rings, so the phone does', [S.canRing(), S.ring('a')], [false, false]);

@@ -37,7 +37,7 @@ export const byHand = change => { prev = H[kind].name(); i++; change(); put('rep
 
 addEventListener('popstate', () => {
   const s = st(); if (busy) return done(); if (!kind) return;
-  const D = [...document.querySelectorAll('dialog[open]')].pop(); if (D && s && (s.g || s.i < i)) { D.close(); return move(i - (s.g ? -1 : s.i)); }
+  const D = [...document.querySelectorAll('dialog[open]')].pop(); if (D && s && (s.g || s.i < i)) { if (!D.back || !D.back()) D.close(); return move(i - (s.g ? -1 : s.i)); }   // back: closes only what is on top inside it
   if (!s) return; if (s.g) { tell(); clearTimeout(edge); edge = setTimeout(() => { edge = 0; move(1); }, 2200); return; }
   if (s.u !== who) { i = 0; base = -1; prev = ''; return put('replaceState', mk()); }
   if (s.k !== kind && s.i > i) return move(i - s.i);

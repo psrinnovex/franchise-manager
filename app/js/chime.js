@@ -24,22 +24,35 @@ const SOUNDS = {
   shake: (c, o, t) => { for (let i = 0; i < 4; i++) noise(c, o, t + i * 0.075, 0.07, 0.95, 1900 + i * 220, 2600, 2); },
   pop: (c, o, t) => { tone(c, o, 190, t, 0.17, 0.7, 'sine', 760); noise(c, o, t, 0.28, 0.45, 2600, 700, 0.8); SOUNDS.fest(c, o, t + 0.13); },
   boom: (c, o, t) => { tone(c, o, 130, t, 0.35, 0.3, 'sine', 44); noise(c, o, t + 0.02, 0.6, 0.13, 3200, 900, 0.6); },
+  // Fireworks: a rocket goes up, a big one far away, and a string of crackers on the road.
+  rise: (c, o, t) => { tone(c, o, 620, t, 0.6, 0.09, 'sine', 1900); noise(c, o, t, 0.6, 0.05, 1800, 5200, 1.500); },
+  bang: (c, o, t) => { tone(c, o, 95, t, 0.6, 0.6, 'sine', 32); noise(c, o, t, 0.9, 0.3, 1500, 260, 0.5); for (let i = 0; i < 9; i++) noise(c, o, t + 0.28 + Math.random() * 0.7, 0.03, 0.14, 5200, 7600, 1); },
+  string: (c, o, t) => { for (let i = 0; i < 15; i++) noise(c, o, t + i * 0.085 + Math.random() * 0.03, 0.055, 0.4 + Math.random() * 0.3, 2400, 900, 0.7); },
+  // The poster: the letters shine, and the genie comes out of them.
+  magic: (c, o, t) => { [G5, A5, C6, D6, E6, G6, A5 * 2, C7].forEach((f, i) => bell(c, o, f, t + i * 0.07, 0.5, 0.22)); noise(c, o, t + 0.2, 0.9, 0.07, 6000, 9500, 0.8); },
+  genie: (c, o, t) => { noise(c, o, t, 1, 0.4, 260, 2600, 0.9); tone(c, o, 110, t, 1, 0.3, 'triangle', 440); [E6 / 2, G6 / 2, C7 / 2].forEach((f, i) => bell(c, o, f, t + 0.55 + i * 0.09, 0.8, 0.2)); },
   coin: (c, o, t) => { bell(c, o, A5, t, 0.16, 0.3); bell(c, o, D6 * 1.5, t + 0.07, 0.42, 0.28); },
   girl: (c, o, t) => { [E6, G6, C7].forEach((f, i) => tone(c, o, f * 0.94, t + i * 0.085, 0.11, 0.26, 'sine', f)); },
   boy: (c, o, t) => { tone(c, o, 150, t, 0.13, 0.5, 'triangle', 235); tone(c, o, 205, t + 0.13, 0.2, 0.5, 'triangle', 140); },
   dizzy: (c, o, t) => { for (let i = 0; i < 5; i++) tone(c, o, 620 - i * 60, t + i * 0.14, 0.16, 0.24, 'sine', 450 - i * 40); },
   tap: (c, o, t) => tone(c, o, 640, t, 0.07, 0.2, 'sine', 900),
 };
-const LEN = { alert: 1.7, hot: 1.4, fest: 3, pop: 3.2 };
+const LEN = { alert: 1.7, hot: 1.4, fest: 3, pop: 3.2, bang: 1.4, string: 1.5 };
 export const draw = (c, to, name, t = 0) => SOUNDS[name](c, to, t);
 
 /* ---------- playing them ---------- */
 const start = () => { if (!AC) return null; if (!ctx) { ctx = new AC(); const k = ctx.createDynamicsCompressor(); out = ctx.createGain(); out.gain.value = 0.9; out.connect(k).connect(ctx.destination); } return ctx; };
 export const sound = { get on() { return get(); }, set(on) { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch {} } };
-// Plays a sound, also a small one of the characters. `always` is for the button that lets someone hear it.
-export async function play(name, always) {
+// Plays a sound, also a small one of the characters. `always` is for the button that lets someone hear it, `vol` makes it softer.
+export async function play(name, always, vol) {
   if (!SOUNDS[name] || (!always && (!get() || !ready())) || document.hidden) return false;
-  try { const c = start(); if (!c) return false; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return false; draw(c, out, name, c.currentTime + 0.02); clearTimeout(rest); rest = setTimeout(() => ctx && ctx.suspend().catch(() => {}), ((LEN[name] || 1) + 1.5) * 1000); return true; } catch (e) { console.warn('sound', e); return false; }
+  try { const c = start(); if (!c) return false; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return false; let to = out; if (vol) { to = c.createGain(); to.gain.value = vol; to.connect(out); } draw(c, to, name, c.currentTime + 0.02); clearTimeout(rest); rest = setTimeout(() => ctx && ctx.suspend().catch(() => {}), ((LEN[name] || 1) + 1.5) * 1000); return true; } catch (e) { console.warn('sound', e); return false; }
+}
+// The babble of a character, when the phone has no voice for the language: one short sound for each open mouth. Gives back how to stop it, or nothing when it cannot sound.
+export async function chatter(kind, L) {
+  if (!get() || !ready() || document.hidden) return null;
+  try { const c = start(); if (!c) return null; if (c.state !== 'running') await Promise.race([c.resume(), new Promise(r => setTimeout(r, 400))]); if (c.state !== 'running') return null; const g = c.createGain(), f = c.createBiquadFilter(), t0 = c.currentTime + 0.03, hi = kind === 'girl' ? 430 : 135; g.gain.value = 0.55; f.type = 'lowpass'; f.frequency.value = kind === 'girl' ? 3200 : 1500; f.connect(g).connect(out);
+    L.forEach((b, i) => { const p = hi * (1 + 0.16 * Math.sin(i * 1.7) + (i % 5 === 0 ? 0.12 : 0)) * (b.v[1] > 14 ? 1.12 : 1); tone(c, f, p, t0 + b.t, b.len + 0.03, 0.4, kind === 'girl' ? 'triangle' : 'sawtooth', p * (i % 3 ? 1.08 : 0.92)); }); clearTimeout(rest); const end = L.length ? L[L.length - 1].t + 1 : 1; rest = setTimeout(() => ctx && ctx.suspend().catch(() => {}), (end + 2.5) * 1000); return () => { try { g.disconnect(); } catch {} }; } catch (e) { console.warn('sound', e); return null; }
 }
 export const ready = () => !!AC && (touched || !!(navigator.userActivation && navigator.userActivation.hasBeenActive));
 // Can this page ring now? The helper in the background asks this, and lets the phone ring when the answer is no.
