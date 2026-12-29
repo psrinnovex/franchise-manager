@@ -17,12 +17,12 @@ bads('no letters of a wrong language', w => w.slice(1).some((x, i) => LETTERS.so
 
 // ---- English, until the words are there
 S.speak(1, []); ok('English while the words are on their way', [S.haveWords(), S.langNow(), S.say('Salary')], [false, 0, 'Salary']); ok('they come', [await S.words(), S.haveWords()], [true, true]);
-const NAMES = new Set(['BLR-DNKN', 'Ravi Kumar', 'Ravi', 'K. Ravi', 'Asha', 'Sale Kumar']), all = t => [1, 2, 3].map(l => { S.speak(l, NAMES); return S.say(t); }), each = (t, x, f) => { const r = all(x); ok(t, r.map((y, i) => f(y, i) || y), [true, true, true]); };
+const NAMES = new Set(['BLR-TEST', 'Ravi Kumar', 'Ravi', 'K. Ravi', 'Asha', 'Sale Kumar']), all = t => [1, 2, 3].map(l => { S.speak(l, NAMES); return S.say(t); }), each = (t, x, f) => { const r = all(x); ok(t, r.map((y, i) => f(y, i) || y), [true, true, true]); };
 
 // ---- numbers, dates and names
-each('an amount stays to the rupee', 'About ₹4,83,678 a month', (y, i) => y.includes('₹4,83,678') && LETTERS[i].test(y)); ok('only an amount or a code', all('₹4,83,678')[0] + all('FR_1203')[1] + all('BLR-DNKN')[2], '₹4,83,678FR_1203BLR-DNKN');
+each('an amount stays to the rupee', 'About ₹4,83,678 a month', (y, i) => y.includes('₹4,83,678') && LETTERS[i].test(y)); ok('only an amount or a code', all('₹4,83,678')[0] + all('FR_1203')[1] + all('BLR-TEST')[2], '₹4,83,678FR_1203BLR-TEST');
 ok('a date in words', all('6 Feb 2027').map(x => /^6 \S+ 2027$/.test(x) && !/Feb/.test(x)), [true, true, true]); ok('January is not the word for people', [all('6 Jan')[1], all('6 Jan')[2]], ['6 ಜನವರಿ', '6 జనవరి']);
-ok('a name in a sentence stays, and the next sentence is its own', all('Asha added K. Ravi. BLR-DNKN.').map(x => /Asha/.test(x) && /K\. Ravi/.test(x) && /BLR-DNKN[.।]$/.test(x) && !/added/.test(x)), [true, true, true]);
+ok('a name in a sentence stays, and the next sentence is its own', all('Asha added K. Ravi. BLR-TEST.').map(x => /Asha/.test(x) && /K\. Ravi/.test(x) && /BLR-TEST[.।]$/.test(x) && !/added/.test(x)), [true, true, true]);
 ok('a person called like a word of the app keeps the name', all('Sale Kumar'), ['Sale Kumar', 'Sale Kumar', 'Sale Kumar']); ok('one person, not one people', [all('Sent to 1 person')[0], all('Sent to 1 person')[2]], ['1 व्यक्ति को भेजा', '1 వ్యక్తికి పంపారు']);
 ok('days of the week by their letters, nothing in English', [0, 1, 2, 3].map(l => { S.speak(l, NAMES); return S.dayLetter(new Date(2026, 11, 28)).length > 0; }), [false, true, true, true]);
 
