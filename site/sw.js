@@ -33,7 +33,7 @@ const take = L => alone(async () => {
   for (const from of [L.from, ...(await sites()).filter(x => x !== L.from)]) try { await each(await missing(L.must), 8, ([p, h]) => bring(from, p, h)); if (!old || L.at > old.at) await keep('now', new Response(L.t)); return true; } catch (e) { console.warn(from, e); }
   return false;
 });
-const newest = async G => { for (const L of [...G].sort((a, b) => b.at - a.at)) if (await take(L)) return; };
+const newest = async G => { for (const L of [...G].sort((a, b) => b.at - a.at || (b.from === SPARE) - (a.from === SPARE))) if (await take(L)) return; };
 // Asks the websites at the same time. After the first answer the other has one second more; if it comes later and is newer, the phone takes it in the background. soon: when the app can open. all: when everything is done.
 let busy = null; function update() {
   if (busy) return busy; let soon; const G = [];
