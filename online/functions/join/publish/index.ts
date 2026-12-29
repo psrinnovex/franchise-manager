@@ -114,7 +114,7 @@ async function selfPhotos(admin, C, m, boss, b) {
     if (!owner && who !== m.staff_id && !boss && me.team !== 'si') return { error: 'shift' }; const L = ((((await one('days', `${store}_${date}`)) || {}).own || {})[who] || {}).f || []; if (!L.length) return { ok: true, files: [] };
     const { data, error } = await box.createSignedUrls(L.map(x => x.p), 900); if (error) { console.error('look', error.message); return { error: 'busy' }; } const by = who === m.staff_id ? me.name : ((await one('staff', who)) || {}).name || ''; return { ok: true, files: L.map((x, i) => ({ ...x, by, url: data[i] && data[i].signedUrl })) };
   }
-  if (owner || who !== m.staff_id || !C.RANKED.includes(me.team) || !C.reportDays(today).includes(date)) return { error: 'shift' }; const dir = ownDir(store, date);
+  if (owner || who !== m.staff_id || !C.SCORED.includes(me.team) || !C.reportDays(today).includes(date)) return { error: 'shift' }; const dir = ownDir(store, date);
   if (b.do === 'put-url') {
     const ext = KINDS[b.type]; if (!['jpg', 'png', 'webp'].includes(ext) || !(b.size > 0) || b.size > 10485760) return { error: 'file' }; const { data: F, error: e } = await box.list(dir, { search: `${who}.`, limit: 100 }); if (e) { console.error('put-url', e.message); return { error: 'busy' }; } if ((F || []).filter(x => x.name.startsWith(`${who}.`)).length >= 12) return { error: 'many' };
     const path = `${dir}/${who}.${Date.now().toString(36)}${pick(6, 'abcdefghijkmnpqrstuvwxyz23456789')}.${ext}`, { data, error } = await box.createSignedUploadUrl(path); if (error) { console.error('put-url', error.message); return { error: 'busy' }; } return { ok: true, path, token: data.token };
