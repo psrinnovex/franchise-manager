@@ -1,7 +1,7 @@
 // Reports and downloads: every file the app can make, as clean Excel sheets or PDF pages.
 import * as C from './core.js';
 import { whereIs } from './place.js';
-import { box, needMonth, allDays } from './data.js';
+import { box, needMonth, hasMonth, allDays } from './data.js';
 import { V, A, ui, esc, inr, n0, day, ic, stores, scope, oneStore, empty, open, close, confirm, render, toast, today, profitOf, monthSelect, payMonthSelect, salName, spanText, spanned, spanOf, payMonthOn, monthFor, SUP, monthName, plural, opt, fileName, download } from './ui.js';
 import { LETTER_DEFAULTS } from './letter.js';
 import { TYPE } from './chat.js';
@@ -225,9 +225,11 @@ const short = v => inr(v), P$ = {
   },
 };
 let busy = false;
+// A file is made only when every day of its month is here. Else its amounts would be too small, and nobody would see it.
+async function wholeMonth(m) { await needMonth(m); for (let i = 0; i < 300 && hasMonth(m) === false; i++) await new Promise(r => setTimeout(r, 100)); if (hasMonth(m) !== true) throw { say: 'The days of this month did not load. Check your internet and try again.' }; }
 export async function make(kind, how, name, arg, month) {
   while (busy) await new Promise(r => setTimeout(r, 60)); busy = true; now1 = { m: month || (SALARY.includes(kind) ? ui.sal : ui.month), pay: SALARY.includes(kind) }; if (kind === 'support') now1.m = monthFor(now1.m, SUP); toast('Making the file');
-  try { if (!NOMONTH.includes(kind)) await needMonth(now1.m); const data = how === 'pdf' ? await P$[kind](arg) : await (await import('./sheet.js')).workbook(await F[kind](arg)); await download(fileName(name || NAME[kind], whole(), NOMONTH.includes(kind) ? '' : mon()) + (how === 'pdf' ? '.pdf' : '.xlsx'), data); }
+  try { if (!NOMONTH.includes(kind)) await wholeMonth(now1.m); const data = how === 'pdf' ? await P$[kind](arg) : await (await import('./sheet.js')).workbook(await F[kind](arg)); await download(fileName(name || NAME[kind], whole(), NOMONTH.includes(kind) ? '' : mon()) + (how === 'pdf' ? '.pdf' : '.xlsx'), data); }
   catch (e) { console.warn(e); toast(e && e.say ? e.say : navigator.onLine === false ? 'No internet. Check it and try again.' : 'The file could not be made. Try again.', true); } finally { busy = false; now1 = null; }
 }
 A.file = el => { const k = el.dataset.k, go = () => make(k, el.dataset.h || 'xlsx', '', undefined, el.dataset.m); if (['salary', 'details', 'bank'].includes(k)) confirm('This file holds bank details. Save it only on your own phone or computer, and do not post it in a WhatsApp group.', 'Make the file', go); else go(); };

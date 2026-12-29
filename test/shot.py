@@ -24,6 +24,9 @@ def page(b,w=390,h=844,dark=False,init=None):
 # Opens one person from the staff list. The list shows 25 at a time, so it searches the name first.
 def find(p,i):
     n=p.evaluate("async i=>{const m=await import('./js/data.js');return m.box.D.staff.find(s=>s.id===i).name}",i); p.wait_for_selector('#pfind'); p.fill('#pfind',n); p.wait_for_timeout(450); p.click(f'[data-do=person][data-id="{i}"]')
+# Opens a box that stands closed under its name, such as pids: PAN, Aadhaar and bank, pjoin: Joining, ppapers: Papers.
+def unfold(p,k):
+    if not p.locator(f'#view details[data-k={k}][open]').count(): p.click(f'#view details[data-k={k}] > summary'); p.wait_for_timeout(450)
 # After signing in on the owner's page. A store manager is sent to the Staff app, signs in there with the same words and opens the store from the own home.
 def inside(p):
     def first(*Q):   # whichever of them can be seen first

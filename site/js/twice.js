@@ -1,4 +1,5 @@
 // One person who is in the app twice: asked about when someone is added, and the wrong one can be deleted.
+import { fold } from './plain.js';
 import * as C from './core.js';
 import { box, dropPerson } from './data.js';
 import { V, A, ui, esc, inr, ic, open, form, close, toast, plural, monthName, day } from './ui.js';
@@ -19,7 +20,7 @@ export function twinNote(s) {
   if (!box.admin || box.view || s.active === false) return ''; const hit = C.twices(box.D, s.storeId).find(x => x[0].id === s.id || x[1].id === s.id); if (!hit) return ''; const [a, b, w] = hit, o = a.id === s.id ? b : a, id = esc(s.id);
   return `<div class="note lack"><b>${w === 'phone' ? `${esc(o.name)} has the same mobile number.` : `${esc(o.name)} looks like the same person: ${C.SAME[w]}.`}</b> ${w === 'phone' ? 'One of the two may be wrong.' : 'If one was added by mistake, delete that one.'}<div class="acts"><button class="btn" data-do="person" data-id="${esc(o.id)}">Open ${esc(o.name)}</button>${w === 'phone' ? `<button class="btn" data-do="phoneform" data-id="${id}">Change the number</button>` : `<button class="btn line" data-do="delperson" data-id="${id}">Delete this one</button>`}</div></div>`;
 }
-export const dropRow = s => (!box.admin || box.view ? '' : `<section class="sec"><h2>Added by mistake?</h2><div class="list"><div class="row"><span><b>Delete ${esc(s.name)}</b><br><span class="mut sm">For someone who was added twice or by mistake. If they worked here and left, use Leaving</span></span><button class="btn bad" data-do="delperson" data-id="${esc(s.id)}">Delete</button></div></div></section>`);
+export const dropRow = s => (!box.admin || box.view ? '' : fold('pdrop', 'Added by mistake?', `<p>For someone who was added twice or by mistake. If they worked here and left, use Leaving.</p><div class="acts"><button class="btn bad" data-do="delperson" data-id="${esc(s.id)}">Delete ${esc(s.name)}</button></div>`));
 
 /* ---------- deleting ---------- */
 const WHY = {

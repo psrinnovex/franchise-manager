@@ -122,7 +122,7 @@ table:not(.cal):not(.ctab) tr:last-child td{border-bottom:0}.list table:not(.cal
 .flip{perspective:900px;cursor:pointer}.fli{display:grid;transform-style:preserve-3d;transition:transform .55s var(--ease);height:100%}.flip.on .fli{transform:rotateY(180deg)}
 .flf,.flb{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--bg);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;position:relative;min-width:0}.flb{transform:rotateY(180deg);background:var(--btn);color:var(--btnink)}
 .flt{position:absolute;right:4px;top:4px;width:40px;height:40px;display:grid;place-items:center;color:var(--mut);border-radius:50%}.flb .flt{color:inherit}.flt svg{width:18px;height:18px;opacity:.75}
-.figs.flips div{border-top:0;padding-top:0}.figs.flips .flf,.figs.flips .flb{padding:13px 14px}.flips{gap:10px}.flips .flip .flf>b,.flips .flip .flb>b{display:block;font-size:31px;line-height:1.05;font-weight:700;font-stretch:84%;padding-right:26px}.flips .flip .flb>b{font-size:21px;font-stretch:92%}.flips .flip span{display:block;font-size:14.5px;line-height:1.3;color:var(--mut);margin-top:4px}.flips .flip .flb span{color:inherit;opacity:.9}
+
 
 /* ---------- swipe cards ---------- */
 .swt{display:flex;gap:12px;align-items:stretch;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:2px 16px 4px;scroll-padding:0 16px}.swt::-webkit-scrollbar{display:none}.swt:focus-visible{outline-offset:-3px}
@@ -145,7 +145,7 @@ summary::after{transition:transform .28s var(--ease)}
 /* ---------- movement ---------- */
 @keyframes pop{from{opacity:0;transform:scale(.86)}}@keyframes in{from{opacity:0;transform:translateX(22px)}}@keyframes inb{from{opacity:0;transform:translateX(-22px)}}@keyframes rise{from{opacity:0;transform:translateY(22px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes growy{from{transform:scaleY(0)}}@keyframes sheet{from{transform:translateY(60px);opacity:0}}@keyframes fade{from{opacity:0}}@keyframes fall{0%{transform:translate(0,-30px) rotate(0);opacity:1}100%{transform:translate(var(--s),104vh) rotate(calc(var(--r) + 540deg));opacity:.9}}@keyframes kl{from{opacity:0;transform:translateX(-26px)}}@keyframes kr{from{opacity:0;transform:translateX(26px)}}@keyframes bob{50%{transform:translateY(-5px)}}
 .enter{animation:in .32s var(--ease)}.enterb{animation:inb .32s var(--ease)}
-.enter .bar i,.enterb .bar i,.enter .mbar i,.enterb .mbar i,.enter .cbar i,.enterb .cbar i,.enter .bin i{transform-origin:0 50%;animation:grow .7s var(--ease) .12s backwards}
+.enter .bar i,.enterb .bar i,.enter .mbar i,.enterb .mbar i,.enter .cbar i,.enterb .cbar i{transform-origin:0 50%;animation:grow .7s var(--ease) .12s backwards}
 .enter .cols i,.enterb .cols i,.enter .mstrip i,.enterb .mstrip i{transform-origin:50% 100%;animation:growy .6s var(--ease) .1s backwards}
 .enter .big,.enterb .big,.enter .mbig strong,.enter .mhero h1{animation:rise .45s var(--ease) .06s backwards}
 .enter .mhero>img{animation:rise .6s var(--ease) .05s backwards}
@@ -161,7 +161,7 @@ body:has(.save) #totop,body:has(.msend) #totop{bottom:calc(152px + env(safe-area
 /* the mark under the open tab slides from one to the next */
 #nav,.mnav{box-shadow:0 -4px 18px rgba(33,8,79,.08);border-top:0}#nav svg,.mnav svg{transition:transform .25s var(--ease)}#nav [aria-current=page] svg,.mnav [aria-current=page] svg{transform:translateY(-1px) scale(1.1)}
 #nav [aria-current=page]::before{display:none}#nav::after,.mnav::after{content:"";position:absolute;top:0;left:0;width:calc(100%/var(--n,5));height:3px;background:linear-gradient(var(--btn),var(--btn)) 50% 0/46% 3px no-repeat;border-radius:0 0 3px 3px;transform:translateX(calc(100%*var(--i,0)));transition:transform .34s var(--ease)}
-@media(min-width:940px){#nav::after{display:none}#nav [aria-current=page]::before{display:block}#totop{bottom:28px}dialog{margin:auto!important;border-radius:22px!important}.swt{margin:0;padding-inline:2px;scroll-padding:0 2px}.swi{flex-basis:min(420px,46%)}.fit .swi{flex-basis:100%}.swn{margin-inline:0;padding-inline:0}.swn button{flex:none}.flips{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(min-width:940px){#nav::after{display:none}#nav [aria-current=page]::before{display:block}#totop{bottom:28px}dialog{margin:auto!important;border-radius:22px!important}.swt{margin:0;padding-inline:2px;scroll-padding:0 2px}.swi{flex-basis:min(420px,46%)}.fit .swi{flex-basis:100%}.swn{margin-inline:0;padding-inline:0}.swn button{flex:none}}
 @media(min-width:620px){#kp{margin:auto;border-radius:24px}}
 
 /* forms with shifts and headings */
@@ -357,7 +357,7 @@ textarea.read,select.read{border-color:#e6b400!important;box-shadow:0 0 0 2px rg
 /* the bars that stand on the bottom menu */
 :root{--nav:62px}@media(max-width:939px){#nav button{min-height:var(--nav);align-content:center}.save{bottom:calc(var(--nav) + env(safe-area-inset-bottom))}}.mnav button{min-height:var(--nav);align-content:center}body.staff :is(.chf,.rssave){bottom:calc(var(--nav) + env(safe-area-inset-bottom))}
 /* small things that stood too close, too far or uneven */
-.nb{white-space:nowrap}.flips{grid-auto-rows:1fr}.row .eye{margin-block:-10px}.sec+.acts{margin-top:24px}
+.nb{white-space:nowrap}.row .eye{margin-block:-10px}.sec+.acts{margin-top:24px}
 #me .mtabx table{margin:0!important;width:100%!important}.mcard .mtabx{padding:0;box-shadow:none;border-radius:0}#me .mtabx :is(td,th):first-child{padding-left:0}#me .mtabx :is(td,th):last-child{padding-right:0}#me .msub+section>:first-child{margin-top:0!important}
 /* The store manager's work of today, and what a manager does. */
 .duty{margin:0 0 22px}.duty .list{margin-top:10px}.duty .list>button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;line-height:1.3}.duty .list b{font-size:18px}.duty .ok b{font-weight:600}.duty .list>button>svg{width:22px;height:22px;opacity:.5}
@@ -402,6 +402,39 @@ textarea.read,select.read{border-color:#e6b400!important;box-shadow:0 0 0 2px rg
 .srv{display:block;margin-top:9px}.srv .bar{display:block;height:7px;border-radius:4px;margin:0 0 4px;overflow:hidden}.srv small{color:var(--mut)}
 .gcal{margin-top:12px}.gcd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.gcd :is(span,button){display:grid;justify-items:center;align-content:center;gap:2px;min-height:48px;border-radius:10px;background:var(--panel);text-align:center}.gcd small{font-size:12.5px;line-height:1;color:var(--mut);white-space:nowrap}.gcd b{font-size:15.5px;line-height:1.1}
 .gcd span{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut)}.gcd .P{background:color-mix(in srgb,var(--good) 20%,var(--bg))}.gcd .H{background:color-mix(in srgb,var(--watch) 26%,var(--bg))}.gcd :is(.A,.U){background:color-mix(in srgb,var(--fix) 20%,var(--bg))}.gcd .NR{background:var(--note);color:var(--noteink);transition:transform .12s var(--ease)}.gcd .NR small{color:inherit}.gcd .NR:active{transform:scale(.9)}
-@media(prefers-reduced-motion:reduce){:is(.sumc,.gp)::details-content{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(.sumc,.gp,.fld)::details-content{transition:none}}
 @media(max-width:379px){.gtl button{grid-template-columns:36px minmax(0,1fr);gap:11px;padding-inline:10px 8px}.gtl .ic1{width:36px;height:36px}.gtl .ic1 i{right:-5px}.sumc .ends b{font-size:23px}}
 @media(min-width:620px){.gtl{max-width:560px}.gtl.one{max-width:275px}.sumc{max-width:560px}.gcal{max-width:460px}}
+
+/* ---------- money, in plain steps: one amount, one short sum, and the rest closed (plain.js) ---------- */
+.mny{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}.mny>*{margin:0!important;min-width:0}.mny>.mh2{margin:14px 0 -4px!important}.mny+.mny{margin-top:0!important;padding-top:14px}
+.mh2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:22px}.mh2 .r{font-size:19px;white-space:nowrap}
+.mhead>p:first-child{font-size:17px;line-height:1.3;color:var(--mut)}.mhead>b{display:block;margin-top:2px;font-size:clamp(40px,12vw,58px);line-height:1.05;font-weight:700;font-stretch:80%;letter-spacing:-.015em;white-space:nowrap}.mhead .say{margin-top:6px;font-size:17px;line-height:1.4;max-width:56ch}
+.mpick{display:grid;gap:12px;max-width:420px}.mpick .f{margin:0!important}
+.sbox{padding:4px 16px!important;max-width:640px}.sbox .sl{display:block;width:100%;border:0;border-top:1px solid var(--line);text-align:left;color:var(--ink)}.sbox .sl:first-child{border-top:0}
+.sbox div.sl,.sbox button.sl,.sbox .sl>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 20px;gap:0 10px;align-items:center;min-height:62px;padding:10px 0;font-size:18px;line-height:1.25;font-weight:600;color:var(--ink)}.sbox details.sl{padding:0}.sbox .sl>summary::after{display:none}.sbox .sl svg{width:18px;height:18px;color:var(--btn);justify-self:end;transition:transform .28s var(--ease)}.sbox details[open]>summary svg{transform:rotate(180deg)}
+.sbox .sl small{display:block;margin-top:2px;font-size:15px;line-height:1.3;font-weight:400;color:var(--mut)}.sbox .sl small b{font-weight:600}.sbox .sv{text-align:right;white-space:nowrap}.sbox .sv b{font-size:19px;font-weight:700}
+.sbox .tot{font-weight:700!important;border-top:2px solid var(--ink)!important}.sbox .tot>b{font-size:27px;line-height:1.1;font-stretch:88%;white-space:nowrap;grid-column:2/4;padding-right:0}
+.sbox:not(:has(svg)) .sl{grid-template-columns:minmax(0,1fr) auto}.sbox:not(:has(svg)) .tot>b{grid-column:auto}
+.sin{padding:0 0 14px}.sin>p,.fin1>p{font-size:16px;line-height:1.45;color:var(--mut);padding:8px 0 0}.sin .acts,.fin1 .acts{margin-top:14px}
+.sr{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;font-size:16.5px;line-height:1.3}.sr+.sr{border-top:1px solid var(--line)}.sr>span:last-child{white-space:nowrap;text-align:right}.sr small{display:block;font-size:14.5px;color:var(--mut)}.sin .sr{padding-left:12px;border:0;border-left:3px solid var(--line)}
+.folds{display:grid;gap:10px}.fld{margin:0!important}.mny .fld,.mny .find,.mny>.mh2{max-width:640px}.fld>summary>span{display:block;padding:4px 0}.fld>summary small{display:block;font-size:15px;line-height:1.3;font-weight:400;color:var(--mut)}.fin1{padding:0 0 16px}.fin1>p:first-child{padding-top:0}.fin1>.list{border-top:0}
+.mny .list,.mny>.card{max-width:640px}.mhow{line-height:1.4}.mny .note{max-width:640px}.mny .gtl,.mny .sumc{max-width:640px}
+.plist>details,.plist>details[open]{padding:0!important}.plist>details[open]{padding-bottom:16px!important}.plist details>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:start;min-height:60px;padding:11px 0;color:var(--ink);font-weight:400}.plist details>summary::after{display:none}.plist .pl>b{display:block;font-size:18px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}.plist small{display:block;font-size:15px;line-height:1.35;color:var(--mut)}.plist small.good,.plist .good small{color:var(--good)}.plist small.watch{color:var(--watch)}.plist small.fix{color:var(--fix)}.plist small b{color:inherit;font-weight:600}.plist .pr{text-align:right;white-space:nowrap}.plist .pr>b{font-size:19px;line-height:1.25}
+.paidc>.row{align-items:baseline}.paidc>.row>b{font-size:20px}.paidc .bar{margin-top:10px}.paidc>p{margin-top:8px}
+.stp .row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0}.stp .row+.row,.stp .note+.row{border-top:1px solid var(--line)}.stp .ic1{width:38px;height:38px;border-radius:12px}.stp .ic1 svg{width:20px;height:20px}.stp small{display:block;font-size:15px;line-height:1.3;color:var(--mut)}.stp .btn{min-height:44px;padding-inline:14px}.stp{padding-block:2px!important}
+.mny .btn:not(.main,.line,.bad){background:var(--panel)}
+@media(max-width:379px){.sbox .sv b{font-size:17.5px}.sbox div.sl,.sbox button.sl,.sbox .sl>summary{font-size:17px;gap:0 7px}.stp .row{grid-template-columns:minmax(0,1fr) auto}.stp .ic1{display:none}}
+.look1>.mny{margin-top:18px}.look1 .lsec>.sbox{margin-top:10px}.mlist .row{align-items:center}.mlist .row>svg{margin:0}
+/* Today and one store: the same steps down the page */
+.tdy{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start}.tdy>*{margin:0!important;min-width:0}.tdy>.mh2{margin-top:16px!important}.tdy>.mh2:first-child{margin-top:0!important}.tdy .mh2 .link{font-size:16px;min-height:0;padding:0;margin:0}.tdy .tdl p{font-size:16px;line-height:1.4;color:var(--mut)}
+.week7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.wd{display:grid;justify-items:center;gap:5px;padding:4px 0;color:#e3d6fb;font-size:14px;line-height:1.2;text-align:center}.wd i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;font:700 20px/1 var(--f);color:#170f22;background:rgba(255,255,255,.12)}.wd i svg{width:20px;height:20px;stroke-width:3}.wd.good i{background:#7af0b4}.wd.watch i{background:#ffd21e}.wd.fix i{background:#ff7452}.wd.none i{background:none;border:2px dashed #ff9d85;color:#ffc2b3}.wd.wait i{background:none;border:2px solid rgba(255,255,255,.28)}
+.fgt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fg{display:grid;align-content:start;gap:3px;padding:13px 14px;border-radius:var(--r);background:var(--bg);box-shadow:var(--sh);min-width:0}.fg>span{font-size:15px;line-height:1.25;color:var(--mut)}.fg>b{font-size:29px;line-height:1.1;font-weight:700;font-stretch:88%;overflow-wrap:anywhere}.fg>small{display:flex;align-items:center;gap:4px;font-size:14.5px;line-height:1.3;font-weight:600}.fg>small svg{width:15px;height:15px;flex:none;stroke-width:2.8}.fg>small.mut{font-weight:400}
+@media(min-width:620px){.tdy .fgt{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:939px){.two>.tdy+.tdy{margin-top:28px}}@media(min-width:940px){.two>.tdy:not(.sec){padding-top:26px}.two .people{grid-template-columns:minmax(0,1fr)}}
+/* the staff pages: one line for the numbers of a person, and folds for what is needed only now and then */
+.rkd .rn{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:0}.rkd .rn>span{display:flex;align-items:baseline;gap:6px;padding:0;background:none}.rkd .rn small{font-size:15px}.rkd .rn b{font-size:16px}
+.people .lgs.pend{padding:0;background:none;font-weight:500;margin-top:3px}
+.folds{display:grid;gap:10px;margin-top:22px}.folds+.folds,.folds+.lsec{margin-top:10px}.fin1>.cwrap,.fin1>.list{margin-top:10px}
+.rkd .rn{grid-column:2/-1}
+.look1 .mny .list button.row,.look1 .lsec .list button.row{align-items:center}.look1>.mny.sec{margin-top:18px;padding-top:0}

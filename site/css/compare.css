@@ -69,7 +69,7 @@ label.upb{cursor:pointer}label.upb svg{width:22px;height:22px}#outcard #oread{ma
 @media(min-width:760px){.dnums{grid-template-columns:repeat(4,minmax(0,1fr))}#me .dnums{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .quick:not(.four):has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.quick.four{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:560px){.quick.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .card>.pfrow:first-child{border-top:0;padding-top:0}
-@media(max-width:759px){.figs.flips>:last-child:nth-child(odd){grid-column:1/-1}}
+
 
 /* the two lists of the whole store: a name and its numbers in one line */
 .wr{display:grid;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.wt.n1 .wr{grid-template-columns:minmax(0,1fr) 104px}.wt.n2 .wr{grid-template-columns:minmax(0,1fr) 84px 84px}.wr>b{font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.wr>b small{display:block;font-weight:400;font-size:13.5px;color:var(--mut)}.wr>span{text-align:right;font-weight:600;font-size:17px;padding-right:11px}
