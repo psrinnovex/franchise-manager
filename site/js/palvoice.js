@@ -102,7 +102,7 @@ export async function micOnOpen(ui) {
   const go = async () => {
     const st = await micState();
     if (st === 'granted') return true;
-    if (st === 'denied') { blocked(); return true; }
+    // Ask anyway: Chrome's own answer can be out of date (the phone's permission for the app was just given), and a refused one costs nothing.
     const r = await askMic();
     if (r === 'granted') return true;
     // A phone that wants a touch first (Safari) refuses the same way a blocked one does: only the permission state tells them apart.
