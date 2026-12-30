@@ -118,7 +118,7 @@ ok('nothing is wider than the screen', await p.evaluate(() => document.documentE
   });
   await q.goto(`${URL0}/h.html`); await q.waitForSelector('.mnav'); await q.waitForTimeout(1300);
   const blk = await q.evaluate(() => (document.querySelector('.hero .pls span') || document.querySelector('.mnav') ? (document.querySelector('.hero .pls span') || {}).textContent || '' : ''));
-  ok('a blocked microphone is said in the bubble, and it is not asked again', [/microphone is blocked/i.test(blk), await q.evaluate(() => window.__mic.length)], [true, 0]);
+  ok('a blocked microphone is tried once, then said in the bubble', [/microphone is blocked/i.test(blk), await q.evaluate(() => window.__mic.length)], [true, 1]);
   await c2.close(); }
 
 /* ---- a phone that wants a touch first (Safari): asked again at the first touch, and no "blocked" said ---- */
