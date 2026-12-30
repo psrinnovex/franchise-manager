@@ -13,7 +13,11 @@ export function whichApp(app) {
 export const inShell = () => { try { return sessionStorage.getItem('fm-shell') === '1'; } catch { return false; } };
 // Chrome's own "Install app" from the browser (a WebAPK): the page runs on its own, on Android, and the app never says ?v=.
 // It is not our app and can never use the microphone, so it is told to install the new one.
-export const webApk = app => { try { return /^android-app:\/\/org\.chromium\.webapk\./.test(document.referrer) || (full() && /Android/.test(nav.userAgent) && !get(`fm-shell-${app}`) && !inShell()); } catch { return false; } };
+export const webApk = () => { try {
+  if (/^android-app:\/\/org\.chromium\.webapk\./.test(document.referrer)) return true;
+  // On its own on Android and not opened by our app. The fm-shell note is not used here: our own app writes it on the same site and would hide a WebAPK.
+  return full() && /Android/.test(nav.userAgent) && !inShell() && !/^android-app:\/\/com\.pshrinnovex\./.test(document.referrer);
+} catch { return false; } };
 
 // The first Android app: it opened this page, and it does not say ?v=.
 export const firstShell = app => inShell() && !get(`fm-shell-${app}`);
