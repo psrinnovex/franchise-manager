@@ -11,6 +11,9 @@ try { if ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) 
 /* One pointer listener for every character on the page and one look per frame, so a cheap phone stays smooth with two of them. */
 const watchers = new Set(); let watching = false, pt = null, frame = 0;
 const onPoint = e => { pt = [e.clientX, e.clientY]; if (frame) return; frame = requestAnimationFrame(() => { frame = 0; const p = pt; for (const f of watchers) f(p[0], p[1]); }); };
+// Blinking stops while the app is in the background and starts again when it is back, so no timer runs for a screen nobody sees.
+const resumes = new Set();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const f of resumes) f(); });
 const watch = f => { watchers.add(f); if (watching) return; watching = true; addEventListener('pointermove', onPoint, { passive: true }); addEventListener('pointerdown', onPoint, { passive: true }); };
 const unwatch = f => { watchers.delete(f); if (watchers.size || !watching) return; watching = false; removeEventListener('pointermove', onPoint); removeEventListener('pointerdown', onPoint); };
 
@@ -117,8 +120,9 @@ export function bring(place, kind, { rest = 'idle', eyes = true } = {}) {
   // Walks on the spot, looking to where they go: 1 to the right, -1 to the left, 0 stands still.
   // speed: how fast it goes over the ground, so the steps keep pace with it and the feet do not slide.
   me.walk = (dir, speed = 28) => { svg.classList.toggle('walking', !!dir); if (dir) { svg.style.setProperty('--step', `${(0.34 * 28 / Math.max(10, speed)).toFixed(3)}s`); svg.style.setProperty('--ex', `${dir * 5}px`); svg.style.setProperty('--ey', '0px'); svg.style.setProperty('--tilt', `${dir * 4}deg`); svg.style.setProperty('--dir', dir); } else { svg.style.setProperty('--ex', '0px'); svg.style.setProperty('--tilt', '0deg'); } };
-  const see = (x, y) => { if (!svg.classList.contains('walking')) me.look(x, y); }, shut = () => { if (over) return; if (!calm() && !document.hidden) { svg.classList.add('blink'); setTimeout(() => svg.classList.remove('blink'), 150); } blink = setTimeout(shut, 1800 + Math.random() * 3600); };
-  if (eyes) watch(see);
-  me.stop = () => { over = true; clearTimeout(end); clearTimeout(blink); clearInterval(fly); if (eyes) unwatch(see); };
+  const see = (x, y) => { if (!svg.classList.contains('walking')) me.look(x, y); }, shut = () => { if (over) return; if (document.hidden) return; if (!calm()) { svg.classList.add('blink'); setTimeout(() => svg.classList.remove('blink'), 150); } blink = setTimeout(shut, 1800 + Math.random() * 3600); };
+  const resume = () => { if (over) return; clearTimeout(blink); blink = setTimeout(shut, 700 + Math.random() * 1800); };
+  if (eyes) watch(see); resumes.add(resume);
+  me.stop = () => { over = true; clearTimeout(end); clearTimeout(blink); clearInterval(fly); resumes.delete(resume); if (eyes) unwatch(see); };
   wear(still); blink = setTimeout(shut, 1500); return me;
 }

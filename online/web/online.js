@@ -9,6 +9,7 @@ import * as nav from './nav.js';
 import { phoneAlerts, whichApp, inShell } from './alerts.js';
 import { readGo } from './alert-go.js';
 import { appUpdate } from './update.js';
+import { makeQueue } from './queue.js';
 
 // The Owner app opens /owner and the Staff app opens /staff. Each keeps its own login, so both can be on one phone.
 const app = document.documentElement.dataset.app || '';
@@ -24,12 +25,34 @@ const chips = () => `<div class="mlangs">${LANGS.map((l, i) => `<button type="bu
 const pick = again => root.querySelectorAll('[data-l]').forEach(b => (b.onclick = () => { lang = Number(b.dataset.l); try { localStorage.setItem('staff-lang', LANGS[lang][0]); } catch {} again(); }));
 const say = m => { const e = $('#m-err'); if (e) e.textContent = m; };
 const busy = (b, on) => { b.disabled = on; b.style.opacity = on ? 0.6 : 1; };
-async function call(body, service = 'join') {
+// One call to a service. null means the internet did not answer.
+async function post(body, service = 'join') {
   const me = (await sb.auth.getSession()).data.session;
   const r = await fetch(`${url}/functions/v1/${service}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: key, ...(me ? { authorization: `Bearer ${me.access_token}` } : {}) }, body: JSON.stringify(body) }).catch(() => null);
-  if (!r) return { error: 'net' }; const j = await r.json().catch(() => ({ error: 'busy' }));
+  if (!r) return null; const j = await r.json().catch(() => ({ error: 'busy' }));
   if (j.access_token) { const { error } = await sb.auth.setSession(j); if (error) return { error: 'busy' }; }
   return j;
+}
+// The staff app's own work (a report, a check, a roster, the details) waits in the queue when there is no internet, and goes when there is.
+// Reading (a day's sheet, the checks, a roster) is never queued: it has to be answered now.
+const QUEUE_ONLY = new Set(['day-save', 'checks', 'tick', 'roster-save', 'own-save', 'details-save', 'refresh', 'racks-save', 'help-del']);
+let queue = null, netOff = false;
+const qShow = () => { const e = $('#net'); if (!e) return; const n = queue ? queue.count() : 0; if (n) { e.hidden = false; e.textContent = tr(lang, 'qwait', { n }); } else if (netOff) { e.hidden = false; e.textContent = t('jnet'); } else e.hidden = true; };
+async function call(body, service = 'join') {
+  const j = await post(body, service);
+  const mayWait = !!queue && service === 'join' && body && QUEUE_ONLY.has(body.do);
+  if (j === null || j.error === 'net' || j.error === 'busy') {
+    if (mayWait) { queue.push({ k: 'call', s: service, b: body }); toast(tr(lang, 'qsave')); return { ok: true, queued: true }; }
+    return j === null ? { error: 'net' } : j;
+  }
+  if (mayWait && queue.count()) setTimeout(flushQueue, 40);
+  return j;
+}
+// Sends what waits. Nothing is sent twice: a call sets a value, a message keeps its id.
+async function flushQueue() {
+  if (!queue || !queue.count() || !navigator.onLine) return;
+  const r = await queue.flush();
+  if (r.sent && !r.left) toast(tr(lang, 'qsent'));
 }
 const join = body => call({ code, ...body });
 // Photos and files go straight to the closed folder through a one-time link that the service gives.
@@ -131,11 +154,13 @@ async function enter() {
 async function staff(id, who) {
   staffMode(true); seen(fresh1 ? 'in' : 'open');
   const { me, openMe, refreshMe, openAlert, wantsDetails, oldFeed, tidyFeed } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
-  const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = t('jnet'); } });
+  const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { netOff = s === 'off'; qShow(); } });
+  queue = makeQueue({ post: (b, s) => post(b, s || 'join'), add: (rid, d) => db.add('replies', rid, d), onCount: () => qShow() });
+  addEventListener('online', flushQueue); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushQueue(); }); setInterval(() => { if (!document.hidden) flushQueue(); }, 15000); setTimeout(flushQueue, 1200);
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
   // F, M or nothing, from the person's own record: which character celebrates with them. Without the function in the database (019) they choose one.
   me.sexed = sb.rpc('my_sex').then(({ data }) => { me.sex = data || ''; if (open) refreshMe(); }, () => {});
-  me.logout = logout; me.manage = () => turn('desk'); me.install = install; me.icon = inShell() && window.FM.icon ? newIcon() : null; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { try { await db.add('replies', Date.now().toString(36) + crypto.randomUUID().slice(0, 8), { staffId: id, kind, ref, data }); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') check(); toast(t('jnet'), true); return false; } };
+  me.logout = logout; me.manage = () => turn('desk'); me.install = install; me.icon = inShell() && window.FM.icon ? newIcon() : null; me.call = call; me.proof = proof; me.saveFile = saveBlob; me.desk = deskOf(db); me.send = async (kind, ref, data) => { const rid = Date.now().toString(36) + crypto.randomUUID().slice(0, 8), d = { staffId: id, kind, ref, data }; try { await db.add('replies', rid, d); return true; } catch (e) { console.warn(e); if (e.code === 'permission_denied') { check(); toast(t('jnet'), true); return false; } if (e.code === 'unavailable' && queue) { queue.push({ k: 'send', id: rid, d }); toast(tr(lang, 'qsave')); return 'queued'; } toast(t('jnet'), true); return false; } };
   let open = false; const got = {}, paint = k => { got[k] = true; if (!got.feed || !got.notices || !got.policy || !got.replies || !got.ids) return; if (!open) { open = true; openMe(root, { esc, toast, ic, view: newHere && wantsDetails() ? 'details' : 'home' });   // the first time, what is missing about the person is asked for before anything else
     newHere = false; nav.start('me', uid, () => toast(t('backagain'))); repaint = refreshMe; update.start(byAlert || !!(me.icon && me.icon.due())); if (later) { const g = later; later = null; const wait = n => (n && g.v === 'ticket' && !got.tickets ? setTimeout(() => wait(n - 1), 100) : openAlert(g)); wait(30); } } else refreshMe(); };
   alerts = me.alerts = phoneAlerts({ sb, call, app: 'staff', uid, lang: () => Math.max(0, LANGS.findIndex(l => l[0] === (localStorage.getItem('staff-lang') || 'en'))), changed: () => open && refreshMe() }); alerts.open = g => (g && g.m ? turn('desk', g) : openAlert(g)); alerts.start();

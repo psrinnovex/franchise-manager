@@ -1,6 +1,6 @@
 #!/bin/bash
 # build.sh <supabase url> <publishable key>: makes the folder that goes online.
-set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist; cp -r ../app/js ../app/css ../app/art ../app/voice ../app/vendor dist/; cp web/online.js web/cloud.js web/alerts.js web/bytes.js web/update.js web/get.js dist/js/; echo "export const sample = () => { throw new Error('The online app has no examples'); };" > dist/js/sample.js; cp web/online.css dist/css/; cp web/icon-*.png web/staff-*.png web/badge-96.png web/_headers dist/; cp -r web/.well-known dist/; for a in staff owner; do [ ! -f web/store-$a.apk ] || cp web/store-$a.apk dist/; done
+set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist; cp -r ../app/js ../app/css ../app/art ../app/voice ../app/vendor dist/; cp web/online.js web/cloud.js web/alerts.js web/bytes.js web/update.js web/get.js web/queue.js dist/js/; echo "export const sample = () => { throw new Error('The online app has no examples'); };" > dist/js/sample.js; cp web/online.css dist/css/; cp web/icon-*.png web/staff-*.png web/badge-96.png web/_headers dist/; cp -r web/.well-known dist/; for a in staff owner; do [ ! -f web/store-$a.apk ] || cp web/store-$a.apk dist/; done
 echo "export * from '@supabase/supabase-js'" > ../test/sb-entry.js; (cd ../test && npx esbuild sb-entry.js --bundle --format=esm --minify --target=es2020 --outfile=../online/dist/vendor/supabase.js --log-level=error)
 python3 - "$1" "$2" <<'P'
 import sys,json,re,hashlib

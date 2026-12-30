@@ -9,8 +9,9 @@ const num = v => (v === null || v === undefined || !Number.isFinite(v) ? '' : St
 export function starPack(storeId, store, shifts, who, L, weekShifts) {
   const ids = Object.keys(who).filter(id => L.some(x => x.id === id)).sort(), at = Object.fromEntries(ids.map((id, i) => [id, i])), d = {};
   for (const x of [...L].sort((a, b) => a.date.localeCompare(b.date) || at[a.id] - at[b.id] || a.sh - b.sh)) if (at[x.id] !== undefined) (d[x.date] ??= []).push([at[x.id], x.sh, ...[x.p, x.u].flatMap(q => (q ? [num(q[0] * 10), num(q[1])] : ['', ''])), num(x.ipp), num(x.orders), num(x.units), num(x.items)].join(','));
-  const days = Object.entries(d).sort((a, b) => b[0].localeCompare(a[0])), out = {}; let room = STAR_ROOM; for (const [k, v] of days) { const t = v.join(';'); room -= t.length + 20; if (room < 0) break; out[k] = t; }
-  return { stars: 1, storeId, store, sh: shifts, who: ids.map(id => [id, who[id][0], who[id][1]]), need: weekShifts, d: Object.fromEntries(Object.entries(out).reverse()) };
+  // Newest days first. When the room runs out the older days are left out, and the record says so (cut) and from which day it still holds (from), so the screen can say it too.
+  const days = Object.entries(d).sort((a, b) => b[0].localeCompare(a[0])), out = {}; let room = STAR_ROOM, cut = 0; for (const [k, v] of days) { const t = v.join(';'); room -= t.length + 20; if (room < 0) { cut = 1; break; } out[k] = t; }
+  return { stars: 1, storeId, store, sh: shifts, who: ids.map(id => [id, who[id][0], who[id][1]]), need: weekShifts, ...(cut ? { cut: 1, from: Object.keys(out).sort()[0] || '' } : {}), d: Object.fromEntries(Object.entries(out).reverse()) };
 }
 export function starRead(S) {
   const n = v => (v === '' || v === undefined ? null : Number(v)), out = []; for (const [date, t] of Object.entries((S && S.d) || {})) for (const e of t.split(';')) { const [i, sh, pr, po, ur, uo, ipp, orders, units, items] = e.split(',').map(n), w = S.who[i]; if (w) out.push({ date, id: w[0], name: w[1], team: w[2], sh, p: pr === null ? null : [pr / 10, po || 0], u: ur === null ? null : [ur / 10, uo || 0], ipp, orders, units, items }); } return out;
