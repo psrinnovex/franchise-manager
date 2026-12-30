@@ -21,7 +21,7 @@ export function appUpdate({ app, lang, changed }) {
   // The message, with the steps. After the tap it says where the file is, because that is where people stop.
   u.ask = () => {
     shut(); const l = lang(), t = k => tr(l, k), own = app === 'owner', d = document.createElement('dialog'); d.id = 'upd'; d.lang = LANGS[l][0]; d.setAttribute('aria-labelledby', 'updh');
-    d.innerHTML = `<div class="in2"><img src="/art/bell.webp" alt=""><h2 id="updh" tabindex="-1">${t('updh')}</h2><p>${t(own ? 'updo' : 'updx')}</p><ol><li>${t('upd1')}</li><li>${t('upd2')}</li><li>${t('upd3')}</li></ol><p class="updn" role="status" hidden>${t('updd')}</p><div><a class="mbtn" href="${file}" download>${t('updb')}</a><button type="button" class="mbtn ghost">${t('updl')}</button></div></div>`;
+    d.innerHTML = `<div class="in2"><img src="/art/bell.webp" alt=""><h2 id="updh" tabindex="-1">${t('updh')}</h2><p>${t(own ? 'updo' : 'updx')}</p><ol><li>${t('upd1')}</li><li>${t('upd2')}</li><li>${t('upd3')}</li><li>${t('upd4')}</li></ol><p class="updn" role="status" hidden>${t('updd')}</p><div><a class="mbtn" href="${file}" download>${t('updb')}</a><button type="button" class="mbtn ghost">${t('updl')}</button></div></div>`;
     d.querySelector('a').onclick = () => { note(); setTimeout(() => { d.querySelector('ol').hidden = true; d.querySelector('.updn').hidden = false; d.querySelector('a').textContent = t('upda'); d.querySelector('button').textContent = t('updc'); }, 300); };
     d.querySelector('button').onclick = () => d.close(); d.onclose = () => { note(); d.remove(); }; document.body.append(d); d.showModal(); d.querySelector('h2').focus();
   };
