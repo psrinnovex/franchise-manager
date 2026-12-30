@@ -136,5 +136,21 @@ ok('nothing is wider than the screen', await p.evaluate(() => document.documentE
   await q.mouse.click(30, 300); await q.waitForTimeout(500);
   ok('the first touch asks again and the microphone is allowed', [await q.evaluate(() => window.__mic.length), await q.evaluate(() => window.__micState)], [2, 'granted']);
   await c3.close(); }
+/* ---- the question was put away when the app opened: a tap on the character asks for the microphone again ---- */
+{ const c4 = await b.newContext({ viewport: { width: 390, height: 780 }, locale: 'en-IN' }), q = await c4.newPage();
+  await q.addInitScript(() => {
+    window.__said = []; window.__next = 'how are you';
+    class FakeRec { constructor() { this.lang = ''; this.onresult = null; this.onend = null; } start() { setTimeout(() => { const t = window.__next, e = { resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] }; this.onresult && this.onresult(e); this.onend && this.onend(); }, 30); } stop() {} abort() {} }
+    window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+    const P = window.SpeechSynthesis && window.SpeechSynthesis.prototype; if (P) { P.speak = function (u) { window.__said.push([u.text, u.lang]); }; P.cancel = function () {}; P.getVoices = function () { return []; }; }
+    window.__mic = []; window.__micState = 'prompt';
+    if (navigator.permissions && navigator.permissions.query) navigator.permissions.query = async d => (d && d.name === 'microphone' ? { state: window.__micState } : { state: 'granted' });
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { window.__mic.push(1); if (window.__mic.length === 1) { const e = new Error('put away'); e.name = 'NotAllowedError'; throw e; } window.__micState = 'granted'; return { getTracks: () => [{ stop() {} }] }; };
+  });
+  await q.goto(`${URL0}/h.html`); await q.waitForSelector('.mnav'); await q.waitForTimeout(1300);
+  ok('the question was put away at the start: the microphone is not allowed yet', [await q.evaluate(() => window.__mic.length), await q.evaluate(() => window.__micState)], [1, 'prompt']);
+  await q.click('.hero .plb'); await q.waitForTimeout(700);
+  ok('a tap on the character asks for the microphone again, and then it listens', [await q.evaluate(() => window.__mic.length), await q.evaluate(() => window.__micState), /listening|fine/i.test(await q.evaluate(() => (document.querySelector('.hero .pls span') || {}).textContent || ''))], [2, 'granted', true]);
+  await c4.close(); }
 ok('no errors on the page', errs, errs);
 await b.close(); srv.close(); console.log(`${n} checks, ${bad ? `${bad} FAILED` : 'ALL PASS'}`); process.exit(bad ? 1 : 0);

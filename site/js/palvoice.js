@@ -130,12 +130,21 @@ export function sayAloud(text, l = 0, kind = 'girl') {
 export const hushVoice = () => { try { synth && synth.cancel(); } catch {} };
 
 // o: { l, kind, answer: (text, l) => words, ui: { say(text, ms), emote(name), act(name) } }
-export function talk(o) {
+export async function talk(o) {
   if (busy) return true;
   if (!SR) { o.ui.say(tr(o.l, 'vy_nomic'), 5600); return true; }
+  busy = true;
+  // The phone's own question, here at the tap as well: a microphone that is not allowed yet is asked for now, and the character
+  // starts listening the moment it is given. (Without this the recogniser starts, hears nothing, and no question is ever shown.)
+  try {
+    if ((await micState()) !== 'granted') {
+      const r = await askMic();
+      if (r !== 'granted') { busy = false; o.ui.say(tr(o.l, r === 'denied' ? 'vy_blocked' : 'vy_denied'), 6200); return true; }
+    }
+  } catch {}
   let r;
-  try { r = new SR(); } catch { o.ui.say(tr(o.l, 'vy_nomic'), 5600); return true; }
-  busy = true; rec = r; let got = '', done = false;
+  try { r = new SR(); } catch { busy = false; o.ui.say(tr(o.l, 'vy_nomic'), 5600); return true; }
+  rec = r; let got = '', done = false;
   r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
   if (o.ui.quiet) o.ui.quiet(); o.ui.emote('question'); o.ui.say(tr(o.l, 'vy_listen'), 8000);
   const finish = (msg, emo, l) => { if (done) return; done = true; busy = false; rec = null; if (msg) { o.ui.emote(emo || 'laugh'); o.ui.say(msg, Math.max(4200, msg.length * 70)); sayAloud(msg, l == null ? o.l : l, o.kind); } };
