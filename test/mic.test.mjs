@@ -8,3 +8,7 @@ test('the site lets its own page use the microphone', () => {
 test('the copy on the site carries the same rule', () => {
   assert.match(fs.readFileSync(at('site/_headers'), 'utf8'), /microphone=\(self\)/);
 });
+test('the helper the phone runs gives its pages the same rule', () => {
+  const sw = fs.readFileSync(at('online/web/sw.js'), 'utf8');
+  assert.match(sw, /'permissions-policy': 'camera=\(\), microphone=\(self\), geolocation=\(\)'/);
+});

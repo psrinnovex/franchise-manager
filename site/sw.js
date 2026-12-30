@@ -5,7 +5,7 @@
 const V = '5574dc3a6877', BOX = 'files-1', OWN = location.origin;
 // A second website with the same files, on Cloudflare (wrangler.jsonc), where files are free and without a limit. Phones take new files from there first, and from this website when it does not answer. Both are asked which app is the newest, and a phone never goes back to an older one. Copies of the app for tests have no second website.
 const SPARE = location.hostname === 'pshr-franchise-manager.netlify.app' ? 'https://franchise-manager.psrinnovex.workers.dev' : '';
-const SAFE = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(), geolocation=()' };
+const SAFE = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(self), geolocation=()' };   // the page itself uses the microphone (the character listens)
 const at = k => `${OWN}/-/${k}`, keep = async (k, x) => (await caches.open(BOX)).put(at(k), x), kept = async k => (await caches.open(BOX)).match(at(k)), parse = t => ({ ...JSON.parse(t), t });
 const get = async (from, path, ms = 25000) => { const r = await fetch(from + path, { cache: 'no-cache', credentials: 'omit', signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(`${r.status} ${path}`); return r; };
 // A file as the app's own: the page refuses one that still carries the address of the second website.
@@ -63,7 +63,8 @@ async function open(e, p) {
   const old = await list(), odd = await kept('odd').then(r => (r ? r.text() : '')), job = old && update(); if (job) e.waitUntil(job.all);
   // Someone changed the website and did not run files.py: the list is not true, and everything comes from the website until there is a new list.
   if (job) await Promise.race([job.soon, wait(3500)]); const L = old && ((await list()) || old), k = place(L, p), web = !L || L.v === odd; e.waitUntil(use(e.resultingClientId, web ? null : L)); if (web) return site(e.request, k);
-  return (k && (await kept(k))) || site(e.request, k);
+  // A page kept before the rule above changed is given the rule of today, not the one it was stored with.
+  const was = k && (await kept(k)); return was ? own(await was.blob(), was) : site(e.request, k);
 }
 async function part(e, p) {
   const mine = await used(e.clientId), L = mine || (await list()), k = place(L, p), big = k.endsWith(p);
