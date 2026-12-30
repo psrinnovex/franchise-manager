@@ -192,7 +192,7 @@ const alertHow = (s, later) => { const [h, x, b] = AH[s] || AH.none, get = s ===
 const updateCard = () => !me.update || !me.update.need || me.preview ? '' : `<section><div class="alm"><img src="${art('bell')}" alt=""><div><b>${t('updh')}</b><p>${t('updx')}</p></div><div class="alb"><button class="mbtn" data-m="update">${t('updb')}</button></div></div></section>`;
 // The installed Android app file keeps its old icon for good. This leads to the page that puts the app on the phone with the icon of the site (online/web/get.js). "Not now" is for three days; it is always under More.
 // While it is there it stands in for "Update your app": that one says to keep the old app, and this one leads out of it.
-const iconDue = () => !!me.icon && !me.preview && me.icon.due();
+const iconDue = () => !!me.icon && !me.preview && me.icon.due() && !(me.update && me.update.need);   // a newer app on the site comes first: installing it brings the new icon too
 const iconCard = () => { if (!iconDue()) return ''; return `<section><div class="alm icn"><img src="${me.icon.pic}" alt=""><div><b>${t('icnh')}</b><p>${t('icnx')}</p></div><div class="alb"><button class="mbtn" data-m="icon">${t('icnb')}</button><button class="mbtn ghost" data-m="iconlater">${t('allater')}</button></div></div></section>`; };
 // A store manager goes from their own app to the store's desk and back.
 const bossCard = () => (me.boss && me.manage ? `<section><button class="nextp" data-m="manage"><span class="ic1 v">${ic('store')}</span><span><b>${t('mgr')}</b><br><small class="mut">${t('mgrx')}</small></span>${ic('next')}</button></section>` : '');
