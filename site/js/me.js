@@ -18,7 +18,7 @@ import { OWNNAME, ownChip, ownWhy, ownTable, ownPhotos, ownTeam, whenOf, readSho
 import { festCard, fillPals, isFest, festOn, palOf, celebrate, celebrating, stopFest } from './fest.js';
 import { friend, heroPlace, yearAt, chooser, setTalk } from './friend.js';
 import { motiv } from './motiv.js';
-import { talk as talkVoice, answerStaff, micOnOpen } from './palvoice.js';
+import { talk as talkVoice, autoTalk, answerStaff, micOnOpen } from './palvoice.js';
 import { fw } from './fest-words.js';
 import { ring, sound, play } from './chime.js';
 import { callName } from './voice.js';
@@ -209,7 +209,7 @@ async function openGift(id) {
   // me.sexed: the answer of the service about who the person is, on its way. Without it the person is asked who celebrates with them.
   if (me.sexed && !palOf(me.sex)) await Promise.race([me.sexed, new Promise(r => setTimeout(r, 1800))]);
   const n = messages().find(x => x.id === id); if (!n || !n.fest || celebrating()) return; friend.stop();
-  celebrate({ n, l: S.lang, name: firstName(), sex: me.sex, opened: !!n.read, today: today(), by: n.by && n.by.side === 'm' ? n.by.name : '', alerts: me.preview ? null : me.alerts, onOpen: () => { if (!me.preview && !my('read', n.id)[0]) me.send('read', n.id, {}); }, onShut: () => { if (root && document.body.classList.contains('staff')) drawMe(true); } });
+  celebrate({ n, l: S.lang, name: firstName(), sex: me.sex, kind: palOf(me.sex) || 'girl', opened: !!n.read, today: today(), by: n.by && n.by.side === 'm' ? n.by.name : '', alerts: me.preview ? null : me.alerts, onOpen: () => { if (!me.preview && !my('read', n.id)[0]) me.send('read', n.id, {}); }, onShut: () => { if (root && document.body.classList.contains('staff')) drawMe(true); } });
 }
 // A gift that is still closed opens by itself every time the app is opened or comes back to the front, until the person opens it.
 // After that it comes by itself on 31 December, and once more in the new year.
@@ -551,7 +551,11 @@ export function drawMe(force) {
   if (force) scrollTo(0, y); fillProof(root, me.proof); if (S.view === 'report') showDay(root.querySelector('#m-days')); if (S.view === 'ticket') { paintChat(); openChat(); }
 }
 // A tap on the character makes it listen and answer aloud from this person's own record (palvoice.js).
-setTalk(() => { const f = me.feed; if (!f) return false; const w = (f.week || [])[0] || {}, kind = palOf(me.sex) || 'girl'; return talkVoice({ l: S.lang, kind, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet() }, answer: (q, l) => answerStaff({ feed: f, name: firstName(), group: grp(w.group || [f.team]), today: today(), kind }, q, l) }); });
+// The context of the voice chat at this moment: the person's own record, the language and the character on screen.
+const voiceCtx = () => { const f = me.feed; if (!f || friend.away) return null; const w = (f.week || [])[0] || {}, kind = palOf(me.sex) || 'girl'; return { l: S.lang, kind, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), voice: (text, l) => friend.voice(text, l) }, answer: (q, l) => answerStaff({ feed: f, name: firstName(), group: grp(w.group || [f.team]), today: today(), kind }, q, l) }; };
+setTalk(() => { const o = voiceCtx(); return o ? talkVoice(o) : false; });
+// No tap needed: the character listens by itself while the app is open, and answers what it hears.
+autoTalk(voiceCtx);
 /* ---------- one help conversation ---------- */
 const hang = () => { if (H.live) { H.live.stop(); H.live = null; } H.chats = null; H.on = ''; };
 function openChat() { const x = tickets().find(q => q.id === H.id), c = root.querySelector('#chat'); if (!x || !me.desk) return; grow(c); if (H.on !== x.id) { hang(); H.on = x.id; H.live = me.desk.thread(x.id, L => { if (H.on !== x.id) return; H.chats = L || []; paintChat(); }); } photos(root.querySelector('#chx'), me.proof, { area: 'help', ticket: x.id }); if (unread(x, 's') && !document.hidden) me.desk.seen(x.id); }

@@ -4,7 +4,8 @@
 import { bring, PALS, MOVES } from './buddy.js';
 import { LIKES, LITTLE } from './acts.js';
 import { play, sfx, canRing, atTouch } from './chime.js';
-import { speak, hush, speaking } from './voice.js';
+import { speak, hush, speaking, recorded } from './voice.js';
+import { hushVoice, stopTalk } from './palvoice.js';
 import { fw, answer } from './fest-words.js';
 import { TIPS } from './coach-words.js';
 import { celebrating, palOf, setPal, TOWN, LIGHTS } from './fest.js';
@@ -94,10 +95,12 @@ function mate(big) {
     // Says lines one after the other: [movement, words, second line]. Gives back nothing; `done` is called after the last one.
     tell(L, aloud, done) { const id = ++talking; L = [...L]; up(); const one = () => { if (id !== talking || !e || !pal) return; const y = L.shift(); if (!y) return done && done(); const [m, w, sub] = y, ms = Math.max(3400, w.length * 85); if (aloud) act(m, 0.32); else pal.do(m); say(w, { sub, ms: ms + 900 }); const t0 = performance.now(), then = () => setTimeout(one, Math.max(350, (L.length ? 1500 : ms) - (performance.now() - t0))); if (aloud) speak(w, { l: c.l, kind: c.kind, pal, done: then }); else setTimeout(one, ms); }; one(); },
     // Something happened in the app. `quietly` moves without words.
-    react(what, quietly) { if (!pal || !e || !c.kind || off || celebrating() || !DOES[what]) return; up(); halt(); next(4000); talking++; $('.pls').hidden = true; act(DOES[what](c.kind)); const w = TIPS[what] && !SAY[what] ? TIPS[what][0][c.l + 1] : SAY[what] && fw(c.l, SAY[what](c.kind)); if (w && !quietly) { say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
+    react(what, quietly) { if (!pal || !e || !c.kind || off || celebrating() || !DOES[what]) return; up(); halt(); next(4000); talking++; $('.pls').hidden = true; act(DOES[what](c.kind)); const w = TIPS[what] && !SAY[what] ? TIPS[what][0][c.l + 1] : SAY[what] && fw(c.l, SAY[what](c.kind)); if (w && !quietly) { remember(w); hushVoice(); say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
     // A screen where people read and write: they walk out of the picture when they have said their line.
     leave() { if (!e || !pal || big) return; halt(); clearTimeout(step); $('.pls').hidden = true; off = true; const gone = () => { if (off && e) stop(); }; if (still()) return gone(); go(innerWidth + 40, 190, gone); },
-    stop, emote: name => emote(name), bubble(text, ms = 5000) { if (!e || !pal) return; up(); say(text, { ms }); }, toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (asleep) { asleep = false; clearInterval(snore); pal.rest(base()); nap(); } if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
+    stop, emote: name => emote(name), bubble(text, ms = 5000) { if (!e || !pal) return; up(); say(text, { ms }); },
+    // The character's own recorded voice for an answer of the voice chat (palvoice.js): true when it has a recording of the words.
+    async voice(text, l, done) { if (!pal || !e || !text) return false; const lg = l == null ? c.l : l; if (!(await recorded(text, lg, c.kind))) return false; if (!pal || !e) return false; up(); next(4500); talking++; const shown = text.replace(/\u0001/g, ' '); say(shown, { ms: Math.max(3400, shown.length * 85) + 700 }); speak(text, { l: lg, kind: c.kind, pal, done: () => done && done() }); return true; }, toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (asleep) { asleep = false; clearInterval(snore); pal.rest(base()); nap(); } if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
   };
 }
 // The tab that is open on the bottom bar: its emote pops above the character whenever it changes (the walk to it is in stroll).
@@ -111,11 +114,14 @@ export const setTalk = fn => { talkFn = fn; };
 const seen = new Map(), used = {}, voiced = new Map(), QUIET = 3 * 6e4, AGAIN = 30 * 6e4; let cur = { key: '' }, timer = 0, met = 0, left = 0, silent = false;
 const busy = () => celebrating() || document.hidden || !!document.querySelector('dialog[open]') || document.body.matches('.showing,.talk,.picking,.typing');
 // The strongest line the first time, then the others, and after them something funny.
-const pick = (o, n) => { const L = [...o.tips.filter(k => TIPS[k]), o.fun], k = L[n % L.length], V = TIPS[k], j = (used[k] = (used[k] ?? (k === o.fun ? Math.floor(Math.random() * V.length) - 1 : -1)) + 1) % V.length; return [V[j][0], V[j][o.l + 1] || V[j][1], k === L[0] ? o.sub : '']; };
+// The lines said lately: a line that was just said is not said again while its key has another one, so moving between the screens
+// does not bring the same words twice.
+const recent = [], remember = w => { if (!w) return; recent.push(w); if (recent.length > 16) recent.shift(); };
+const pick = (o, n) => { const L = [...o.tips.filter(k => TIPS[k]), o.fun], k = L[n % L.length], V = TIPS[k]; if (!V) return null; const start = (used[k] = (used[k] ?? (k === o.fun ? Math.floor(Math.random() * V.length) - 1 : -1)) + 1); let j = -1; for (let i = 0; i < V.length; i++) { const x = (start + i) % V.length, w = V[x][o.l + 1] || V[x][1]; if (!recent.includes(w)) { j = x; break; } } if (j < 0) j = start % V.length; used[k] = j; const w = V[j][o.l + 1] || V[j][1]; remember(w); return [V[j][0], w, k === L[0] ? o.sub : '']; };
 function speakUp() {
   const o = cur.o; if (!o || cur.told) return; if (busy() || speaking()) { timer = setTimeout(speakUp, 700); return; } cur.told = true; const m = act(), n = seen.get(o.view) || 0, now = Date.now(); seen.set(o.view, n + 1); if (!m.there || !m.kind) return; let L;
   if (o.waiting && o.hero) L = [['jump', fw(o.l, 'waiting')]]; else { L = [pick(o, n)]; if (now - met > AGAIN) { const g = TIPS[o.hello], hey = o.name ? `${fw(o.l, 'hey', { n: o.name })} ` : ''; if (g && o.tips[0] !== o.hello) L.unshift([g[0][0], hey + (g[0][o.l + 1] || g[0][1])]); else L[0][1] = hey + L[0][1]; } } met = now;
-  cur.lines = L; const loud = now - (voiced.get(cur.key) || 0) > QUIET; if (loud) voiced.set(cur.key, now); if (!canRing()) wait(); m.tell(L, loud, ended);
+  remember(L[0][1]); cur.lines = L; const loud = now - (voiced.get(cur.key) || 0) > QUIET; if (loud) voiced.set(cur.key, now); if (!canRing()) wait(); m.tell(L, loud, ended);
 }
 const ended = () => { const o = cur.o; if (!o || !cur.told) return; clearTimeout(timer); if (o.visit) { timer = setTimeout(() => small.leave(), 700); return; } if (o.hero && !o.waiting) timer = setTimeout(() => { if (cur.o === o && !busy() && large.there && !speaking() && !document.querySelector('.hero.away')) { const n = seen.get(o.view) || 0; seen.set(o.view, n + 1); large.tell([pick(o, n)], false, ended); } else if (cur.o === o) ended(); }, 24000 + Math.random() * 9000); };
 // A phone lets nothing sound before the first touch. What was only shown is said then, if the person is still on that screen.
@@ -125,7 +131,7 @@ export const friend = {
   show(o) {
     if (door.length) shutDoor();
     const away = this.away, place = o.hero, alone = !o.kind || away, first0 = o.hero && !landed && !still() ? 1250 : 750; let first = first0; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
-    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; if (speaking() && !celebrating()) hush(); }
+    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; hushVoice(); stopTalk(); if (speaking() && !celebrating()) hush(); }
     if (place) { small.stop(); large.sync(c, place === true ? null : place); } else { large.stop(); if (alone) small.stop(); else if (news || !o.visit) { small.sync(c); const tk = tabKey(); if (tk && tk !== tabSeen) { tabSeen = tk; if (!still()) small.emote(emoteFor(tk)); small.toTab(); first = Math.max(first, 1900); } } }
     if (!news) { if (cur.o) Object.assign(cur.o, { open: o.open, off: o.off, picked: o.picked, tips: o.tips, sub: o.sub }); return; } cur = { key, o: { ...o, hero: !!place }, told: false }; if (alone || !o.on) return; timer = setTimeout(speakUp, first);
   },
@@ -133,6 +139,8 @@ export const friend = {
   emote: name => { if (!friend.away) act().emote(name); },
   // What the character heard and what it answers, in its bubble (palvoice.js).
   bubble: (text, ms) => { if (!friend.away) act().bubble(text, ms); },
+  // An answer said in the character's own recorded voice (palvoice.js); false when it has no recording of the words.
+  voice: (text, l, done) => (friend.away ? Promise.resolve(false) : act().voice(text, l, done)),
   // No screen line comes over the top while the person is talking to the character.
   quiet: () => { clearTimeout(timer); if (cur) cur.told = true; if (waits) { waits(); waits = null; } quietUntil = Date.now() + 9000; talking++; },
   // Something was done on a screen where nobody stands: they look in, say it, and go again.

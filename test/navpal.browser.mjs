@@ -60,7 +60,7 @@ ok('a line for every team, on every day, in all four languages', !R.lines.length
 ok('funny, silly and serious take turns from one day to the next', new Set(R.tones.map(x => x[2])).size === 3 && R.tonesSet.join() === 'funny,silly,serious', R.tones.slice(0, 6));
 ok('the new words are in all four languages', !R.words.length, R.words);
 ok('the phone listens and speaks, and the language of the words is known from their letters', [R.can, R.lang], [[true, true], [-1, 1, 2, 3]]);
-ok('a question is answered from the record', [/Rank \d+ of \d+/.test(R.ans[0]), /shift/.test(R.ans[1]), /1\. /.test(R.ans[2]), /Leave/.test(R.ans[3]), /fine/i.test(R.ans[4]), /did not understand/i.test(R.ans[5])], R.ans);
+ok('a question is answered from the record', [/Rank \d+ of \d+/.test(R.ans[0]), /shift/.test(R.ans[1]), /1\. /.test(R.ans[2]), /Leave/.test(R.ans[3]), /fine/i.test(R.ans[4]), /did not get/i.test(R.ans[5])], R.ans);
 
 /* ---- yesterday's top three and the line ---- */
 const card = await p.evaluate(async () => { const el = document.querySelector('.mpod'), f = window.__feed, { motiv } = await import('/app/js/motiv.js'); if (!el) return null; const h = el.closest('section').querySelector('h2'), m = el.closest('section').querySelector('.mmotiv'), want = motiv(f.team, 0, f.stars.d.on); return { rows: el.querySelectorAll('.mrow').length, names: [...el.querySelectorAll('.mpw b')].map(x => x.textContent), pts: [...el.querySelectorAll('.mpts')].map(x => x.textContent), head: h.textContent, tone: m.querySelector('i').textContent, line: m.textContent.replace(m.querySelector('i').textContent, '').trim(), want: want[1], mine: el.querySelectorAll('.mrow.me').length, top: f.stars.d.top.map(x => x[0]) }; });
