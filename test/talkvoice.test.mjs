@@ -2,7 +2,7 @@
 // from the person's own record, and every line of the voice chat is recorded in the character's own voice.
 // Needs no database and no browser. Run: node test/talkvoice.test.mjs
 import fs from 'node:fs';
-import { answerStaff, answerOwner, langOf } from '../app/js/palvoice.js';
+import { answerStaff, answerOwner, langOf, knows, clear } from '../app/js/palvoice.js';
 import { TALK } from '../app/js/talk-words.js';
 import { sayText, numberWords, NUM, NUMW, FRAGS, KEYS, cut } from '../app/js/say-words.js';
 import { TIPS } from '../app/js/coach-words.js';
@@ -55,6 +55,8 @@ ok('what to do today, from the record', [/warnings?/i.test(one('what should i do
 ok('motivation is a line, not a number', one('motivate me').length > 10 && !/\d/.test(one('motivate me')), true);
 ok('a question it does not know says what it can answer', /did not get/i.test(one('xyzzy plugh')), true);
 ok('the same questions in Hindi, Kannada and Telugu', [/रैंक 3/.test(staff('मेरा स्कोर', 1)), /ರ್ಯಾಂಕ್|ಸ್ಥಾನ/.test(staff('ನನ್ನ ಸ್ಕೋರ್', 2)), /ర్యాంక్/.test(staff('నా స్కోర్', 3))], [true, true, true]);
+ok('a word heard one letter wrong still finds its question', ['what is my scor', 'my salery', 'my targat', 'meri shift'].map(q => knows(q)), [true, true, true, true]);
+ok('noise is not a question: only a strong match is answered when it listens by itself', ['the weather is very pleasant today', 'nice', 'hello there', 'what is my score', 'tell me a joke'].map(q => clear(q)), [false, false, true, true, true]);
 ok('the language of the words is known from their letters', ['how are you', 'कैसे हो', 'ಹೇಗಿದ್ದೀಯ', 'ఎలా ఉన్నావ్'].map(langOf), [-1, 1, 2, 3]);
 ok('no answer is empty', ['score', 'target', 'shift', 'attendance', 'speed', 'orders', 'warnings', 'top', 'pay', 'joke', 'advice', 'motivate', 'help', 'xyz'].map(q => one(q)).filter(x => !x || x.length < 5), []);
 ok('a week with no counted shift still answers', answerStaff({ feed: { week: [{}] }, today: '2026-12-30', kind: 'girl' }, 'my score', 0).t.length > 5, true);

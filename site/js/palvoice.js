@@ -54,7 +54,13 @@ const KW = {
 };
 // The vowel signs of the Indian scripts are marks, not letters: they stay.
 const norm = q => ` ${String(q || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
-const short = new Map(), hit = (q, w) => { if (w.length > 3) return q.includes(w); let r = short.get(w); if (!r) short.set(w, r = new RegExp(`(^| )${w}( |$)`)); return r.test(q); };
+const short = new Map();
+// One letter wrong, or one letter too many or too few: "scor", "scoer", "scores" for "score".
+const near = (a, b) => { if (a === b) return true; const L = a.length, M = b.length; if (Math.abs(L - M) > 1) return false; let i = 0, j = 0, miss = 0; while (i < L && j < M) { if (a[i] === b[j]) { i++; j++; continue; } if (++miss > 1) return false; if (L > M) i++; else if (M > L) j++; else { i++; j++; } } return true; };
+const hit = (q, w) => {
+  if (w.length > 3) { if (q.includes(w)) return true; if (!w.includes(' ') && w.length >= 5) return q.split(' ').some(t => t.length >= 4 && near(t, w)); return false; }
+  let r = short.get(w); if (!r) short.set(w, r = new RegExp(`(^| )${w}( |$)`)); return r.test(q);
+};
 // The intent of the words and how strong the match is: the letters of the keywords that were heard, and how many words were said.
 const match = q => { const t = norm(q); let best = '', top = 0; for (const k in KW) { let s = 0; for (const w of KW[k]) if (hit(t, w)) s += w.length; if (s > top) { top = s; best = k; } } return { k: best, score: top, words: t.trim().split(' ').length }; };
 const pick = q => match(q).k;
@@ -226,7 +232,8 @@ export async function micState() { try { const p = navigator.permissions && navi
 export async function askMic() {
   const md = typeof navigator !== 'undefined' && navigator.mediaDevices;
   if (!md || !md.getUserMedia) return 'unknown';
-  try { const s = await md.getUserMedia({ audio: true }); try { s.getTracks().forEach(t => t.stop()); } catch {} return 'granted'; }
+  // Ask the phone for a clean voice: noise suppression, echo cancellation and automatic gain, one channel.
+  try { const s = await md.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true, channelCount: 1 } }); try { s.getTracks().forEach(t => t.stop()); } catch {} return 'granted'; }
   catch (e) { const n = e && e.name; return n === 'NotAllowedError' || n === 'SecurityError' ? 'denied' : 'unknown'; }
 }
 // ui: { l, say(text, ms) } — the character's bubble, to say when the microphone is blocked.
@@ -381,9 +388,11 @@ function listen(s) {
   };
   // The phone gives a few guesses at what was said: the one that is a question it can answer is taken, else the first.
   const answer = () => {
-    const best = alts.reduce((b, a) => { const m = match(a).score; return m > b[1] ? [a, m] : b; }, [got, match(got).score]);
-    const q = best[0] || got, l = langOf(q) >= 0 ? langOf(q) : o.l;
-    if (s.auto && !strong(q)) {   // not a question it knows: nothing is said, it just listens again
+    // Of the phone's guesses the one that asks a question it knows, the strongest, and among equals the surest, is taken.
+    const best = alts.reduce((b, a) => { const m = match(a.text).score, k = m * 10 + a.conf; return k > b[2] ? [a.text, m, k, a.conf] : b; }, [got, match(got).score, -1, 1]);
+    const q = best[0] || got, conf = best[3], l = langOf(q) >= 0 ? langOf(q) : o.l;
+    // Noise heard as a word or two of the app with little confidence is not a question: it is left alone.
+    if (s.auto && (!strong(q) || (best[1] < 6 && conf < 0.45))) {   // not a question it knows: nothing is said, it just listens again
       done = true; busy = false; rec = null; clearTimeout(watchT); clearTimeout(quietT);
       s.next = setTimeout(() => { if (alive()) listen(s); }, 200);
       return;
@@ -395,11 +404,11 @@ function listen(s) {
   const begin = allowAsk => {
     if (done || !alive()) return;
     let r; try { r = new SR(); } catch { s.on = false; finish(tr(o.l, 'vy_nomic'), 'oh', null, false); return; }
-    rec = r; r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 3;
+    rec = r; r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 5;
     r.onresult = e => {
       if (done || !alive()) return;
       let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; got = t.trim(); if (!got) return;
-      const lastR = e.results[e.results.length - 1]; alts = []; for (let i = 0; lastR && i < lastR.length; i++) { const x = lastR[i] && lastR[i].transcript; if (x && x.trim()) alts.push(x.trim()); }
+      const lastR = e.results[e.results.length - 1]; alts = []; for (let i = 0; lastR && i < lastR.length; i++) { const x = lastR[i] && lastR[i].transcript; if (x && x.trim()) alts.push({ text: x.trim(), conf: typeof lastR[i].confidence === 'number' ? lastR[i].confidence : 1 }); }
       const last = e.results[e.results.length - 1];
       // The phone marks a sentence finished only after a pause. The words are already there: when no new word comes for a
       // moment, it is the end of the question, and the answer starts at once instead of waiting.
