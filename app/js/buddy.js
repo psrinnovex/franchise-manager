@@ -5,6 +5,14 @@ import { ACTS } from './acts.js';
 export const PALS = { girl: 'Chinni', boy: 'Rocky' };
 let made = 0;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+// A cheap phone gets fewer of the little loops that never stop (the CSS under html.lite), so the screen stays smooth.
+// A phone with 2 cores or 1 GB of memory is one; every other device keeps everything.
+try { if ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) || (navigator.deviceMemory && navigator.deviceMemory <= 1)) document.documentElement.classList.add('lite'); } catch {}
+/* One pointer listener for every character on the page and one look per frame, so a cheap phone stays smooth with two of them. */
+const watchers = new Set(); let watching = false, pt = null, frame = 0;
+const onPoint = e => { pt = [e.clientX, e.clientY]; if (frame) return; frame = requestAnimationFrame(() => { frame = 0; const p = pt; for (const f of watchers) f(p[0], p[1]); }); };
+const watch = f => { watchers.add(f); if (watching) return; watching = true; addEventListener('pointermove', onPoint, { passive: true }); addEventListener('pointerdown', onPoint, { passive: true }); };
+const unwatch = f => { watchers.delete(f); if (watchers.size || !watching) return; watching = false; removeEventListener('pointermove', onPoint); removeEventListener('pointerdown', onPoint); };
 
 /* ---------- parts that both have ---------- */
 const eye = (x, y, rx, ry, u, more) => `<g class="eye" style="transform-origin:${x}px ${y}px"><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff"/><ellipse cx="${x}" cy="${y - ry * 0.72}" rx="${rx * 0.95}" ry="${ry * 0.45}" fill="#5b3b63" opacity=".16"/><g class="iris"><circle cx="${x}" cy="${y + 1}" r="${rx * 0.8}" fill="url(#${u}ir)"/><circle cx="${x}" cy="${y + 1}" r="${rx * 0.42}" fill="#160805"/><circle cx="${x - rx * 0.28}" cy="${y - ry * 0.3}" r="${rx * 0.32}" fill="#fff"/><circle cx="${x + rx * 0.34}" cy="${y + ry * 0.36}" r="${rx * 0.15}" fill="#fff" opacity=".85"/></g>${more}</g>`;
@@ -103,11 +111,14 @@ export function bring(place, kind, { rest = 'idle', eyes = true } = {}) {
   const M = c => svg.querySelector(`.mo.talk .${c}`), tm = M('tm'), tt = M('tt'), tg = M('tg'), f1 = n => n.toFixed(1);
   me.talk = on => svg.classList.toggle('talking', on);
   me.mouth = (o, w, nod) => { const y = 152 - o * 3, b = y + 1 + o * 21; tm.setAttribute('d', `M${f1(130 - w)} ${f1(y)}Q130 ${f1(y - o * 2 + (o < 0.12 ? 4 : 0))} ${f1(130 + w)} ${f1(y)}Q${f1(130 + w * 0.95)} ${f1(b)} 130 ${f1(b + (o < 0.12 ? 3 : 0))}Q${f1(130 - w * 0.95)} ${f1(b)} ${f1(130 - w)} ${f1(y)}z`); tt.setAttribute('d', o > 0.22 ? `M${f1(130 - w * 0.8)} ${f1(y + 1)}h${f1(w * 1.6)}l-2 ${f1(1.5 + o * 3.5)}h${f1(4 - w * 1.6)}z` : ''); tg.setAttribute('d', o > 0.4 ? `M${f1(130 - w * 0.55)} ${f1(b - 2.5)}Q130 ${f1(b - 4 - o * 7)} ${f1(130 + w * 0.55)} ${f1(b - 2.5)}Q130 ${f1(b + 1)} ${f1(130 - w * 0.55)} ${f1(b - 2.5)}z` : ''); svg.style.setProperty('--nod', `${f1(nod * 4)}px`); };
-  me.look = (x, y) => { const r = svg.getBoundingClientRect(); if (!r.width) return; const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height * 0.36), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160); svg.style.setProperty('--ex', `${((dx / d) * k * 5.5).toFixed(1)}px`); svg.style.setProperty('--ey', `${((dy / d) * k * 5).toFixed(1)}px`); svg.style.setProperty('--tilt', `${((dx / d) * k * 5).toFixed(1)}deg`); };
+  // The place of the drawing is measured at most three times a second: a layout read on every finger move is what makes a slow phone stutter.
+  let box = null, boxAt = 0; const rect = () => { const t = performance.now(); if (!box || t - boxAt > 300) { box = svg.getBoundingClientRect(); boxAt = t; } return box; };
+  me.look = (x, y) => { const r = rect(); if (!r.width) return; const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height * 0.36), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160); svg.style.setProperty('--ex', `${((dx / d) * k * 5.5).toFixed(1)}px`); svg.style.setProperty('--ey', `${((dy / d) * k * 5).toFixed(1)}px`); svg.style.setProperty('--tilt', `${((dx / d) * k * 5).toFixed(1)}deg`); };
   // Walks on the spot, looking to where they go: 1 to the right, -1 to the left, 0 stands still.
-  me.walk = dir => { svg.classList.toggle('walking', !!dir); if (dir) { svg.style.setProperty('--ex', `${dir * 5}px`); svg.style.setProperty('--ey', '0px'); svg.style.setProperty('--tilt', `${dir * 4}deg`); svg.style.setProperty('--dir', dir); } else { svg.style.setProperty('--ex', '0px'); svg.style.setProperty('--tilt', '0deg'); } };
-  const see = e => svg.classList.contains('walking') || me.look(e.clientX, e.clientY), shut = () => { if (over) return; if (!calm() && !document.hidden) { svg.classList.add('blink'); setTimeout(() => svg.classList.remove('blink'), 150); } blink = setTimeout(shut, 1800 + Math.random() * 3600); };
-  if (eyes) for (const k of ['pointermove', 'pointerdown']) addEventListener(k, see, { passive: true });
-  me.stop = () => { over = true; clearTimeout(end); clearTimeout(blink); clearInterval(fly); for (const k of ['pointermove', 'pointerdown']) removeEventListener(k, see); };
+  // speed: how fast it goes over the ground, so the steps keep pace with it and the feet do not slide.
+  me.walk = (dir, speed = 28) => { svg.classList.toggle('walking', !!dir); if (dir) { svg.style.setProperty('--step', `${(0.34 * 28 / Math.max(10, speed)).toFixed(3)}s`); svg.style.setProperty('--ex', `${dir * 5}px`); svg.style.setProperty('--ey', '0px'); svg.style.setProperty('--tilt', `${dir * 4}deg`); svg.style.setProperty('--dir', dir); } else { svg.style.setProperty('--ex', '0px'); svg.style.setProperty('--tilt', '0deg'); } };
+  const see = (x, y) => { if (!svg.classList.contains('walking')) me.look(x, y); }, shut = () => { if (over) return; if (!calm() && !document.hidden) { svg.classList.add('blink'); setTimeout(() => svg.classList.remove('blink'), 150); } blink = setTimeout(shut, 1800 + Math.random() * 3600); };
+  if (eyes) watch(see);
+  me.stop = () => { over = true; clearTimeout(end); clearTimeout(blink); clearInterval(fly); if (eyes) unwatch(see); };
   wear(still); blink = setTimeout(shut, 1500); return me;
 }

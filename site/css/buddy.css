@@ -22,6 +22,8 @@
 .pal .bop { animation: pal-bop 1.700s ease-in-out infinite; }
 .pal .ring { animation: pal-ring 1.900s ease-in-out infinite; }
 .pal .tw { transform-box: fill-box; transform-origin: center; animation: pal-tw 2.400s ease-in-out infinite; }
+/* a cheap phone (buddy.js adds html.lite): the loops that never stop are left out; walking and the acts stay */
+html.lite .pal .body, html.lite .pal .tail, html.lite .pal .bop, html.lite .pal .ring, html.lite .pal .tw, html.lite .pal:not(.walking) .all { animation: none; }
 @keyframes pal-breathe { 50% { transform: scale(1.015, 1.03); } }
 @keyframes pal-sway { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
 @keyframes pal-tail { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
@@ -139,12 +141,12 @@
 @keyframes pal-doze { 0%, 100% { transform: rotate(5deg) translateY(1px); } 50% { transform: rotate(8deg) translateY(5px); } }
 @keyframes pal-snore { 0%, 100% { transform: scale(.5); } 50% { transform: scale(.95); } }
 
-/* walking: two steps in .68 s, at the speed of the walk in fest.js, so the feet do not slide */
-.pal.walking .leg.l { animation: pal-step .34s ease-in-out infinite alternate; }
-.pal.walking .leg.r { animation: pal-step .34s ease-in-out infinite alternate-reverse; }
-.pal.walking .all { animation: pal-walk .34s ease-in-out infinite alternate; }
-.pal.walking:not(.a-hold) .arm.l { animation: pal-arml .34s ease-in-out infinite alternate; }
-.pal.walking:not(.a-hold) .arm.r { animation: pal-armr .34s ease-in-out infinite alternate; }
+/* walking: the step takes --step, set from the speed by buddy.js (walk(dir, speed)), so the feet do not slide */
+.pal.walking .leg.l { animation: pal-step var(--step, .34s) ease-in-out infinite alternate; }
+.pal.walking .leg.r { animation: pal-step var(--step, .34s) ease-in-out infinite alternate-reverse; }
+.pal.walking .all { animation: pal-walk var(--step, .34s) ease-in-out infinite alternate; }
+.pal.walking:not(.a-hold) .arm.l { animation: pal-arml var(--step, .34s) ease-in-out infinite alternate; }
+.pal.walking:not(.a-hold) .arm.r { animation: pal-armr var(--step, .34s) ease-in-out infinite alternate; }
 @keyframes pal-step { from { transform: rotate(17deg); } to { transform: rotate(-17deg) translateY(-3px); } }
 @keyframes pal-walk { from { transform: translateY(0) rotate(calc(var(--dir, 1) * 1deg)); } to { transform: translateY(-6px) rotate(calc(var(--dir, 1) * 3deg)); } }
 @keyframes pal-arml { from { transform: rotate(-12deg); } to { transform: rotate(38deg); } }

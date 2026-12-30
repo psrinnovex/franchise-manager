@@ -79,10 +79,13 @@ const bar = (v, m) => `<div class="mbar"><i class="${v / m >= 0.85 ? 'good' : v 
 const head = (title, a, tip) => `<header class="msub"><button data-m="back" aria-label="${t('back')}">${ic('back')}</button><h1>${esc(title)}${hint(tip)}</h1>${a ? `<img src="${art(a)}" alt="">` : ''}</header>`;
 const place = i => (i < 3 ? `<img src="${art('m' + (i + 1))}" alt="${i + 1}">` : `<em>${i + 1}</em>`);
 // Yesterday's best three of this person's team, with a line that cheers them on (motiv.js: funny, silly or serious, a new one each day).
+// The store sends a day's report in the evening of the next day, so in the morning yesterday has no numbers yet: the card then
+// shows the last counted day, says which day it is, and says plainly that yesterday's report has not come in.
 function podCard() {
-  const f = me.feed, s = f.stars && f.stars.d; if (!s || !s.top || !s.top.length) return '';
-  const [tone, line] = motiv(f.team, S.lang, s.on), last = s.on === C.addDays(today(), -1);
-  return `<section><h2>${last ? t('ytop') : t('ytopd', { d: dt(s.on) })}</h2><div class="mpod">${s.top.map((r, i) => `<div class="mrow${r[5] ? ' me' : ''}"><b class="mpn">${i + 1}</b><span class="mpw"><b>${r[5] ? t('you') : esc(r[0])}</b>${r[2] != null ? `<small>IPP ${n1(r[2])}</small>` : ''}</span><span class="mpts">${n1(r[1])}</span></div>`).join('')}</div><p class="mmotiv"><i>${t(tone)}</i>${esc(line)}</p>${s.me ? `<p class="mmut">${t('starme', { r: s.me[0], n: s.me[1], p: n1(s.me[2]) })}</p>` : ''}</section>`;
+  const f = me.feed, s = f.stars, d = s && s.d; if (!C.SCORED.includes(f.team)) return '';
+  if (!d || !d.top || !d.top.length) return s ? `<section><h2>${t('ytop')}</h2><p class="mmut">${t('ytopwait')}</p></section>` : '';
+  const [tone, line] = motiv(f.team, S.lang, d.on), late = d.on !== C.addDays(today(), -1);
+  return `<section><h2>${late ? t('ytopd', { d: dt(d.on) }) : t('ytop')}</h2>${late ? `<p class="mmut mpodlate">${t('ytoplate')}</p>` : ''}<div class="mpod">${d.top.map((r, i) => `<div class="mrow${r[5] ? ' me' : ''}"><b class="mpn">${i + 1}</b><span class="mpw"><b>${r[5] ? t('you') : esc(r[0])}</b>${r[2] != null ? `<small>IPP ${n1(r[2])}</small>` : ''}</span><span class="mpts">${n1(r[1])}</span></div>`).join('')}</div><p class="mmotiv"><i>${t(tone)}</i>${esc(line)}</p>${d.me ? `<p class="mmut">${t('starme', { r: d.me[0], n: d.me[1], p: n1(d.me[2]) })}</p>` : ''}</section>`;
 }
 const board = (w, key) => (w && !w.none && w.top && w.top.length ? `<section><h2>${t(key)}</h2><div class="mboard">${w.top.map((x, i) => `<div${x[2] ? ' class="me"' : ''}>${place(i)}<b>${x[2] ? t('you') : esc(x[0])}</b><span>${n1(x[1])}</span>${x[3] ? `<small>${inr(x[3])}</small>` : ''}</div>`).join('')}</div></section>` : '');
 // The numbers of Zepto's reports behind the rank, as they are in the report.
@@ -267,7 +270,7 @@ const X = {
     const s = me.feed.stars, top = head(t('stars'), 'trophy');
     if (!s) return `${top}<div class="mempty"><img src="${art('trophy')}" alt=""><p>${t('starsnone')}</p></div>`;
     const card = (x, title) => !x ? '' : `<section><h2>${title}</h2><div class="mboard">${x.top.map((r, i) => `<div${r[5] ? ' class="me"' : ''}>${place(i)}<b>${r[5] ? t('you') : esc(r[0])}</b><span>${n1(r[1])}</span>${r[2] != null ? `<small>IPP ${n1(r[2])}</small>` : ''}</div>`).join('')}</div>${x.me ? `<p class="mmut">${t('starme', { r: x.me[0], n: x.me[1], p: n1(x.me[2]) })}</p>` : ''}</section>`;
-    return `${top}${card(s.d, t('starday', { d: dayWord(s.d.on) }))}${card(s.w, t('starweek', { d: dt(s.w.on) }))}`;
+    return `${top}${card(s.d, t('starday', { d: dayWord(s.d.on) }))}${s.d && s.d.on !== C.addDays(today(), -1) ? `<p class="mmut">${t('ytoplate')}</p>` : ''}${card(s.w, t('starweek', { d: dt(s.w.on) }))}`;
   },
   score() {
     const f = me.feed, i = Math.min(S.month, 1), s = f.week[i] && f.week[i].rank != null ? f.week[i] : null, tip = { 'Right bin': 'tipt', 'IPP speed': 'tips', 'Orders packed': 'tips', 'IPP against target': 'tips', 'Putaway of the shift': 'tipput', 'Whole store that day': 'tipstore', 'IPP target': 'tips', 'Orders target': 'tips', 'IPP of the packers': 'tips', 'Orders of the packers': 'tipu', 'Quantity target': 'tipt' }, p = f.rules.prizes || [];
