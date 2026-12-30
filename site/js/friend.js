@@ -64,16 +64,16 @@ function mate(big) {
   // The words stand in a bubble: above the small one, beside the big one, who steps aside for it. o: {sub: a second line, hide: with the button that sends them away, ms}
   const say = (text, o = {}) => {
     if (big || !leg) halt(); next((o.ms || 3400) + 1400); clearTimeout(emoT); if (emo) emo.classList.remove('in'); if (big && room() > 60) { const to = x < -room() / 2 ? -room() : 0; if (Math.abs(to - x) > 4) go(to, 420); else { x = to; who().style.translate = `${x}px 0`; } e.classList.toggle('lft', to < 0); }
-    const b = $('.pls'); b.innerHTML = `<span role="status">${html(text)}</span>${o.sub ? `<small>${html(o.sub)}</small>` : ''}${o.ask && askFn ? `<button type="button" data-p="ask">${fw(c.l, 'askme')}</button>` : ''}${o.hide ? `<button type="button" data-p="off">${fw(c.l, 'hide', { p: fw(c.l, c.kind) })}</button>` : ''}`; b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); clearTimeout(shut); shut = setTimeout(() => { if (e) $('.pls').hidden = true; }, o.ms || 3400);
+    const b = $('.pls'); b.innerHTML = `<span role="status">${html(text)}</span>${o.sub ? `<small>${html(o.sub)}</small>` : ''}${o.hide ? `<button type="button" data-p="off">${fw(c.l, 'hide', { p: fw(c.l, c.kind) })}</button>` : ''}`; b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); clearTimeout(shut); shut = setTimeout(() => { if (e) $('.pls').hidden = true; }, o.ms || 3400);
   };
   const poke = () => {
-    halt(); next(4500); if (c.waiting) return c.open(); const T = Date.now(); while (pokes.length && T - pokes[0] > 3500) pokes.shift(); pokes.push(T); const many = pokes.length > 5; if (many) pokes.length = 0; else if (pal.busy === 'dizzy') return; const was = asleep; up(); talking++; const tell = w => { say(w, { hide: !big, ask: !big, ms: 4400 }); speak(w, { l: c.l, kind: c.kind, pal }); };
+    halt(); next(4500); if (c.waiting) return c.open(); const T = Date.now(); while (pokes.length && T - pokes[0] > 3500) pokes.shift(); pokes.push(T); const many = pokes.length > 5; if (many) pokes.length = 0; else if (pal.busy === 'dizzy') return; const was = asleep; up(); talking++; const tell = w => { say(w, { hide: !big, ms: 4400 }); speak(w, { l: c.l, kind: c.kind, pal }); };
     emote(any(['heart', 'laugh', 'star', 'spark', 'note']), 1400);
     if (was) { act('oh'); return tell(fw(c.l, SAY.woke(c.kind))); } if (!met && c.name) { met = true; act('wave'); return tell(fw(c.l, 'hey', { n: c.name })); } const [m, w] = answer(c.l, c.kind, many ? 'many' : 'tap', i++, { n: c.name }); act(m); tell(w);
   };
   const tap = ev => {
     const b = ev.target.closest('[data-p]'); if (!b) { if (big && !ev.target.closest('.pls') && c.year && !still()) { const r = $('.hsky').getBoundingClientRect(), f = document.createElement('i'); f.className = 'hfw one'; f.innerHTML = FIRE(any(COL)); f.style.cssText = `left:${ev.clientX - r.left}px;top:${ev.clientY - r.top}px`; $('.hsky').append(f); setTimeout(() => f.remove(), 1300); play('boom', false, 0.5); } return; }
-    if (b.dataset.p === 'pick') { setPal(b.dataset.v); return c.picked && c.picked(); } if (b.dataset.p === 'off') { put(AWAY, '1'); hush(); return c.off && c.off(fw(c.l, 'hid', { p: fw(c.l, c.kind) })); } if (b.dataset.p === 'ask') { hush(); if (emo) emo.classList.remove('in'); return askFn && askFn(); } poke();
+    if (b.dataset.p === 'pick') { setPal(b.dataset.v); return c.picked && c.picked(); } if (b.dataset.p === 'off') { put(AWAY, '1'); hush(); return c.off && c.off(fw(c.l, 'hid', { p: fw(c.l, c.kind) })); } if (b.dataset.p === 'poke' && talkFn && talkFn() !== false) return; poke();
   };
   const FIG = (p, v) => `<button type="button" class="plb" data-p="${p}"${v ? ` data-v="${v}"` : ''}><span class="plx"></span></button>`, stop = () => { if (!e) return; if (!celebrating()) hush(); if (pal) halt(); clearTimeout(step); clearTimeout(emoT); clearInterval(snore); x = 0; emo = null; clearTimeout(idle); clearTimeout(shut); home(); if (pal) pal.stop(); if (look) look.disconnect(); e.remove(); e = pal = null; if (!big) document.body.classList.remove('haspal'); removeEventListener('pointerdown', wake); removeEventListener('scroll', wake); };
   return {
@@ -97,15 +97,15 @@ function mate(big) {
     react(what, quietly) { if (!pal || !e || !c.kind || off || celebrating() || !DOES[what]) return; up(); halt(); next(4000); talking++; $('.pls').hidden = true; act(DOES[what](c.kind)); const w = TIPS[what] && !SAY[what] ? TIPS[what][0][c.l + 1] : SAY[what] && fw(c.l, SAY[what](c.kind)); if (w && !quietly) { say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
     // A screen where people read and write: they walk out of the picture when they have said their line.
     leave() { if (!e || !pal || big) return; halt(); clearTimeout(step); $('.pls').hidden = true; off = true; const gone = () => { if (off && e) stop(); }; if (still()) return gone(); go(innerWidth + 40, 190, gone); },
-    stop, emote: name => emote(name), toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (asleep) { asleep = false; clearInterval(snore); pal.rest(base()); nap(); } if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
+    stop, emote: name => emote(name), bubble(text, ms = 5000) { if (!e || !pal) return; up(); say(text, { ms }); }, toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (asleep) { asleep = false; clearInterval(snore); pal.rest(base()); nap(); } if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
   };
 }
 // The tab that is open on the bottom bar: its emote pops above the character whenever it changes (the walk to it is in stroll).
 let tabSeen = '';
 const tabKey = () => { const n = document.querySelector('.mnav') || document.querySelector('#nav:not([hidden])'), b = n && n.querySelector('[aria-current="page"]'); return (b && b.dataset.v) || ''; };
-let talking = 0, landed = false, askFn = null; const small = mate(false), large = mate(true), act = () => (large.there ? large : small);
-// Who answers a question from the character's bubble (palask.js, set by the app that has the person's record).
-export const setAsk = fn => { askFn = fn; };
+let talking = 0, landed = false, talkFn = null; const small = mate(false), large = mate(true), act = () => (large.there ? large : small);
+// What happens when the character is tapped: it listens and answers aloud (palvoice.js, set by each app with its own data).
+export const setTalk = fn => { talkFn = fn; };
 
 /* ---------- which line, on which screen ---------- */
 const seen = new Map(), used = {}, voiced = new Map(), QUIET = 3 * 6e4, AGAIN = 30 * 6e4; let cur = { key: '' }, timer = 0, met = 0, left = 0, silent = false;
@@ -119,7 +119,7 @@ function speakUp() {
 }
 const ended = () => { const o = cur.o; if (!o || !cur.told) return; clearTimeout(timer); if (o.visit) { timer = setTimeout(() => small.leave(), 700); return; } if (o.hero && !o.waiting) timer = setTimeout(() => { if (cur.o === o && !busy() && large.there && !speaking() && !document.querySelector('.hero.away')) { const n = seen.get(o.view) || 0; seen.set(o.view, n + 1); large.tell([pick(o, n)], false, ended); } else if (cur.o === o) ended(); }, 24000 + Math.random() * 9000); };
 // A phone lets nothing sound before the first touch. What was only shown is said then, if the person is still on that screen.
-let waits = null; const wait = () => { if (waits) return; waits = atTouch(() => { waits = null; const o = cur.o; if (o && cur.told && cur.lines && !busy() && act().there) setTimeout(() => cur.o === o && !speaking() && act().tell(cur.lines, true, ended), 250); }); };
+let waits = null, quietUntil = 0; const wait = () => { if (waits) return; waits = atTouch(() => { waits = null; const o = cur.o; if (o && cur.told && cur.lines && !busy() && act().there) setTimeout(() => Date.now() > quietUntil && cur.o === o && !speaking() && act().tell(cur.lines, true, ended), 250); }); };
 export const friend = {
   // Each time a screen is drawn. o: {on, view, about: what of it is open, tips: the lines that fit, best first, sub, fun, hello: the greeting, hero: the place of the big one, visit: they go again, kind, l, name, year, waiting, open, off, picked}
   show(o) {
@@ -131,6 +131,10 @@ export const friend = {
   },
   react: (what, quietly) => { if (!friend.away) act().react(what, quietly); },
   emote: name => { if (!friend.away) act().emote(name); },
+  // What the character heard and what it answers, in its bubble (palvoice.js).
+  bubble: (text, ms) => { if (!friend.away) act().bubble(text, ms); },
+  // No screen line comes over the top while the person is talking to the character.
+  quiet: () => { clearTimeout(timer); if (cur) cur.told = true; if (waits) { waits(); waits = null; } quietUntil = Date.now() + 9000; talking++; },
   // Something was done on a screen where nobody stands: they look in, say it, and go again.
   drop(what) { const o = cur.o; if (friend.away || !o || !o.kind || busy()) return; if (large.there) return large.react(what); clearTimeout(timer); small.sync({ kind: o.kind, l: o.l, name: o.name, year: o.year, waiting: false, open: o.open, off: o.off }); small.react(what); if (o.visit) timer = setTimeout(() => small.leave(), 3600); },
   // Someone chose Chinni, Rocky or nobody.

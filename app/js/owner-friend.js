@@ -1,15 +1,17 @@
 // Chinni and Rocky in the owner's app, for the main owner, the managers and the owners who only look: which lines of coach-words.js fit the screen (friend.js shows and says them).
 // The screens put what they know in `tell` (ui.js) while they are drawn, so nothing is counted twice. Never an amount or a name of a person: others may hear it.
 import { box } from './data.js';
-import { V, A, ui, $, today, now, render, hooks, tell, toast } from './ui.js';
+import { V, A, ui, $, today, now, render, hooks, tell, toast, scope } from './ui.js';
 import { fillPals } from './fest.js';
-import { friend, palOf, yearAt, chooser } from './friend.js';
+import { friend, palOf, yearAt, chooser, setTalk } from './friend.js';
 import { alertShow } from './show.js';
 import { fw } from './fest-words.js';
 import { callName } from './voice.js';
 import { langNow } from './speak.js';
 import { openGo } from './alerts-view.js';
 import { say } from './alert-text.js';
+import { openCount } from './today.js';
+import { talk as talkVoice, answerOwner } from './palvoice.js';
 
 const L = () => (box.view ? langNow() : 0);
 // Until the owner chooses, the two take turns: one day Chinni, the next day Rocky.
@@ -31,6 +33,8 @@ function show() {
   const a = box.cloud && box.cloud.alerts; if (a && !a.came) a.came = r => { const e = document.activeElement; if (friend.away || document.hidden || document.querySelector('dialog[open]') || (e && /INPUT|TEXTAREA|SELECT/.test(e.tagName)) || document.body.classList.contains('staff')) return; alertShow({ kind: kind(), l: L(), name: box.me ? callName(box.me.name) : '', title: say(L(), r.kind, r.d)[0], hot: r.hot, open: () => { a.read(r.id); openGo(r.go); } }); };
 }
 hooks.drawn = show; hooks.saved = () => friend.drop('saved');
+// A tap on the character makes it listen: yesterday's orders, the highest IPP, what to fix today (palvoice.js).
+setTalk(() => { const D = box.D; if (!D || box.mode === 'loading' || box.mode === 'error' || box.mode === 'locked' || box.mode === 'new') return false; const k = kind(), l = L(); return talkVoice({ l, kind: k, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet() }, answer: (q, lg) => answerOwner({ D, stores: scope(), today: today(), open: openCount, kind: k }, q, lg) }); });
 A.pal = el => { friend.choose(el.dataset.v); render(true); };
 // Who comes along, for More and Account.
 hooks.chooser = () => `<section class="sec"><h2 translate="no">${fw(L(), 'with')}</h2><div style="margin-top:12px">${chooser(L(), kind(), 'data-do="pal"')}</div><p class="mut sm" translate="no" style="margin-top:8px">${fw(L(), 'withx')}</p></section>`;
