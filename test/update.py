@@ -8,6 +8,25 @@ def ok(n,v,x=''):
 def psql(q): return subprocess.run(['psql','-h','/tmp','-p','5544','-U','postgres','-Atc',q],capture_output=True,text=True,cwd='/tmp').stdout.strip()
 def snap(p,n): p.wait_for_timeout(420); p.screenshot(path=f'{OUT}/{n}.png')
 PKG={'staff':'com.pshrinnovex.franchisestaff','owner':'com.pshrinnovex.franchisemanager'}
+# The version inside an app file, as online/build.sh reads it: the tests follow the APK that is on the site, not a number written here.
+import zipfile, struct
+def ver(f):
+    m=zipfile.ZipFile(f).read('AndroidManifest.xml'); L=lambda o: struct.unpack_from('<I',m,o)[0]; S=lambda o: struct.unpack_from('<H',m,o)[0]; P=8; n,utf8,at=L(P+8),L(P+16)&256,P+L(P+20)
+    def text(i):
+        o=at+L(P+S(P+2)+4*i)
+        if utf8: o+=2 if m[o]&128 else 1; k=m[o]; o+=1; return m[o:o+k].decode()
+        return m[o+2:o+2+2*S(o)].decode('utf-16-le')
+    o=P+L(P+4)
+    while o<len(m):
+        if S(o)==0x102:
+            e=o+16; first=e+S(e+8)
+            for k in range(S(e+12)):
+                x=first+k*S(e+10)
+                if text(L(x+4))=='versionName': return text(L(x+16)) if m[x+15]==3 else str(L(x+16))
+            break
+    return ''
+V={a:ver(f'/home/claude/online/web/store-{a}.apk') for a in PKG}
+NEXT=lambda v: '.'.join(v.split('.')[:-1]+[str(int(v.split('.')[-1])+1)]) if v else '9.9'
 # What Chrome says about the phone: the installed app ('' nothing, None: Chrome cannot say, 'hang': it never answers), the Android version, and whether an app opened the page.
 # `icon`: is "Get the new icon" on? It stands in for this message (see the last part), so it is off in the other parts.
 PARTS=sys.argv[1:] or ['staff','owner','small','icon']
@@ -33,7 +52,7 @@ with sync_playwright() as pw:
     for app,name in (('staff','Store Staff'),('owner','Store Owner')):
         if app not in PARTS: continue
         file=f'/home/claude/online/web/store-{app}.apk'
-        s=login(app,phone(app,'1.1')); cfg=s.evaluate('window.FM'); ok(f'{app}: the site knows its app versions',cfg.get('apkv')=='3.0' and cfg.get('ownerapkv')=='3.0' and cfg['apk']==2 and cfg['ownerapk']==2,{k:v for k,v in cfg.items() if k!='key'})
+        s=login(app,phone(app,'1.1')); cfg=s.evaluate('window.FM'); ok(f'{app}: the site knows its app versions',cfg.get('apkv')==V['staff'] and cfg.get('ownerapkv')==V['owner'] and cfg['apk']==2 and cfg['ownerapk']==2,{k:v for k,v in cfg.items() if k!='key'})
         ok(f'{app}: the old app gets the message at once',UP(s) and 'Update your app' in s.inner_text('#upd') and name in s.inner_text('#upd') and 'Update now' in s.inner_text('#upd'),s.inner_text('body')[:300]); snap(s,f'{app}1_message')
         card='.alm' if app=='staff' else '.alc'
         with s.expect_download() as d: s.click('#upd a.mbtn')
@@ -46,13 +65,13 @@ with sync_playwright() as pw:
         if app=='staff': s.click('.mnav [data-v=more]'); s.wait_for_timeout(300); s.click('.mgrid [data-v=alerts]')
         else: s.evaluate("import('./js/ui.js').then(m=>m.go('alerts'))")
         s.wait_for_timeout(600); ok(f'{app}: the Alerts page says it as well, once',s.locator(card).filter(has_text='Update your').count()==1 and 'Get the new' not in s.inner_text('body'),s.inner_text('body')[:300]); snap(s,f'{app}4_alerts')
-        s.evaluate(f"localStorage.setItem('fm-upd-{app}','3.0|Fri Dec 25 2020')"); again(s,app); ok(f'{app}: the next day it comes again',UP(s))
+        s.evaluate(f"localStorage.setItem('fm-upd-{app}','{V[app]}|Fri Dec 25 2020')"); again(s,app); ok(f'{app}: the next day it comes again',UP(s))
         # the new app is installed while this page is open
-        s.evaluate("window.__have='3.0';document.dispatchEvent(new Event('visibilitychange'))"); s.wait_for_timeout(600); ok(f'{app}: installed and back: the message and the card go',not UP(s) and s.locator(card).filter(has_text='Update your').count()==0)
+        s.evaluate(f"window.__have='{V[app]}';document.dispatchEvent(new Event('visibilitychange'))"); s.wait_for_timeout(600); ok(f'{app}: installed and back: the message and the card go',not UP(s) and s.locator(card).filter(has_text='Update your').count()==0)
         # who sees it, and who does not
         for label,init,q,want in (
             ('an old app on Android 11, where Chrome does not say',phone(app,None,11),'',True),('an old app when Chrome says nothing',phone(app,''),'',True),('Chrome never answers, old app',phone(app,'hang'),'',True),
-            ('the new app',phone(app,'3.0'),'?v=2',False),('the new app, Chrome does not say',phone(app,None),'?v=2',False),('a still newer app',phone(app,'3.1'),'?v=2',False),
+            ('the new app',phone(app,V[app]),'?v=2',False),('the new app, Chrome does not say',phone(app,None),'?v=2',False),('a still newer app',phone(app,NEXT(V[app])),'?v=2',False),
             ('the site in Chrome, no app',phone(app,'',14,False),'',False),('an old app on the phone, the site opened in Chrome',phone(app,'1.1',14,False),'',True),
             ('no app file on the site',phone(app,'1.1',14,True,{}),'',False),('the first app file on the site',phone(app,'1.1',14,True,{'apk':1,'ownerapk':1,'apkv':'1.1','ownerapkv':'1.1'}),'',False),
             ('switched off for everyone',phone(app,'1.1',tell=0),'',False),('an iPhone',IPHONE,'',False),('a computer','','',False)):
@@ -68,7 +87,7 @@ with sync_playwright() as pw:
     # "Get the new icon": everyone in the Android app file sees it, old or new. Nobody else does.
     if 'icon' in PARTS:
         ICN='.alm.icn'; CARD=lambda p:p.locator(ICN).count()==1; OLD=lambda p:p.locator('.alm').filter(has_text='Update your').count()
-        for label,init,q,want in (('the new app file',phone('staff','3.0',icon=1),'?v=2',True),('the site in Chrome',phone('staff','',14,False,icon=1),'',False),('an iPhone',IPHONE,'',False),('switched off',phone('staff','3.0',icon=0),'?v=2',False)):
+        for label,init,q,want in (('the new app file',phone('staff',V['staff'],icon=1),'?v=2',True),('the site in Chrome',phone('staff','',14,False,icon=1),'',False),('an iPhone',IPHONE,'',False),('switched off',phone('staff','3.0',icon=0),'?v=2',False)):
             p=login('staff',init,q); ok(f'icon: {label}: '+('shown' if want else 'not shown'),CARD(p)==want and not UP(p),(p.locator(ICN).count(),UP(p))); p.click('.mnav [data-v=more]'); p.wait_for_timeout(400); ok(f'icon: {label}: under More as well' if want else f'icon: {label}: not under More',(p.locator('.mgrid [data-m=icon]').count()==1)==want); p.context.close()
         p=login('staff',phone('staff','1.1',icon=1)); ok('icon: an old app gets this card, and not "Update your app" with it',CARD(p) and not UP(p) and OLD(p)==0,(p.locator(ICN).count(),UP(p),OLD(p))); p.evaluate("document.querySelector('.alm.icn').scrollIntoView({block:'center'})"); snap(p,'icon1_card')
         r=p.evaluate("(()=>{const i=document.querySelector('.alm.icn img');return [i.complete&&i.naturalWidth,document.documentElement.scrollWidth-innerWidth]})()"); ok('icon: the picture is there and nothing sticks out',r[0]>=192 and r[1]<=0,r)
