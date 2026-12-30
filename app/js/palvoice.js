@@ -79,6 +79,39 @@ export function answerOwner(c, q, l) {
   return t('vy_no');
 }
 
+/* ---------- the microphone ---------- */
+// As soon as the app opens the phone is asked for the microphone, so a tap on the character only has to listen.
+// A phone that wants a touch first (Safari) is asked again at the first touch of the screen; one that has said no gets told how to allow it.
+let toldBlocked = false;
+const firstTouch = f => { const ev = ['pointerup', 'touchend', 'click', 'keydown'], h = () => { ev.forEach(e => removeEventListener(e, h, true)); f(); }; ev.forEach(e => addEventListener(e, h, { capture: true, passive: true })); };
+export async function micState() { try { const p = navigator.permissions && navigator.permissions.query ? await navigator.permissions.query({ name: 'microphone' }) : null; return p ? p.state : 'unknown'; } catch { return 'unknown'; } }
+// The browser's own question, and the microphone let go of at once: the character only needs it while it listens.
+export async function askMic() {
+  const md = typeof navigator !== 'undefined' && navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return 'unknown';
+  try { const s = await md.getUserMedia({ audio: true }); try { s.getTracks().forEach(t => t.stop()); } catch {} return 'granted'; }
+  catch (e) { const n = e && e.name; return n === 'NotAllowedError' || n === 'SecurityError' ? 'denied' : 'unknown'; }
+}
+// ui: { l, say(text, ms) } — the character's bubble, to say when the microphone is blocked.
+export async function micOnOpen(ui) {
+  if (!SR) return 'none';
+  const say = k => { if (ui && ui.say) ui.say(tr((ui && ui.l) || 0, k), 6500); };
+  const blocked = () => { if (!toldBlocked) { toldBlocked = true; say('vy_blocked'); } };
+  const go = async () => {
+    const st = await micState();
+    if (st === 'granted') return true;
+    if (st === 'denied') { blocked(); return true; }
+    const r = await askMic();
+    if (r === 'granted') return true;
+    // A phone that wants a touch first (Safari) refuses the same way a blocked one does: only the permission state tells them apart.
+    if (r === 'denied' && (await micState()) === 'denied') { blocked(); return true; }
+    return false;
+  };
+  const ok = await go();
+  if (!ok) firstTouch(() => { go(); });
+  return ok ? 'granted' : 'asked';
+}
+
 /* ---------- listening ---------- */
 let rec = null, busy = false;
 export const listening = () => busy;
