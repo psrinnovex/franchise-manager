@@ -15,7 +15,7 @@ export function appUpdate({ app, lang, changed }) {
   const look = async () => {
     let have = '';
     try { if (navigator.getInstalledRelatedApps) { const all = await Promise.race([navigator.getInstalledRelatedApps(), new Promise(r => setTimeout(() => r([]), 5000))]), got = (all || []).filter(x => PKG[app].includes(x.id)).map(x => String(x.version || '')).filter(Boolean).sort((a, b) => (older(a, b) ? 1 : -1)); have = got[0] || ''; } } catch (e) { console.warn(e); }
-    u.have = have; if (!F.tell || !(kind >= 2)) return false; return have && offer ? older(have, offer) : firstShell(app) || webApk(app);
+    u.have = have; if (!F.tell || !(kind >= 2)) return false; return have && offer ? older(have, offer) : firstShell(app) || webApk();
   };
   const box = () => document.getElementById('upd'), shut = () => { const d = box(); if (d) { d.close(); d.remove(); } };
   // The message, with the steps. After the tap it says where the file is, because that is where people stop.
