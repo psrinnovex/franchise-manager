@@ -48,7 +48,7 @@ const R = await p.evaluate(async () => {
   for (const tm of teams) for (const d of days) { const [tone, line] = motiv(tm, 0, d); out.tones.push([tm, d, tone]); if (!line || line.length < 10) out.lines.push([tm, d, tone, line]); }
   for (const tm of teams) for (const tone of TONES) for (let l = 0; l < 4; l++) { const [, line] = motiv(tm, l, '2026-12-30'); }
   for (const tm of teams) for (let l = 0; l < 4; l++) { const L = days.map(d => motiv(tm, l, d)[1]); if (L.some(x => !x || x.length < 10)) out.lines.push([tm, l]); if (new Set(L).size < 3) out.lines.push(['same', tm, l]); }
-  for (const k of ['ytop', 'ytopd', 'funny', 'silly', 'serious', 'close', 'askpay', 'askleavex', 'askhey', 'askthanks', 'askno', 'vy_how', 'vy_who', 'vy_orders', 'vy_orders1', 'vy_orders0', 'vy_ipp', 'vy_ipp0', 'vy_fix', 'vy_fix0', 'vy_yes', 'vy_listen', 'vy_nomic', 'vy_denied', 'vy_none', 'vy_net', 'vy_no', 'vy_thanks']) if (!W[k] || W[k].length !== 4 || W[k].some(x => !x || !x.trim())) out.words.push(k);
+  for (const k of ['ytop', 'ytopd', 'funny', 'silly', 'serious', 'close', 'askpay', 'askleavex', 'askhey', 'askthanks', 'askno', 'vy_how', 'vy_who', 'vy_orders', 'vy_orders1', 'vy_orders0', 'vy_ipp', 'vy_ipp0', 'vy_fix', 'vy_fix0', 'vy_yes', 'vy_listen', 'vy_nomic', 'vy_denied', 'vy_none', 'vy_net', 'vy_no', 'vy_thanks', 'vy_blocked', 'vy_micon']) if (!W[k] || W[k].length !== 4 || W[k].some(x => !x || !x.trim())) out.words.push(k);
   out.lang = ['how are you', 'कैसे हो', 'ಹೇಗಿದ್ದೀಯ', 'ఎలా ఉన్నావ్'].map(langOf);
   out.can = [canTalk(), canSpeak()];
   out.ans = ['my score', 'meri shift', 'top 3', 'chhutti', 'how are you', 'xyzzy'].map(q => answerStaff({ feed: window.__feed, name: 'Ravi', group: 'Packers', today: window.__today, kind: 'girl' }, q, 0));
