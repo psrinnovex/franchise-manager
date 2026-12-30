@@ -5,7 +5,7 @@ import { bring, PALS, MOVES } from './buddy.js';
 import { LIKES, LITTLE } from './acts.js';
 import { play, sfx, canRing, atTouch } from './chime.js';
 import { speak, hush, speaking, recorded } from './voice.js';
-import { hushVoice } from './palvoice.js';
+import { hushVoice, stopTalk } from './palvoice.js';
 import { fw, answer } from './fest-words.js';
 import { TIPS } from './coach-words.js';
 import { celebrating, palOf, setPal, TOWN, LIGHTS } from './fest.js';
@@ -100,7 +100,7 @@ function mate(big) {
     leave() { if (!e || !pal || big) return; halt(); clearTimeout(step); $('.pls').hidden = true; off = true; const gone = () => { if (off && e) stop(); }; if (still()) return gone(); go(innerWidth + 40, 190, gone); },
     stop, emote: name => emote(name), bubble(text, ms = 5000) { if (!e || !pal) return; up(); say(text, { ms }); },
     // The character's own recorded voice for an answer of the voice chat (palvoice.js): true when it has a recording of the words.
-    async voice(text, l) { if (!pal || !e || !text) return false; const lg = l == null ? c.l : l; if (!(await recorded(text, lg, c.kind))) return false; if (!pal || !e) return false; up(); next(4500); talking++; say(text, { ms: Math.max(3400, text.length * 85) + 700 }); speak(text, { l: lg, kind: c.kind, pal }); return true; }, toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (asleep) { asleep = false; clearInterval(snore); pal.rest(base()); nap(); } if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
+    async voice(text, l, done) { if (!pal || !e || !text) return false; const lg = l == null ? c.l : l; if (!(await recorded(text, lg, c.kind))) return false; if (!pal || !e) return false; up(); next(4500); talking++; say(text, { ms: Math.max(3400, text.length * 85) + 700 }); speak(text, { l: lg, kind: c.kind, pal, done: () => done && done() }); return true; }, toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (asleep) { asleep = false; clearInterval(snore); pal.rest(base()); nap(); } if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
   };
 }
 // The tab that is open on the bottom bar: its emote pops above the character whenever it changes (the walk to it is in stroll).
@@ -131,7 +131,7 @@ export const friend = {
   show(o) {
     if (door.length) shutDoor();
     const away = this.away, place = o.hero, alone = !o.kind || away, first0 = o.hero && !landed && !still() ? 1250 : 750; let first = first0; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
-    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; hushVoice(); if (speaking() && !celebrating()) hush(); }
+    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; hushVoice(); stopTalk(); if (speaking() && !celebrating()) hush(); }
     if (place) { small.stop(); large.sync(c, place === true ? null : place); } else { large.stop(); if (alone) small.stop(); else if (news || !o.visit) { small.sync(c); const tk = tabKey(); if (tk && tk !== tabSeen) { tabSeen = tk; if (!still()) small.emote(emoteFor(tk)); small.toTab(); first = Math.max(first, 1900); } } }
     if (!news) { if (cur.o) Object.assign(cur.o, { open: o.open, off: o.off, picked: o.picked, tips: o.tips, sub: o.sub }); return; } cur = { key, o: { ...o, hero: !!place }, told: false }; if (alone || !o.on) return; timer = setTimeout(speakUp, first);
   },
@@ -140,7 +140,7 @@ export const friend = {
   // What the character heard and what it answers, in its bubble (palvoice.js).
   bubble: (text, ms) => { if (!friend.away) act().bubble(text, ms); },
   // An answer said in the character's own recorded voice (palvoice.js); false when it has no recording of the words.
-  voice: (text, l) => (friend.away ? Promise.resolve(false) : act().voice(text, l)),
+  voice: (text, l, done) => (friend.away ? Promise.resolve(false) : act().voice(text, l, done)),
   // No screen line comes over the top while the person is talking to the character.
   quiet: () => { clearTimeout(timer); if (cur) cur.told = true; if (waits) { waits(); waits = null; } quietUntil = Date.now() + 9000; talking++; },
   // Something was done on a screen where nobody stands: they look in, say it, and go again.
