@@ -38,7 +38,7 @@ function show() {
 hooks.drawn = show; hooks.saved = () => friend.drop('saved');
 // A tap on the character makes it listen: yesterday's orders, the highest IPP, what to fix today (palvoice.js).
 // The context of the voice chat at this moment: the stores and days that are open, the language and the character.
-const voiceCtx = () => { const D = box.D; if (!D || box.mode === 'loading' || box.mode === 'error' || box.mode === 'locked' || box.mode === 'new' || friend.away) return null; const k = kind(), l = L(); return { l, kind: k, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), voice: (text, l) => friend.voice(text, l) }, answer: (q, lg) => answerOwner({ D, stores: scope(), today: today(), open: openCount, kind: k }, q, lg) }; };
+const voiceCtx = () => { const D = box.D; if (!D || box.mode === 'loading' || box.mode === 'error' || box.mode === 'locked' || box.mode === 'new' || friend.away) return null; const k = kind(), l = L(); return { l, kind: k, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), listen: on => friend.listen(on), voice: (text, l) => friend.voice(text, l) }, answer: (q, lg) => answerOwner({ D, stores: scope(), today: today(), open: openCount, kind: k }, q, lg) }; };
 setTalk(() => { const o = voiceCtx(); return o ? talkVoice(o) : false; });
 // No tap needed: the character listens by itself while the app is open, and answers what it hears.
 autoTalk(voiceCtx);

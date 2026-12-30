@@ -52,7 +52,7 @@ function mate(big) {
     await run(from, mid); if (!here()) return; p.walk(0); p.do('wave'); await wait(1200); if (!here()) return; if (!pal.busy && !leg && !speaking() && !c.waiting) pal.do('wave'); await wait(1300); if (!here()) return; const m = any(LIKES[k]); p.do(m); await wait(MOVES[m][0] + 300); if (!here()) return; await run(mid, to); if (here()) { p.stop(); g.remove(); guest = null; }
   }
   function stroll() {
-    if (!pal || !e || asleep || leg || off || still()) return; if (!e.isConnected || document.hidden || pal.busy || speaking() || !$('.pls').hidden || document.body.matches('.showing,.talk,.picking') || celebrating() || e.classList.contains('away')) return next(1500);
+    if (!pal || !e || asleep || leg || off || hear || still()) return; if (!e.isConnected || document.hidden || pal.busy || speaking() || !$('.pls').hidden || document.body.matches('.showing,.talk,.picking') || celebrating() || e.classList.contains('away')) return next(1500);
     if (!big) {
       const T = tabNow(); if (!T) return next(2500); if (T.y != null) e.style.bottom = `${T.y}px`;
       if (Math.abs(T.x - x) > 2) return go(T.x, SPEED, () => { trick(); next(4200 + Math.random() * 2400); });
@@ -60,7 +60,9 @@ function mate(big) {
     }
     if (room() < 60 || Math.random() < 0.6) { trick(); return next(4300 + Math.random() * 1800); } x = Math.max(x, -room()); go(x < -room() / 2 ? 0 : -room(), SPEED, () => { trick(); next(3900 + Math.random() * 1500); });
   }
-  const nap = () => { clearTimeout(idle); idle = setTimeout(() => { if (pal && !document.hidden && !speaking()) { halt(); asleep = true; pal.rest('sleep'); emote('zzz', 4200); clearInterval(snore); snore = setInterval(() => asleep && !document.hidden && emote('zzz', 4200), 6000); } }, 90000); }, base = () => (c.waiting ? 'hold' : 'idle'), up = () => { if (asleep) { asleep = false; pal.rest(base()); } nap(); };
+  const nap = () => { clearTimeout(idle); idle = setTimeout(() => { if (pal && !document.hidden && !speaking() && !hear) { halt(); asleep = true; pal.rest('sleep'); emote('zzz', 4200); clearInterval(snore); snore = setInterval(() => asleep && !document.hidden && emote('zzz', 4200), 6000); } }, 90000); }, base = () => (c.waiting ? 'hold' : 'idle'), up = () => { if (asleep) { asleep = false; pal.rest(base()); } nap(); };
+  // While the microphone is open (palvoice.js): it wakes, stands still and listens — hand at the ear, the lines moving.
+  let hear = false; const listen = on => { if (!pal || !e) return; hear = !!on; pal.listen(hear); if (hear) { up(); halt(); clearTimeout(step); } else if (e.isConnected && !off) { nap(); next(2600); } };
   const wake = ev => { if (!pal) return; nap(); if (!asleep) return; asleep = false; clearInterval(snore); pal.rest(base()); next(2500); if (ev && ev.target && e.contains(ev.target)) return; act('oh', 0.2); };
   // The words stand in a bubble: above the small one, beside the big one, who steps aside for it. o: {sub: a second line, hide: with the button that sends them away, ms}
   const say = (text, o = {}) => {
@@ -98,7 +100,7 @@ function mate(big) {
     react(what, quietly) { if (!pal || !e || !c.kind || off || celebrating() || !DOES[what]) return; up(); halt(); next(4000); talking++; $('.pls').hidden = true; act(DOES[what](c.kind)); const w = TIPS[what] && !SAY[what] ? (pickOne(what, c.l) || [])[1] : SAY[what] && fw(c.l, SAY[what](c.kind)); if (w && !quietly) { remember(w); hushVoice(); say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
     // A screen where people read and write: they walk out of the picture when they have said their line.
     leave() { if (!e || !pal || big) return; halt(); clearTimeout(step); $('.pls').hidden = true; off = true; const gone = () => { if (off && e) stop(); }; if (still()) return gone(); go(innerWidth + 40, 190, gone); },
-    stop, emote: name => emote(name), bubble(text, ms = 5000) { if (!e || !pal) return; up(); say(text, { ms }); },
+    stop, listen, emote: name => emote(name), bubble(text, ms = 5000) { if (!e || !pal) return; up(); say(text, { ms }); },
     // The character's own recorded voice for an answer of the voice chat (palvoice.js): true when it has a recording of the words.
     async voice(text, l, done) { if (!pal || !e || !text) return false; const lg = l == null ? c.l : l; if (!(await recorded(text, lg, c.kind))) return false; if (!pal || !e) return false; up(); next(4500); talking++; const shown = text.replace(/\u0001/g, ' '); say(shown, { ms: Math.max(3400, shown.length * 85) + 700 }); speak(text, { l: lg, kind: c.kind, pal, done: () => done && done() }); return true; }, toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (asleep) { asleep = false; clearInterval(snore); pal.rest(base()); nap(); } if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
   };
@@ -133,12 +135,14 @@ export const friend = {
   show(o) {
     if (door.length) shutDoor();
     const away = this.away, place = o.hero, alone = !o.kind || away, first0 = o.hero && !landed && !still() ? 1250 : 750; let first = first0; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
-    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; hushVoice(); stopTalk(); if (speaking() && !celebrating()) hush(); }
+    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; hushVoice(); stopTalk(false, true); if (speaking() && !celebrating()) hush(); }
     if (place) { small.stop(); large.sync(c, place === true ? null : place); } else { large.stop(); if (alone) small.stop(); else if (news || !o.visit) { small.sync(c); const tk = tabKey(); if (tk && tk !== tabSeen) { tabSeen = tk; if (!still()) small.emote(emoteFor(tk)); small.toTab(); first = Math.max(first, 1900); } } }
     if (!news) { if (cur.o) Object.assign(cur.o, { open: o.open, off: o.off, picked: o.picked, tips: o.tips, sub: o.sub }); return; } cur = { key, o: { ...o, hero: !!place }, told: false }; if (alone || !o.on) return; timer = setTimeout(speakUp, first);
   },
   react: (what, quietly) => { if (!friend.away) act().react(what, quietly); },
   emote: name => { if (!friend.away) act().emote(name); },
+  // The microphone is open (palvoice.js): the character stands and listens, hand at the ear.
+  listen: on => { if (!friend.away) act().listen(on); },
   // What the character heard and what it answers, in its bubble (palvoice.js).
   bubble: (text, ms) => { if (!friend.away) act().bubble(text, ms); },
   // An answer said in the character's own recorded voice (palvoice.js); false when it has no recording of the words.
