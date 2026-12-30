@@ -9,7 +9,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 - `online/files.py <folder>` writes `files.json`, the list of the app's files, and the version in `sw.js`. `build.sh` runs it. After a change in `site/` by hand, or after a merge that touched `site/`, run `python3 online/files.py site`, or phones may keep the version they have.
 - `online/db/schema.sql` is the database: tables and who may read what.
 - `android/` is the two Android apps, Store Owner (opens `/owner`) and Store Staff (opens `/staff`). `android/build.sh` makes the APKs on any Ubuntu computer. They open the live site, so they need a new version only when the app shell itself changes. From version 3.0 they can show alerts.
-- Version 3.1 of both Android apps adds the microphone: `RECORD_AUDIO` is in `AndroidManifest.xml` and `Main.java` asks the phone for it when the app opens (without it Chrome may not let the page use the microphone inside the app). Build both with the **same key** as before, so they install over 3.0 and the login stays:
+- **Version 3.1 of both Android apps** adds the microphone (`RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` in `AndroidManifest.xml`; `Main.java` asks the phone for it when the app opens) — without it Chrome may not let the page use the microphone inside the app. The old signing key is not available any more, so 3.1 is signed with a new key and has **new package names**: `com.pshrinnovex.franchisestaff2` and `com.pshrinnovex.franchisemanager2`. Android does not install an app signed with another key over the old one, so 3.1 goes in **beside** 3.0 as a new app; the new fingerprint is in `.well-known/assetlinks.json` and both packages are in `related_applications`. The update message tells the person to remove the old app after installing the new one (the login stays, it is Chrome's). Build:
 
       cd android
       ./build.sh staff <key .p12> <password file> 31 3.1
@@ -17,7 +17,7 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
       cp store-staff.apk store-owner.apk ../online/web/
       cd ../online && ./build.sh <project url> <publishable key> && cp -r dist/. ../site/
 
-  `online/build.sh` reads the version from the APK itself, so every phone still on 3.0 is told "Update your app" as soon as the site is published, downloads `/store-staff.apk` (or `/store-owner.apk`) and installs it over the old app. No number is written by hand.
+  `online/build.sh` reads the version from the APK itself, so every phone still on 3.0 is told "Update your app" as soon as the site is published, downloads `/store-staff.apk` (or `/store-owner.apk`) and installs it. The 3.1 key is `franchise-signing.p12` (alias `franchise`), kept outside this repository — never commit it.
 - `test/` holds the checks. `attack.mjs` tries to break the privacy rules on a local copy. `base.mjs` fills that copy with the examples and logins that `attack3.mjs` to `attack9.mjs` and most tests in Python start from (`fresh.sh`, `mkcopy.mjs`, `base.mjs`, then the test). `new.py` and `new2.py` did this before; they still walk through the report for each shift, which the app does not have any more.
 - A search box is made with `search` in `ui.js`. Its action only keeps the words; `ui.js` draws the list. The box that is typed in is never replaced, or the cursor would go before the first letter. `node test/search.mjs` checks every search box.
 
