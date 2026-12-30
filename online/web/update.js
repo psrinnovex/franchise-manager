@@ -4,7 +4,8 @@
 // in the web manifest). online/web/tell.txt switches the message on (1) or off (0) for everyone. Where Chrome does not say, the first app is known by how it opens the page: it comes from Android, without ?v=.
 import { tr, LANGS } from './lang.js';
 import { firstShell } from './alerts.js';
-const PKG = { staff: 'com.pshrinnovex.franchisestaff2', owner: 'com.pshrinnovex.franchisemanager2' };   // 3.1 and on: a new app beside the old 3.0 one (its key is gone)
+// 3.1 and on is a new app beside the old 3.0 one (its key is gone), so both packages are looked at and the newest one that is installed counts.
+const PKG = { staff: ['com.pshrinnovex.franchisestaff2', 'com.pshrinnovex.franchisestaff'], owner: ['com.pshrinnovex.franchisemanager2', 'com.pshrinnovex.franchisemanager'] };
 const nums = v => String(v || '').split('.').map(x => parseInt(x, 10) || 0);
 export const older = (a, b) => { const x = nums(a), y = nums(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
 
@@ -13,7 +14,7 @@ export function appUpdate({ app, lang, changed }) {
   const mark = () => `${u.offer}|${new Date().toDateString()}`, asked = () => { try { return localStorage.getItem(KEY) === mark(); } catch { return false; } }, note = () => { try { localStorage.setItem(KEY, mark()); } catch {} };
   const look = async () => {
     let have = '';
-    try { if (navigator.getInstalledRelatedApps) { const all = await Promise.race([navigator.getInstalledRelatedApps(), new Promise(r => setTimeout(() => r([]), 5000))]), a = (all || []).find(x => x.id === PKG[app]); have = (a && a.version) || ''; } } catch (e) { console.warn(e); }
+    try { if (navigator.getInstalledRelatedApps) { const all = await Promise.race([navigator.getInstalledRelatedApps(), new Promise(r => setTimeout(() => r([]), 5000))]), got = (all || []).filter(x => PKG[app].includes(x.id)).map(x => String(x.version || '')).filter(Boolean).sort((a, b) => (older(a, b) ? 1 : -1)); have = got[0] || ''; } } catch (e) { console.warn(e); }
     u.have = have; if (!F.tell || !(kind >= 2)) return false; return have && offer ? older(have, offer) : firstShell(app);
   };
   const box = () => document.getElementById('upd'), shut = () => { const d = box(); if (d) { d.close(); d.remove(); } };
