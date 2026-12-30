@@ -7,7 +7,7 @@ def ok(n,v,x=''):
     global bad; bad+=0 if v else 1; print('ok  ' if v else 'FAIL',n,'' if v else str(x)[:600],flush=True)
 def psql(q): return subprocess.run(['psql','-h','/tmp','-p','5544','-U','postgres','-Atc',q],capture_output=True,text=True,cwd='/tmp').stdout.strip()
 def snap(p,n): p.wait_for_timeout(420); p.screenshot(path=f'{OUT}/{n}.png')
-PKG={'staff':'com.pshrinnovex.franchisestaff','owner':'com.pshrinnovex.franchisemanager'}
+PKG={'staff':'com.pshrinnovex.franchisestaff2','owner':'com.pshrinnovex.franchisemanager2'}
 # The version inside an app file, as online/build.sh reads it: the tests follow the APK that is on the site, not a number written here.
 import zipfile, struct
 def ver(f):

@@ -4,7 +4,7 @@
 // in the web manifest). online/web/tell.txt switches the message on (1) or off (0) for everyone. Where Chrome does not say, the first app is known by how it opens the page: it comes from Android, without ?v=.
 import { tr, LANGS } from './lang.js';
 import { firstShell } from './alerts.js';
-const PKG = { staff: 'com.pshrinnovex.franchisestaff', owner: 'com.pshrinnovex.franchisemanager' };
+const PKG = { staff: 'com.pshrinnovex.franchisestaff2', owner: 'com.pshrinnovex.franchisemanager2' };   // 3.1 and on: a new app beside the old 3.0 one (its key is gone)
 const nums = v => String(v || '').split('.').map(x => parseInt(x, 10) || 0);
 export const older = (a, b) => { const x = nums(a), y = nums(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
 

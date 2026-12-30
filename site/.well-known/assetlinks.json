@@ -22,5 +22,29 @@
     "A0:FD:2A:E1:F5:FF:BD:18:AB:D1:E3:F6:0E:32:28:F3:11:1E:82:E9:CD:6D:79:82:C0:B7:8E:1C:75:20:29:DC"
    ]
   }
+ },
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "com.pshrinnovex.franchisemanager2",
+   "sha256_cert_fingerprints": [
+    "8F:5B:78:B7:2D:48:AA:70:48:E2:25:F5:B5:C6:BC:54:03:C4:64:46:65:CE:AD:EB:A2:FB:BE:EA:CF:2F:76:E9"
+   ]
+  }
+ },
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "com.pshrinnovex.franchisestaff2",
+   "sha256_cert_fingerprints": [
+    "8F:5B:78:B7:2D:48:AA:70:48:E2:25:F5:B5:C6:BC:54:03:C4:64:46:65:CE:AD:EB:A2:FB:BE:EA:CF:2F:76:E9"
+   ]
+  }
  }
 ]
