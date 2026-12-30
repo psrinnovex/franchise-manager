@@ -96,7 +96,9 @@ export async function askMic() {
 export async function micOnOpen(ui) {
   if (!SR) return 'none';
   const say = k => { if (ui && ui.say) ui.say(tr((ui && ui.l) || 0, k), 6500); };
-  const blocked = () => { if (!toldBlocked) { toldBlocked = true; say('vy_blocked'); } };
+  const blocked = () => { if (!toldBlocked) { toldBlocked = true; say('vy_blocked'); back(); } };
+  // After the microphone is allowed in the phone's settings and the person comes back, the character says that it can hear now.
+  const back = () => { const w = async () => { if (document.hidden) return; if ((await micState()) === 'granted') { toldBlocked = false; removeEventListener('visibilitychange', w); say('vy_micon'); } }; addEventListener('visibilitychange', w); };
   const go = async () => {
     const st = await micState();
     if (st === 'granted') return true;
