@@ -9,6 +9,7 @@ import { fw, answer } from './fest-words.js';
 import { TIPS } from './coach-words.js';
 import { celebrating, palOf, setPal, TOWN, LIGHTS } from './fest.js';
 import { LANGS } from './lang.js';
+import { EMO, emoteFor } from './emotes.js';
 
 const AWAY = 'fm-pal-away', get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches, html = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), any = L => L[Math.floor(Math.random() * L.length)];
@@ -27,7 +28,14 @@ export const heroPlace = () => '<div class="hero" data-hero></div>';
 function mate(big) {
   let e = null, pal = null, c = null, look = null, i = 0, idle = 0, shut = 0, asleep = false, met = false, x = 0, leg = null, step = 0, ends = 0, off = false; const pokes = [], act = (m, vol = 0.4) => { pal.do(m); sfx(c.kind, m, vol); }, $ = s => e.querySelector(s), who = () => (big ? $('.plb') : e);
   // They walk from the right side to the left and back, and do something small at each end. x: how far they are from their place on the right, 0 or less.
-  const SPEED = big ? 52 : 28, size = () => $('.plb').offsetWidth || 90, room = () => Math.max(0, big ? e.clientWidth - size() - 20 : Math.min(innerWidth, 560) - size() - 16), side = () => e && e.classList.toggle('lft', x < -room() / 2);
+  const SPEED = big ? 52 : 46, size = () => $('.plb').offsetWidth || 90, room = () => Math.max(0, big ? e.clientWidth - size() - 20 : Math.min(innerWidth, 560) - size() - 16), side = () => e && e.classList.toggle('lft', big ? x < -room() / 2 : x < (innerWidth - size()) / 2);
+  // The small one lives on the bar at the bottom: it walks along the bar's top edge and stops under the tab that is open.
+  // In the owner's wide screen the bar is a column at the side, and it sits at the foot of it.
+  const bar = () => document.querySelector('.mnav') || document.querySelector('#nav:not([hidden])');
+  const tabNow = () => { const n = bar(); if (!n) return null; const r = n.getBoundingClientRect(), b = n.querySelector('[aria-current="page"]'), s = size(), v = (b && b.dataset.v) || ''; if (r.height > r.width * 1.6) return { v, x: Math.max(0, r.width / 2 - s / 2), y: Math.round(innerHeight - r.bottom + 12) }; const c = b ? b.getBoundingClientRect().left + b.getBoundingClientRect().width / 2 : innerWidth / 2; return { v, x: Math.max(4, Math.min(innerWidth - s - 4, c - s / 2)), y: null }; };
+  // A small picture that pops above the head for a moment: the tab just opened, a win, a yawn (emotes.js).
+  let emo = null, emoT = 0;
+  const emote = (name, ms = 1800) => { if (!e || big || !EMO[name]) return; if (!emo || !emo.isConnected) { emo = document.createElement('span'); emo.className = 'ple'; emo.setAttribute('aria-hidden', 'true'); e.append(emo); } emo.innerHTML = EMO[name]; emo.classList.remove('in'); void emo.offsetWidth; emo.classList.add('in'); clearTimeout(emoT); emoT = setTimeout(() => emo && emo.classList.remove('in'), ms); };
   const ENDS = big ? { girl: ['twirl', 'wave', 'kiss', 'giggle', 'dance', 'jump', 'love', ...LIKES.girl], boy: ['flex', 'cool', 'wave', 'dance', 'jump', ...LIKES.boy] } : { girl: ['twirl', 'wave', 'kiss', 'giggle', ...LITTLE.girl], boy: ['flex', 'cool', 'thumbs', 'wave', ...LITTLE.boy] };
   // Everything they can do comes once, in a new order each time, before anything comes again.
   let deck = [], of = ''; const next1 = () => { if (!deck.length || of !== c.kind) { of = c.kind; deck = [...ENDS[c.kind]]; for (let j = deck.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [deck[j], deck[r]] = [deck[r], deck[j]]; } } return deck.pop(); };
@@ -44,24 +52,30 @@ function mate(big) {
   }
   function stroll() {
     if (!pal || !e || asleep || leg || off || still()) return; if (!e.isConnected || document.hidden || pal.busy || speaking() || !$('.pls').hidden || document.body.matches('.showing,.talk,.picking') || celebrating() || e.classList.contains('away')) return next(1500);
-    if (room() < 60 || (big && Math.random() < 0.6)) { trick(); return next(big ? 4300 + Math.random() * 1800 : 5200 + Math.random() * 3500); } x = Math.max(x, -room()); go(x < -room() / 2 ? 0 : -room() * (big ? 1 : 0.8 + Math.random() * 0.2), SPEED, () => { trick(); next(big ? 3900 + Math.random() * 1500 : 4200 + Math.random() * 2500); });
+    if (!big) {
+      const T = tabNow(); if (!T) return next(2500); if (T.y != null) e.style.bottom = `${T.y}px`;
+      if (Math.abs(T.x - x) > 2) return go(T.x, SPEED, () => { trick(); next(4200 + Math.random() * 2400); });
+      trick(); return next(5200 + Math.random() * 3500);
+    }
+    if (room() < 60 || Math.random() < 0.6) { trick(); return next(4300 + Math.random() * 1800); } x = Math.max(x, -room()); go(x < -room() / 2 ? 0 : -room(), SPEED, () => { trick(); next(3900 + Math.random() * 1500); });
   }
   const nap = () => { clearTimeout(idle); idle = setTimeout(() => { if (pal && !document.hidden && !speaking()) { halt(); asleep = true; pal.rest('sleep'); } }, 90000); }, base = () => (c.waiting ? 'hold' : 'idle'), up = () => { if (asleep) { asleep = false; pal.rest(base()); } nap(); };
   const wake = ev => { if (!pal) return; nap(); if (!asleep) return; asleep = false; pal.rest(base()); next(2500); if (ev && ev.target && e.contains(ev.target)) return; act('oh', 0.2); };
   // The words stand in a bubble: above the small one, beside the big one, who steps aside for it. o: {sub: a second line, hide: with the button that sends them away, ms}
   const say = (text, o = {}) => {
-    halt(); next((o.ms || 3400) + 1400); if (big && room() > 60) { const to = x < -room() / 2 ? -room() : 0; if (Math.abs(to - x) > 4) go(to, 420); else { x = to; who().style.translate = `${x}px 0`; } e.classList.toggle('lft', to < 0); }
-    const b = $('.pls'); b.innerHTML = `<span role="status">${html(text)}</span>${o.sub ? `<small>${html(o.sub)}</small>` : ''}${o.hide ? `<button type="button" data-p="off">${fw(c.l, 'hide', { p: fw(c.l, c.kind) })}</button>` : ''}`; b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); clearTimeout(shut); shut = setTimeout(() => { if (e) $('.pls').hidden = true; }, o.ms || 3400);
+    if (big || !leg) halt(); next((o.ms || 3400) + 1400); clearTimeout(emoT); if (emo) emo.classList.remove('in'); if (big && room() > 60) { const to = x < -room() / 2 ? -room() : 0; if (Math.abs(to - x) > 4) go(to, 420); else { x = to; who().style.translate = `${x}px 0`; } e.classList.toggle('lft', to < 0); }
+    const b = $('.pls'); b.innerHTML = `<span role="status">${html(text)}</span>${o.sub ? `<small>${html(o.sub)}</small>` : ''}${o.ask && askFn ? `<button type="button" data-p="ask">${fw(c.l, 'askme')}</button>` : ''}${o.hide ? `<button type="button" data-p="off">${fw(c.l, 'hide', { p: fw(c.l, c.kind) })}</button>` : ''}`; b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); clearTimeout(shut); shut = setTimeout(() => { if (e) $('.pls').hidden = true; }, o.ms || 3400);
   };
   const poke = () => {
-    halt(); next(4500); if (c.waiting) return c.open(); const T = Date.now(); while (pokes.length && T - pokes[0] > 3500) pokes.shift(); pokes.push(T); const many = pokes.length > 5; if (many) pokes.length = 0; else if (pal.busy === 'dizzy') return; const was = asleep; up(); talking++; const tell = w => { say(w, { hide: !big, ms: 4400 }); speak(w, { l: c.l, kind: c.kind, pal }); };
+    halt(); next(4500); if (c.waiting) return c.open(); const T = Date.now(); while (pokes.length && T - pokes[0] > 3500) pokes.shift(); pokes.push(T); const many = pokes.length > 5; if (many) pokes.length = 0; else if (pal.busy === 'dizzy') return; const was = asleep; up(); talking++; const tell = w => { say(w, { hide: !big, ask: !big, ms: 4400 }); speak(w, { l: c.l, kind: c.kind, pal }); };
+    emote(any(['heart', 'laugh', 'star', 'spark', 'note']), 1400);
     if (was) { act('oh'); return tell(fw(c.l, SAY.woke(c.kind))); } if (!met && c.name) { met = true; act('wave'); return tell(fw(c.l, 'hey', { n: c.name })); } const [m, w] = answer(c.l, c.kind, many ? 'many' : 'tap', i++, { n: c.name }); act(m); tell(w);
   };
   const tap = ev => {
     const b = ev.target.closest('[data-p]'); if (!b) { if (big && !ev.target.closest('.pls') && c.year && !still()) { const r = $('.hsky').getBoundingClientRect(), f = document.createElement('i'); f.className = 'hfw one'; f.innerHTML = FIRE(any(COL)); f.style.cssText = `left:${ev.clientX - r.left}px;top:${ev.clientY - r.top}px`; $('.hsky').append(f); setTimeout(() => f.remove(), 1300); play('boom', false, 0.5); } return; }
-    if (b.dataset.p === 'pick') { setPal(b.dataset.v); return c.picked && c.picked(); } if (b.dataset.p === 'off') { put(AWAY, '1'); hush(); return c.off && c.off(fw(c.l, 'hid', { p: fw(c.l, c.kind) })); } poke();
+    if (b.dataset.p === 'pick') { setPal(b.dataset.v); return c.picked && c.picked(); } if (b.dataset.p === 'off') { put(AWAY, '1'); hush(); return c.off && c.off(fw(c.l, 'hid', { p: fw(c.l, c.kind) })); } if (b.dataset.p === 'ask') { hush(); if (emo) emo.classList.remove('in'); return askFn && askFn(); } poke();
   };
-  const FIG = (p, v) => `<button type="button" class="plb" data-p="${p}"${v ? ` data-v="${v}"` : ''}><span class="plx"></span></button>`, stop = () => { if (!e) return; if (!celebrating()) hush(); if (pal) halt(); clearTimeout(step); x = 0; clearTimeout(idle); clearTimeout(shut); home(); if (pal) pal.stop(); if (look) look.disconnect(); e.remove(); e = pal = null; if (!big) document.body.classList.remove('haspal'); removeEventListener('pointerdown', wake); removeEventListener('scroll', wake); };
+  const FIG = (p, v) => `<button type="button" class="plb" data-p="${p}"${v ? ` data-v="${v}"` : ''}><span class="plx"></span></button>`, stop = () => { if (!e) return; if (!celebrating()) hush(); if (pal) halt(); clearTimeout(step); clearTimeout(emoT); x = 0; emo = null; clearTimeout(idle); clearTimeout(shut); home(); if (pal) pal.stop(); if (look) look.disconnect(); e.remove(); e = pal = null; if (!big) document.body.classList.remove('haspal'); removeEventListener('pointerdown', wake); removeEventListener('scroll', wake); };
   return {
     // o: {kind, l, name, year, waiting: the gift is still closed, open, off, picked}. Without a kind the big place shows both, and the person takes one.
     sync(o, place) {
@@ -69,7 +83,7 @@ function mate(big) {
       if (e && !back) { const at = big && document.createElement('div'); if (at) { e.replaceWith(at); place = at; } stop(); }
       if (!e) {
         e = document.createElement('div'); e.setAttribute('translate', 'no'); e.addEventListener('click', tap); const figs = c.none ? '' : c.kind ? FIG('poke') : FIG('pick', 'girl') + FIG('pick', 'boy');
-        if (big) { e.className = `hero${c.year ? ' ny' : ''}${c.kind || c.none ? '' : ' two'}`; e.innerHTML = `${SCENE(c.year)}<div class="pls" hidden></div>${figs}`; place.replaceWith(e); look = 'IntersectionObserver' in window ? new IntersectionObserver(([x]) => x.target.classList.toggle('away', !x.isIntersecting)) : null; if (look) look.observe(e); } else { e.id = 'pal'; e.innerHTML = `<div class="pls" hidden></div>${figs}`; document.body.append(e); document.body.classList.add('haspal'); }
+        if (big) { e.className = `hero${c.year ? ' ny' : ''}${c.kind || c.none ? '' : ' two'}`; e.innerHTML = `${SCENE(c.year)}<div class="pls" hidden></div>${figs}`; place.replaceWith(e); look = 'IntersectionObserver' in window ? new IntersectionObserver(([x]) => x.target.classList.toggle('away', !x.isIntersecting)) : null; if (look) look.observe(e); } else { e.id = 'pal'; e.innerHTML = `<div class="pls" hidden></div>${figs}`; document.body.append(e); document.body.classList.add('haspal'); const T = tabNow(); x = T ? T.x : innerWidth - size() - 8; e.style.translate = `${x}px 0`; if (T && T.y != null) e.style.bottom = `${T.y}px`; side(); }
         addEventListener('pointerdown', wake, { passive: true }); addEventListener('scroll', wake, { passive: true });
       }
       e.lang = LANGS[c.l][0]; off = false; asleep = false; for (const b of e.querySelectorAll('.plb')) b.setAttribute('aria-label', fw(c.l, c.waiting ? 'waiting' : b.dataset.v || c.kind)); if (pal) { halt(); pal.stop(); pal = null; } if (c.none) return;
@@ -82,11 +96,16 @@ function mate(big) {
     // Something happened in the app. `quietly` moves without words.
     react(what, quietly) { if (!pal || !e || !c.kind || off || celebrating() || !DOES[what]) return; up(); halt(); next(4000); talking++; $('.pls').hidden = true; act(DOES[what](c.kind)); const w = TIPS[what] && !SAY[what] ? TIPS[what][0][c.l + 1] : SAY[what] && fw(c.l, SAY[what](c.kind)); if (w && !quietly) { say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
     // A screen where people read and write: they walk out of the picture when they have said their line.
-    leave() { if (!e || !pal || big) return; halt(); clearTimeout(step); $('.pls').hidden = true; off = true; const gone = () => { if (off && e) stop(); }; if (still()) return gone(); go(innerWidth - e.getBoundingClientRect().left + x + 30, 190, gone); },
-    stop, get there() { return !!e; }, get kind() { return c && c.kind; },
+    leave() { if (!e || !pal || big) return; halt(); clearTimeout(step); $('.pls').hidden = true; off = true; const gone = () => { if (off && e) stop(); }; if (still()) return gone(); go(innerWidth + 40, 190, gone); },
+    stop, emote: name => emote(name), toTab() { if (big || !e || !pal || off) return; const T = tabNow(); if (!T) return; if (T.y != null) e.style.bottom = `${T.y}px`; halt(); if (Math.abs(T.x - x) <= 2) return; if (still()) { x = T.x; e.style.translate = `${x}px 0`; side(); } else go(T.x, SPEED); }, get there() { return !!e; }, get kind() { return c && c.kind; },
   };
 }
-let talking = 0, landed = false; const small = mate(false), large = mate(true), act = () => (large.there ? large : small);
+// The tab that is open on the bottom bar: its emote pops above the character whenever it changes (the walk to it is in stroll).
+let tabSeen = '';
+const tabKey = () => { const n = document.querySelector('.mnav') || document.querySelector('#nav:not([hidden])'), b = n && n.querySelector('[aria-current="page"]'); return (b && b.dataset.v) || ''; };
+let talking = 0, landed = false, askFn = null; const small = mate(false), large = mate(true), act = () => (large.there ? large : small);
+// Who answers a question from the character's bubble (palask.js, set by the app that has the person's record).
+export const setAsk = fn => { askFn = fn; };
 
 /* ---------- which line, on which screen ---------- */
 const seen = new Map(), used = {}, voiced = new Map(), QUIET = 3 * 6e4, AGAIN = 30 * 6e4; let cur = { key: '' }, timer = 0, met = 0, left = 0, silent = false;
@@ -105,12 +124,13 @@ export const friend = {
   // Each time a screen is drawn. o: {on, view, about: what of it is open, tips: the lines that fit, best first, sub, fun, hello: the greeting, hero: the place of the big one, visit: they go again, kind, l, name, year, waiting, open, off, picked}
   show(o) {
     if (door.length) shutDoor();
-    const away = this.away, place = o.hero, alone = !o.kind || away, first = o.hero && !landed && !still() ? 1250 : 750; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
+    const away = this.away, place = o.hero, alone = !o.kind || away, first0 = o.hero && !landed && !still() ? 1250 : 750; let first = first0; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
     const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; if (speaking() && !celebrating()) hush(); }
-    if (place) { small.stop(); large.sync(c, place === true ? null : place); } else { large.stop(); if (alone) small.stop(); else if (news || !o.visit) small.sync(c); }
+    if (place) { small.stop(); large.sync(c, place === true ? null : place); } else { large.stop(); if (alone) small.stop(); else if (news || !o.visit) { small.sync(c); const tk = tabKey(); if (tk && tk !== tabSeen) { tabSeen = tk; if (!still()) small.emote(emoteFor(tk)); small.toTab(); first = Math.max(first, 1900); } } }
     if (!news) { if (cur.o) Object.assign(cur.o, { open: o.open, off: o.off, picked: o.picked, tips: o.tips, sub: o.sub }); return; } cur = { key, o: { ...o, hero: !!place }, told: false }; if (alone || !o.on) return; timer = setTimeout(speakUp, first);
   },
   react: (what, quietly) => { if (!friend.away) act().react(what, quietly); },
+  emote: name => { if (!friend.away) act().emote(name); },
   // Something was done on a screen where nobody stands: they look in, say it, and go again.
   drop(what) { const o = cur.o; if (friend.away || !o || !o.kind || busy()) return; if (large.there) return large.react(what); clearTimeout(timer); small.sync({ kind: o.kind, l: o.l, name: o.name, year: o.year, waiting: false, open: o.open, off: o.off }); small.react(what); if (o.visit) timer = setTimeout(() => small.leave(), 3600); },
   // Someone chose Chinni, Rocky or nobody.

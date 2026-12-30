@@ -16,7 +16,9 @@ import { weekWords } from './readroster.js';
 import { bubbles, photos, unread, talk, toEnd, ASK } from './chat.js';
 import { OWNNAME, ownChip, ownWhy, ownTable, ownPhotos, ownTeam, whenOf, readShot } from './ownshot.js';
 import { festCard, fillPals, isFest, festOn, palOf, celebrate, celebrating, stopFest } from './fest.js';
-import { friend, heroPlace, yearAt, chooser } from './friend.js';
+import { friend, heroPlace, yearAt, chooser, setAsk } from './friend.js';
+import { motiv } from './motiv.js';
+import { askOpen } from './palask.js';
 import { fw } from './fest-words.js';
 import { ring, sound, play } from './chime.js';
 import { callName } from './voice.js';
@@ -76,6 +78,12 @@ const todos = () => { const f = me.feed, L = [], miss = need().length; if (miss)
 const bar = (v, m) => `<div class="mbar"><i class="${v / m >= 0.85 ? 'good' : v / m >= 0.65 ? 'watch' : 'fix'}" style="width:${m ? Math.max(3, (v / m) * 100) : 0}%"></i></div>`;
 const head = (title, a, tip) => `<header class="msub"><button data-m="back" aria-label="${t('back')}">${ic('back')}</button><h1>${esc(title)}${hint(tip)}</h1>${a ? `<img src="${art(a)}" alt="">` : ''}</header>`;
 const place = i => (i < 3 ? `<img src="${art('m' + (i + 1))}" alt="${i + 1}">` : `<em>${i + 1}</em>`);
+// Yesterday's best three of this person's team, with a line that cheers them on (motiv.js: funny, silly or serious, a new one each day).
+function podCard() {
+  const f = me.feed, s = f.stars && f.stars.d; if (!s || !s.top || !s.top.length) return '';
+  const [tone, line] = motiv(f.team, S.lang, s.on), last = s.on === C.addDays(today(), -1);
+  return `<section><h2>${last ? t('ytop') : t('ytopd', { d: dt(s.on) })}</h2><div class="mpod">${s.top.map((r, i) => `<div class="mrow${r[5] ? ' me' : ''}"><b class="mpn">${i + 1}</b><span class="mpw"><b>${r[5] ? t('you') : esc(r[0])}</b>${r[2] != null ? `<small>IPP ${n1(r[2])}</small>` : ''}</span><span class="mpts">${n1(r[1])}</span></div>`).join('')}</div><p class="mmotiv"><i>${t(tone)}</i>${esc(line)}</p>${s.me ? `<p class="mmut">${t('starme', { r: s.me[0], n: s.me[1], p: n1(s.me[2]) })}</p>` : ''}</section>`;
+}
 const board = (w, key) => (w && !w.none && w.top && w.top.length ? `<section><h2>${t(key)}</h2><div class="mboard">${w.top.map((x, i) => `<div${x[2] ? ' class="me"' : ''}>${place(i)}<b>${x[2] ? t('you') : esc(x[0])}</b><span>${n1(x[1])}</span>${x[3] ? `<small>${inr(x[3])}</small>` : ''}</div>`).join('')}</div></section>` : '');
 // The numbers of Zepto's reports behind the rank, as they are in the report.
 const nums = L => (L && L.length ? `<div class="rn n${L.length}">${L.map(([k, v]) => `<span><small>${t({ ipp: 'c_ipp', orders: 'c_orders', units: 'c_put', ontime: 'k_ontime' }[k])}</small><b>${v == null ? '–' : `${(Math.round(v * 100) / 100).toLocaleString('en-IN')}${k === 'ontime' ? '%' : ''}`}</b></span>`).join('')}</div>` : '');
@@ -247,7 +255,7 @@ const X = {
     const togo = leftText(0), line = !s ? t('start', { n: first }) : togo ? t('toyour', { x: togo }) : s.wins && s.amount ? t('win', { a: inr(s.amount) }) : s.gap > 0 && s.prize ? t('gap', { x: n1(s.gap), a: inr(s.prize) }) : t('hi', { n: first });
     const offToday = (d && d[0] === 'O') || (!d && (f.offNow ?? f.off === new Date().getDay())), G = gift(), news = messages().filter(x => !x.read && !x.go && !(G && x.id === G.id)).slice(0, 6), lastS = Object.entries(f.days).filter(x => x[1][1] != null).sort((a, b) => b[0].localeCompare(a[0]))[0];
     return `<div class="mhero hb" style="--c:${col}"><div class="mtop"><span>${esc(f.store)}</span><button data-m="lang">${LANGS[S.lang][1]}</button></div><h1>${line}</h1><p>${s ? t('rank', { r: s.rank, n: s.of, g: grp(s.group) }) : ranked ? t('noscore') : esc(f.job)}</p>${heroPlace()}</div>
-    ${G ? festCard(G, { l: S.lang, opened: !!G.read, sex: me.sex, act: `data-m="fest" data-id="${esc(G.id)}"` }) : ''}${bossCard()}${L ? `<section><div class="mact">${tile('report', 'clipboard', t('dstore'), t(sent ? 'srdone' : 'srdo', { d: dayWord(ld) }), !sent)}${tile('storemet', 'crate', t('dmet'), t('dmetx'))}${tile('compare', 'medal', t('cmp'), t('cmpx'))}${tile('crew', 'team-other', t('crew'), t('crewx', { n: L.crew.length }))}${tile('checks', 'calendar', t('checks'), t('checksx'))}${tile('roster', 'calendar', t('ros'), L.miss ? t('rosmissy', { n: L.miss }) : t('rosteamx'), rsLate() || L.miss > 0)}${tile('help', 'megaphone', t('hd'), fresh().length ? t('hdnew') : t('hdtx'), fresh().length)}</div></section>` : ''}
+    ${G ? festCard(G, { l: S.lang, opened: !!G.read, sex: me.sex, act: `data-m="fest" data-id="${esc(G.id)}"` }) : ''}${bossCard()}${podCard()}${L ? `<section><div class="mact">${tile('report', 'clipboard', t('dstore'), t(sent ? 'srdone' : 'srdo', { d: dayWord(ld) }), !sent)}${tile('storemet', 'crate', t('dmet'), t('dmetx'))}${tile('compare', 'medal', t('cmp'), t('cmpx'))}${tile('crew', 'team-other', t('crew'), t('crewx', { n: L.crew.length }))}${tile('checks', 'calendar', t('checks'), t('checksx'))}${tile('roster', 'calendar', t('ros'), L.miss ? t('rosmissy', { n: L.miss }) : t('rosteamx'), rsLate() || L.miss > 0)}${tile('help', 'megaphone', t('hd'), fresh().length ? t('hdnew') : t('hdtx'), fresh().length)}</div></section>` : ''}
     ${iconCard()}${alertCard()}${noticeCard()}${goalCard(0, 'goal0')}<button class="mday" data-m="go" data-v="roster"><img src="${art('calendar')}" alt=""><div><h2>${offToday ? t('off') : d && (d[0] === 'L' || d[0] === 'U') ? t('onleave') : f.shift ? t('shift', { s: esc(f.shift) }) : t('noshift')}</h2><p>${offToday || (d && (d[0] === 'L' || d[0] === 'U')) ? '' : !f.shift ? `${t('noshiftx')}<br>` : `${clock(f.time[0])} – ${clock(f.time[1])}<br>`}${f.off != null ? t('offday', { d: new Date(2024, 0, 7 + f.off).toLocaleDateString(LOCALE[S.lang], { weekday: 'long' }) }) : t('byroster')}</p></div>${ic('next')}</button>
     ${ownRow()}${td.length ? `<section><h2>${t('todo')}</h2>${td.map(x => `<button class="mdo" data-m="go" data-v="${x[2]}"><img src="${art(x[0])}" alt=""><b>${x[1]}</b>${ic('next')}</button>`).join('')}</section>` : ''}
     ${fresh().length ? `<section>${helpRow()}</section>` : ''}${news.length ? `<section>${swipe('news', news.map(msg => `<button class="mmsg${msg.hot ? ' hot' : ''}" data-m="note" data-id="${esc(msg.id)}"><img src="${art(msg.art)}" alt=""><span><small>${msg.hot ? t('urgent') : t('neu')}</small><b>${esc(msg.title)}</b><span>${esc(msg.body)}</span></span></button>`), t('msgs'))}</section>` : ''}
@@ -528,6 +536,8 @@ export function drawMe(force) {
   fillPals(main); if (S.view === 'home' && !me.preview) party(); season();
   if (force) scrollTo(0, y); fillProof(root, me.proof); if (S.view === 'report') showDay(root.querySelector('#m-days')); if (S.view === 'ticket') { paintChat(); openChat(); }
 }
+// The character's bubble has an "Ask me": the answers come from this person's own feed, on the phone (palask.js).
+setAsk(() => { const f = me.feed; if (!f) return; const w = (f.week || [])[0] || {}; askOpen({ l: S.lang, t, name: firstName(), feed: f, group: grp(w.group || [f.team]), today: today() }); });
 /* ---------- one help conversation ---------- */
 const hang = () => { if (H.live) { H.live.stop(); H.live = null; } H.chats = null; H.on = ''; };
 function openChat() { const x = tickets().find(q => q.id === H.id), c = root.querySelector('#chat'); if (!x || !me.desk) return; grow(c); if (H.on !== x.id) { hang(); H.on = x.id; H.live = me.desk.thread(x.id, L => { if (H.on !== x.id) return; H.chats = L || []; paintChat(); }); } photos(root.querySelector('#chx'), me.proof, { area: 'help', ticket: x.id }); if (unread(x, 's') && !document.hidden) me.desk.seen(x.id); }

@@ -63,7 +63,7 @@
 .fcard .fcw{justify-self:start;background:rgba(10,2,40,.5);border-radius:12px;padding:2px 10px;font-size:15px;line-height:1.45;font-weight:700;color:#ffe45c}.fcr{display:grid;gap:3px}.fcr>span{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:16.500px;font-weight:600}.fcr strong{font-size:21px;line-height:1.1;color:#ffe45c}
 
 /* the small friend */
-#pal{position:fixed;z-index:7;right:max(8px,calc(50vw - 272px));bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 6px);width:74px;pointer-events:none;font-family:"Anek Latin","Anek Devanagari","Anek Kannada","Anek Telugu",system-ui,sans-serif;animation:fest-come .6s cubic-bezier(.25,1.3,.5,1)}.plb{display:block;width:74px;height:95px;padding:0;background:none;pointer-events:auto;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plx{position:relative;display:block;width:100%;height:100%;filter:drop-shadow(0 4px 7px rgba(20,4,60,.35))}
+#pal{position:fixed;z-index:7;left:0;bottom:calc(var(--nav) + env(safe-area-inset-bottom));width:74px;pointer-events:none;font-family:"Anek Latin","Anek Devanagari","Anek Kannada","Anek Telugu",system-ui,sans-serif;animation:fest-come .6s cubic-bezier(.25,1.3,.5,1)}.plb{display:block;width:74px;height:95px;padding:0;background:none;pointer-events:auto;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.plx{position:relative;display:block;width:100%;height:100%;filter:drop-shadow(0 4px 7px rgba(20,4,60,.35))}
 .pls{position:absolute;right:0;bottom:calc(100% + 8px);width:max-content;max-width:min(240px,66vw);background:#fff;color:#241046;border-radius:16px;padding:9px 13px;font-size:16.500px;line-height:1.3;font-weight:600;box-shadow:0 6px 22px rgba(20,4,60,.32);pointer-events:auto}.pls[hidden]{display:none}.pls::after{content:"";position:absolute;right:28px;bottom:-8px;border:8px solid transparent;border-top-color:#fff;border-bottom:0}.pls.in{animation:fest-say .28s cubic-bezier(.3,1.6,.5,1);transform-origin:85% 100%}.pls button{display:block;margin-top:2px;min-height:44px;color:#6a4b9c;font-size:15px;font-weight:600;text-decoration:underline;background:none;padding:0}
 body.haspal #me .mview,body.haspal #view{padding-bottom:calc(196px + env(safe-area-inset-bottom))}body.talk #pal,body.picking #pal,body.typing #pal{display:none}
 
@@ -75,6 +75,28 @@ body.haspal #me .mview,body.haspal #view{padding-bottom:calc(196px + env(safe-ar
 /* the small friend walks: in the left half their words begin at the left (friend in fest.js) */
 #pal{will-change:translate}#pal.lft .pls{right:auto;left:0}#pal.lft .pls::after{right:auto;left:26px}
 body.showing #pal{opacity:0;pointer-events:none}#pal{transition:opacity .25s,margin-right .25s}
+/* the emote that pops above the small one: the tab just opened, a win, a yawn */
+#pal .ple{position:absolute;left:50%;bottom:calc(100% - 12px);width:40px;height:40px;margin-left:-20px;opacity:0;transform:translateY(8px) scale(.4);transition:opacity .18s,transform .22s cubic-bezier(.3,1.6,.5,1);pointer-events:none;filter:drop-shadow(0 4px 10px rgba(20,4,60,.3))}
+#pal .ple svg{display:block;width:100%;height:100%;overflow:visible}#pal .ple.in{opacity:1;transform:none;animation:ple-pop .52s cubic-bezier(.3,1.6,.5,1)}
+@keyframes ple-pop{0%{transform:translateY(10px) scale(.3) rotate(-12deg)}60%{transform:translateY(-5px) scale(1.14) rotate(6deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){#pal .ple.in{animation:none}}
+/* "Ask me": the character answers about the person's own record, worked out on the phone (palask.js) */
+#askpal{width:min(100% - 24px,420px);max-width:none;padding:0;border:0;border-radius:22px;background:#fff;color:#241046;box-shadow:0 18px 50px rgba(10,0,50,.45);overflow:hidden}
+#askpal::backdrop{background:rgba(13,3,48,.62)}#askpal[open]{animation:fest-say .28s cubic-bezier(.3,1.4,.5,1)}
+#askpal .askin{display:grid;gap:10px;padding:14px 14px 14px}
+#askpal header{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+#askpal header b{font-size:20px;font-weight:800}
+#askpal .aske{width:38px;height:38px;display:block}#askpal .aske svg{width:100%;height:100%;display:block}#askpal .aske.in{animation:ple-pop .45s cubic-bezier(.3,1.6,.5,1)}
+#askpal .askx{width:38px;height:38px;border-radius:50%;background:var(--panel,#efeaf8);font-size:17px;line-height:1;color:#4a16a5}
+#askpal .asklog{max-height:min(42vh,300px);overflow:auto;display:grid;gap:8px;padding:2px 2px 6px;scroll-behavior:smooth}
+#askpal .askqa{display:grid;gap:5px}#askpal .askq{margin:0;justify-self:end;max-width:88%;background:#4a16a5;color:#fff;border-radius:16px 16px 4px 16px;padding:7px 12px;font-size:16px;font-weight:600}
+#askpal .aska{margin:0;justify-self:start;max-width:92%;background:#f2eefb;border-radius:16px 16px 16px 4px;padding:8px 12px;font-size:16.5px;line-height:1.35;font-weight:600}
+#askpal .askchips{display:flex;flex-wrap:wrap;gap:8px}#askpal .askchips button{min-height:40px;padding:0 13px;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 2px #d9cfee;color:#4a16a5;font-size:15.5px;font-weight:700}
+#askpal .askchips button:active{background:#efe9fb}
+#askpal .askrow{display:grid;grid-template-columns:1fr auto;gap:8px}
+#askpal .askinp{min-height:46px;border-radius:14px;padding:0 12px;font-size:16.5px;border:2px solid #d9cfee;color:#241046;background:#fff}
+#askpal .askinp:focus{outline:none;border-color:#4a16a5}
+#askpal .askgo{min-height:46px;padding:0 16px;border-radius:14px;background:#4a16a5;color:#fff;font-weight:800;font-size:16.5px}
 /* a new message is brought: Rocky on the motorbike, Chinni as a fairy (show.js). Only the message can be touched. */
 #show{position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden;--w:min(76vw,320px,44vh)}#show,#show *{-webkit-tap-highlight-color:transparent}
 #show::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 78%,#4a16a5b0,#24104680 45%,#24104600 78%);opacity:0;transition:opacity .35s}#show.here::before{opacity:1}#show.hot.here::before{background:radial-gradient(circle at 50% 78%,#c4162cb0,#24104680 45%,#24104600 78%)}
@@ -118,7 +140,7 @@ body.showing #pal{opacity:0;pointer-events:none}#pal{transition:opacity .25s,mar
 
 /* in the owner's app: the same street under the marks of the week, a little lower */
 .hb.ob{--ph:clamp(210px,54vw,320px);padding-bottom:0}.hb.ob>*{position:relative;z-index:1;max-width:1148px;margin-inline:auto}.hb.ob>.hero{max-width:none;margin-top:4px}.ob .hero .ftown{height:auto;max-height:none;height:calc(var(--ph)*.82)}
-@media(min-width:940px){body:not(.staff) #pal{bottom:14px;right:28px}.ob .hero .plb{right:max(32px,calc(50% - 540px))}.ob .hero .pls{right:calc(max(32px,50% - 540px) + (var(--ph) - 8px)*.783 - 30px)}.ob .hero.lft .pls{left:calc(max(32px,50% - 540px) + (var(--ph) - 8px)*.783 - 30px)}.ob .hyear{left:max(5%,calc(50% - 520px));bottom:calc(var(--ph)*.62)}}
+@media(min-width:940px){.ob .hero .plb{right:max(32px,calc(50% - 540px))}.ob .hero .pls{right:calc(max(32px,50% - 540px) + (var(--ph) - 8px)*.783 - 30px)}.ob .hero.lft .pls{left:calc(max(32px,50% - 540px) + (var(--ph) - 8px)*.783 - 30px)}.ob .hyear{left:max(5%,calc(50% - 520px));bottom:calc(var(--ph)*.62)}}
 body.hassave:not(.staff) #pal{margin-bottom:72px}
 /* beside the button that goes back to the top, not behind it */
 body:has(#totop.on) #pal{margin-right:58px}
