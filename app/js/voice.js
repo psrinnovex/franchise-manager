@@ -32,7 +32,15 @@ export function curve(d, rate) {
 const HEY = /^(?:Hey|अरे|ಹೇ|హేయ్) ([^!]+)!\s*/, slug = s => s.toLowerCase().replace(/[^a-z]/g, '');
 // A short number for a line, the same as in tools/voices.py: the name of its file.
 export const mark = s => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(s)) h = Math.imul(h ^ b, 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
-export const parts = (text, l, kind) => { const m = text.match(HEY), rest = m ? text.slice(m[0].length) : text; return [...(m ? [{ text: m[0].trim(), urls: [...(NAMES.has(slug(m[1])) ? [`voice/n/${kind}-${slug(m[1])}.mp3`] : []), `voice/hey-${kind}.mp3`] }] : []), ...(rest.trim() ? [{ text: rest.trim(), urls: [`voice/${mark(`${kind}|${l}|${rest.trim()}`)}.mp3`] }] : [])]; };
+// A line can be said as several recordings, one after the other, joined by the mark `SEP` (say-words.js: the pieces of a
+// sentence and the words of a number). Each piece has its own recording, named by its words.
+export const SEP = '\u0001';
+export const parts = (text, l, kind) => {
+  const m = text.match(HEY), rest = m ? text.slice(m[0].length) : text;
+  const out = m ? [{ text: m[0].trim(), urls: [...(NAMES.has(slug(m[1])) ? [`voice/n/${kind}-${slug(m[1])}.mp3`] : []), `voice/hey-${kind}.mp3`] }] : [];
+  for (const piece of rest.split(SEP)) { const t = piece.trim(); if (t) out.push({ text: t, urls: [`voice/${mark(`${kind}|${l}|${t}`)}.mp3`] }); }
+  return out;
+};
 const got = new Map(), load = url => { if (!got.has(url)) got.set(url, fetch(url).then(r => (r.ok && !/html/.test(r.headers.get('content-type')) ? r.arrayBuffer() : null)).then(async a => { const c = a && clock(); if (!c) return null; const b = await c.decodeAudioData(a); return { b, ...curve(b.getChannelData(0), b.sampleRate) }; }).then(x => x || (got.delete(url), null), () => { got.delete(url); return null; })); return got.get(url); };
 const first = async urls => { for (const u of urls) { const x = await load(u); if (x) return x; } return null; }, soon = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 // Gets lines ready before they are said.

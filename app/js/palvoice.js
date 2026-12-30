@@ -8,6 +8,7 @@ import { LOCALE, tr } from './lang.js';
 import * as C from './core.js';
 import { TIPS } from './coach-words.js';
 import { TALK } from './talk-words.js';
+import { sayText, SEP } from './say-words.js';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
@@ -55,14 +56,16 @@ const KW = {
 const norm = q => ` ${String(q || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
 const short = new Map(), hit = (q, w) => { if (w.length > 3) return q.includes(w); let r = short.get(w); if (!r) short.set(w, r = new RegExp(`(^| )${w}( |$)`)); return r.test(q); };
 const pick = q => { let best = '', top = 0; for (const k in KW) { let s = 0; for (const w of KW[k]) if (hit(q, w)) s += w.length; if (s > top) { top = s; best = k; } } return best; };
+// Whether the words ask something the character can answer: used to pick the best of the phone's guesses.
+export const knows = q => !!pick(norm(q));
 
 /* ---------- the lines of the voice chat, in the character's own voice ---------- */
-const said = [];
+const lastLines = [];
 // One line of talk-words.js, not the same one twice while there are others. `k` is a key of TALK.both, or 'who' (girl / boy).
 const talkLine = (k, l, kind) => {
   const rows = (TALK[kind] && TALK[kind][k]) || TALK.both[k]; if (!rows || !rows.length) return '';
-  let i = Math.floor(Math.random() * rows.length); for (let t = 0; t < rows.length && said.includes(rows[i][l + 1]); t++) i = (i + 1) % rows.length;
-  const w = rows[i][l + 1] || rows[i][1]; said.push(w); if (said.length > 10) said.shift(); return w;
+  let i = Math.floor(Math.random() * rows.length); for (let t = 0; t < rows.length && lastLines.includes(rows[i][l + 1]); t++) i = (i + 1) % rows.length;
+  const w = rows[i][l + 1] || rows[i][1]; lastLines.push(w); if (lastLines.length > 10) lastLines.shift(); return w;
 };
 // One line of the screens (coach-words.js) that fits: they are recorded too, so it is the same voice.
 const tipLine = (k, l) => { const V = TIPS[k]; if (!V || !V.length) return ''; const x = V[Math.floor(Math.random() * V.length)]; return x[l + 1] || x[1]; };
@@ -75,9 +78,19 @@ function talkBack(q, l, kind) {
   return talkLine(k, l, kind);
 }
 
+/* ---------- the answers: the words in the bubble, and the words said aloud ---------- */
+// `t` is what the bubble shows; `s` is what the character says: the same words in recorded pieces (say-words.js), so the
+// voice is the one of the screens. When a number is too big to say with the recorded words, `s` is null and the voice of
+// the phone reads `t`.
+const line = w => ({ t: w, s: w });
+const said = (t, s) => ({ t, s: s || null });
+const join = (a, b) => (a && b ? a + SEP + b : null);
+
 /* ---------- the staff app: the person's own record ---------- */
 const dow = d => { try { return new Date(`${d}T00:00:00`).getDay(); } catch { return -1; } };
 const lastOf = (obj, i) => { const ds = obj ? Object.keys(obj).sort() : []; const x = ds.length ? obj[ds[ds.length - 1]] : null, v = x && x[i]; return v == null ? null : Number(v); };
+// "07:00" → { n: 7, w: 'AM' }: the hour as it is said.
+const hm = t => { const h = Number(String(t || '').split(':')[0]) || 0; return { n: ((h + 11) % 12) + 1, w: h < 12 ? 'AM' : 'PM' }; };
 // How this week goes for the person: a recorded line of the screens that fits, or one of the cheers of the voice chat.
 function cheerStaff(c, l, kind) {
   const f = c.feed || {}, w = (f.week || [])[0] || {};
@@ -90,38 +103,66 @@ function cheerStaff(c, l, kind) {
 // One thing to do today, from what the record shows.
 function adviceStaff(c, l) {
   const t = (k, v) => tr(l, k, v), f = c.feed || {}, w = (f.week || [])[0] || {}, warns = (f.warnings || []).length;
-  if (warns) return t('tk_adv_warn', { n: warns });
-  if (w.miss) return t('tk_adv_miss');
-  if (w.gap > 0 && w.prize) return t('tk_adv_gap', { n: Math.round(w.gap) });
-  if (w.rank === 1) return t('tk_adv_top');
-  if (w.rank) return t('tk_adv_mid', { r: w.rank, n: w.of });
-  return t('tk_adv_start');
+  if (warns) return warns === 1 ? said(t('tk_adv_warn1'), sayText('tk_adv_warn1', l)) : said(t('tk_adv_warn', { n: warns }), sayText('tk_adv_warn', l, { n: warns }));
+  if (w.miss) return said(t('tk_adv_miss'), sayText('tk_adv_miss', l));
+  if (w.gap > 0 && w.prize) return said(t('tk_adv_gap', { n: Math.round(w.gap) }), sayText('tk_adv_gap', l, { n: Math.round(w.gap) }));
+  if (w.rank === 1) return said(t('tk_adv_top'), sayText('tk_adv_top', l));
+  if (w.rank) return said(t('tk_adv_mid', { r: w.rank, n: w.of }), sayText('tk_adv_mid', l, { r: w.rank, n: w.of }));
+  return said(t('tk_adv_start'), sayText('tk_adv_start', l));
 }
 export function answerStaff(c, q, l) {
   const t = (k, v) => tr(l, k, v), f = c.feed || {}, w = (f.week || [])[0] || {}, kind = c.kind === 'boy' ? 'boy' : 'girl', qn = norm(q), k = pick(qn);
-  const talk = talkBack(qn, l, kind); if (talk) return talk;
-  if (k === 'joke') return talkLine('joke', l, kind);
-  if (k === 'motivate') return cheerStaff(c, l, kind);
+  const talk = talkBack(qn, l, kind); if (talk) return line(talk);
+  if (k === 'joke') return line(talkLine('joke', l, kind));
+  if (k === 'motivate' || k === 'win') return line(cheerStaff(c, l, kind));
   if (k === 'advice') return adviceStaff(c, l);
-  if (k === 'score' || k === 'week') { if (w.none || w.rank == null) return t('noscore'); return `${t('rank', { r: w.rank, n: w.of, g: c.group || '' })} · ${t('myscore')} ${Math.round((w.avg || 0) * 10) / 10}`; }
-  if (k === 'target') { const L = (f.target && f.target.list) || []; if (!L.length) return t('tk_target0'); return t('tk_target', { a: L.map(x => `${x[0]} ${x[1]}`).join(', ') }); }
-  if (k === 'shift') { const d = (f.days || {})[c.today || '']; if (d && d[0] === 'O') return t('off'); if (d && (d[0] === 'L' || d[0] === 'U')) return t('onleave'); return f.shift ? `${t('shift', { s: f.shift })}${f.time ? ` · ${f.time[0]}–${f.time[1]}` : ''}` : t('noshift'); }
-  if (k === 'off') { const d = (f.days || {})[c.today || '']; if (d && d[0] === 'O') return t('off'); if (d && (d[0] === 'L' || d[0] === 'U')) return t('onleave'); if (f.offNow || (f.off != null && f.off === dow(c.today))) return t('off'); return t('askleavex'); }
-  if (k === 'top') { const s = f.stars && f.stars.d; if (!s || !s.top || !s.top.length) return t('starsnone'); return s.top.map((r, i) => `${i + 1}. ${r[5] ? t('you') : r[0]} — ${Math.round((r[1] || 0) * 10) / 10} ${t('points')}`).join(' · '); }
-  if (k === 'warn') { const n = (f.warnings || []).length; return n ? t('warnof', { n, t: 3 }) : t('nowarn'); }
-  if (k === 'pay') { const d = f.rules && f.rules.payDay; if (d && /day|date|when|kab|कब|कब|ದಿನ|తేదీ/.test(qn)) return t('tk_payday', { d }); return t('askpay'); }
+  if (k === 'score' || k === 'week') {
+    if (w.none || w.rank == null) return said(t('noscore'), sayText('noscore', l));
+    const a = Math.round((w.avg || 0) * 10) / 10;
+    return said(`${t('rank', { r: w.rank, n: w.of, g: c.group || '' })} · ${t('myscore')} ${a}`, join(sayText('tk_rank', l, { r: w.rank, n: w.of }), sayText('tk_avg', l, { a })));
+  }
+  if (k === 'target') {
+    const L = (f.target && f.target.list) || [];
+    if (!L.length) return said(t('tk_target0'), sayText('tk_target0', l));
+    return said(t('tk_target', { a: L.map(x => `${x[0]} ${x[1]}`).join(', ') }), L.length === 1 ? sayText('tk_tgt1', l) : sayText('tk_tgtn', l, { n: L.length }));
+  }
+  if (k === 'shift') {
+    const d = (f.days || {})[c.today || ''];
+    if (d && d[0] === 'O') return said(t('off'), sayText('off', l));
+    if (d && (d[0] === 'L' || d[0] === 'U')) return said(t('onleave'), sayText('onleave', l));
+    if (!f.shift || !f.time) return said(t('noshift'), sayText('noshift', l));
+    const a = hm(f.time[0]), b = hm(f.time[1]);
+    return said(`${t('shift', { s: f.shift })} · ${f.time[0]}–${f.time[1]}`, sayText('tk_shift', l, { a: a.n, b: a.w, c: b.n, d: b.w }));
+  }
+  if (k === 'off') {
+    const d = (f.days || {})[c.today || ''];
+    if (d && d[0] === 'O') return said(t('off'), sayText('off', l));
+    if (d && (d[0] === 'L' || d[0] === 'U')) return said(t('onleave'), sayText('onleave', l));
+    if (f.offNow || (f.off != null && f.off === dow(c.today))) return said(t('off'), sayText('off', l));
+    return said(t('askleavex'), sayText('askleavex', l));
+  }
+  if (k === 'top') {
+    const st = f.stars && f.stars.d;
+    if (!st || !st.top || !st.top.length) return said(t('starsnone'), sayText('starsnone', l));
+    return said(st.top.map((r, i) => `${i + 1}. ${r[5] ? t('you') : r[0]} — ${Math.round((r[1] || 0) * 10) / 10} ${t('points')}`).join(' · '), sayText('tk_stars', l));
+  }
+  if (k === 'warn') { const n = (f.warnings || []).length; return n ? said(t('warnof', { n, t: 3 }), sayText('warnof', l, { n, t: 3 })) : said(t('nowarn'), sayText('nowarn', l)); }
+  if (k === 'pay') {
+    const d = f.rules && f.rules.payDay;
+    if (d && /day|date|when|kab|कब|ದಿನ|తేదీ/.test(qn)) return said(t('tk_payday', { d }), sayText('tk_payday', l, { d }));
+    return said(t('askpay'), sayText('askpay', l));
+  }
   if (k === 'att') {
     const from = C.weekStart(c.today || ''), days = f.days || {}, n = { P: 0, H: 0, A: 0, L: 0, O: 0 };
     for (const d in days) if (d >= from && days[d] && n[days[d][0]] != null) n[days[d][0]]++;
-    if (!(n.P + n.H + n.A + n.L + n.O)) return t('tk_att0');
-    return t('tk_att', { p: n.P + n.H, a: n.A, l: n.L, o: n.O });
+    const v = { p: n.P + n.H, a: n.A, l: n.L, o: n.O };
+    if (!(v.p + v.a + v.l + v.o)) return said(t('tk_att0'), sayText('tk_att0', l));
+    return said(t('tk_att', v), sayText('tk_att', l, v));
   }
-  if (k === 'ipp') { const v = lastOf(f.whole, 0), tg = f.ipp; if (v == null) return t('tk_speed0'); return t('tk_speed', { n: Math.round(v), t: Math.round(tg || 0) }); }
-  if (k === 'orders') { const v = lastOf(f.whole, 1); return v == null ? t('tk_orders0') : t('tk_orders', { n: num(v) }); }
-  if (k === 'win') return cheerStaff(c, l, kind);
-  if (k === 'stores' && f.store) return f.store;
-  if (k === 'help') return talkLine('help', l, kind);
-  return t('tk_no');
+  if (k === 'ipp') { const v = lastOf(f.whole, 0); return v == null ? said(t('tk_speed0'), sayText('tk_speed0', l)) : said(t('tk_speed', { n: Math.round(v), t: Math.round(f.ipp || 0) }), sayText('tk_speed', l, { n: Math.round(v), t: Math.round(f.ipp || 0) })); }
+  if (k === 'orders') { const v = lastOf(f.whole, 1); return v == null ? said(t('tk_orders0'), sayText('tk_orders0', l)) : said(t('tk_orders', { n: num(v) }), sayText('tk_orders', l, { n: v })); }
+  if (k === 'help') return line(talkLine('help', l, kind));
+  return said(t('tk_no'), sayText('tk_no', l));
 }
 
 /* ---------- the owner: the stores and their days ---------- */
@@ -142,32 +183,31 @@ function attDay(D, sts, y) {
 const dayOrders = (D, sts, from, to) => sts.map(st => C.storeDays(D, st.id, from, to).filter(d => d.orders != null)).flat();
 export function answerOwner(c, q, l) {
   const t = (k, v) => tr(l, k, v), qn = norm(q), k = pick(qn), kind = c.kind === 'boy' ? 'boy' : 'girl', y = C.addDays(c.today, -1), sts = c.stores || [], D = c.D || { days: [], staff: [] }, staffOf = new Map((D.staff || []).map(s => [s.id, s]));
-  const talk = talkBack(qn, l, kind); if (talk) return talk;
-  if (k === 'joke') return talkLine('joke', l, kind);
-  if (k === 'help') return t('tk_ohelp');
-  if (k === 'motivate') { const rows = dayOrders(D, sts, y, y), n = rows.reduce((a, x) => a + (x.orders || 0), 0); if (!rows.length) return tipLine('fresh', l); return n ? tipLine('win', l) : tipLine('climb', l); }
-  if (k === 'advice') { const n = c.open ? c.open() : 0; return n ? t('vy_fix', { n }) : t('vy_fix0'); }
+  const talk = talkBack(qn, l, kind); if (talk) return line(talk);
+  if (k === 'joke') return line(talkLine('joke', l, kind));
+  if (k === 'help') return said(t('tk_ohelp'), sayText('tk_ohelp', l));
+  if (k === 'motivate') { const rows = dayOrders(D, sts, y, y); if (!rows.length) return line(tipLine('fresh', l)); return line(tipLine(rows.reduce((a, x) => a + (x.orders || 0), 0) ? 'win' : 'climb', l)); }
+  if (k === 'advice' || k === 'fix') { const n = c.open ? c.open() : 0; return n ? said(t('vy_fix', { n }), sayText('vy_fix', l, { n })) : said(t('vy_fix0'), sayText('vy_fix0', l)); }
   if (k === 'ipp' || k === 'low') {
     const all = sts.flatMap(st => ipps(D, st, y)).sort((a, b) => b.ipp - a.ipp);
-    if (!all.length) return t('vy_ipp0');
-    if (k === 'low' || /lowest|slowest|least|कम|ಕಡಿಮೆ|తక్కువ/.test(qn)) return t('tk_olow', { n: all[all.length - 1].ipp, name: all[all.length - 1].name, s: all[all.length - 1].store });
-    return t('vy_ipp', { n: all[0].ipp, name: all[0].name, s: all[0].store });
+    if (!all.length) return said(t('vy_ipp0'), sayText('vy_ipp0', l));
+    if (k === 'low' || /lowest|slowest|least|कम|ಕಡಿಮೆ|తక్కువ/.test(qn)) { const n = all[all.length - 1].ipp; return said(t('tk_olow2', { n }), sayText('tk_olow2', l, { n })); }
+    const n = all[0].ipp; return said(t('tk_ohigh', { n }), sayText('tk_ohigh', l, { n }));
   }
-  if (k === 'week') { const rows = dayOrders(D, sts, C.weekStart(c.today), c.today); if (!rows.length) return t('vy_orders0'); return t('tk_oweek', { n: num(rows.reduce((a, x) => a + (x.orders || 0), 0)), k: sts.length }); }
+  if (k === 'week') { const rows = dayOrders(D, sts, C.weekStart(c.today), c.today); if (!rows.length) return said(t('vy_orders0'), sayText('vy_orders0', l)); const n = rows.reduce((a, x) => a + (x.orders || 0), 0); return said(t(sts.length === 1 ? 'tk_oweek1' : 'tk_oweek', { n: num(n), k: sts.length }), sts.length === 1 ? sayText('tk_oweek1', l, { n }) : sayText('tk_oweek', l, { n, k: sts.length })); }
   if (k === 'orders') {
     const rows = sts.map(st => ({ st, d: C.storeDays(D, st.id, y, y)[0] })).filter(x => x.d && x.d.orders != null);
-    if (!rows.length) return t('vy_orders0');
-    if (rows.length === 1) return t('vy_orders1', { s: rows[0].st.name, n: num(rows[0].d.orders) });
-    return t('vy_orders', { n: num(rows.reduce((a, x) => a + x.d.orders, 0)), k: rows.length });
+    if (!rows.length) return said(t('vy_orders0'), sayText('vy_orders0', l));
+    if (rows.length === 1) { const n = rows[0].d.orders; return said(t('tk_oorders1', { n: num(n) }), sayText('tk_oorders1', l, { n })); }
+    const n = rows.reduce((a, x) => a + x.d.orders, 0); return said(t('vy_orders', { n: num(n), k: rows.length }), sayText('vy_orders', l, { n, k: rows.length }));
   }
-  if (k === 'beststore') { const rows = sts.map(st => ({ st, d: C.storeDays(D, st.id, y, y)[0] })).filter(x => x.d && x.d.orders != null).sort((a, b) => b.d.orders - a.d.orders); return rows.length ? t('tk_obest', { s: rows[0].st.name, n: num(rows[0].d.orders) }) : t('vy_orders0'); }
-  if (k === 'att') { const a = attDay(D, sts, y); return a ? t('tk_oatt', { p: a.p, a: a.a }) : t('tk_oatt0'); }
-  if (k === 'staff') { const n = (D.staff || []).filter(s => s.active !== false && sts.some(st => st.id === s.storeId)).length; return n ? t('tk_ostaff', { n }) : t('tk_ostaff', { n: 0 }); }
-  if (k === 'stores') return t('tk_ostores', { n: sts.length });
-  if (k === 'warn') { const n = (D.warnings || []).filter(w => !w.cleared && staffOf.has(w.staffId) && sts.some(st => st.id === (staffOf.get(w.staffId) || {}).storeId)).length; return n ? t('tk_owarn', { n }) : t('tk_owarn0'); }
-  if (k === 'fix') { const n = c.open ? c.open() : 0; return n ? t('vy_fix', { n }) : t('vy_fix0'); }
-  if (k === 'win') return tipLine('win', l);
-  return t('tk_ono');
+  if (k === 'beststore') { const rows = sts.map(st => ({ st, d: C.storeDays(D, st.id, y, y)[0] })).filter(x => x.d && x.d.orders != null).sort((a, b) => b.d.orders - a.d.orders); if (!rows.length) return said(t('vy_orders0'), sayText('vy_orders0', l)); const n = rows[0].d.orders; return said(t('tk_obest2', { n: num(n) }), sayText('tk_obest2', l, { n })); }
+  if (k === 'att') { const a = attDay(D, sts, y); return a ? said(t('tk_oatt', a), sayText('tk_oatt', l, a)) : said(t('tk_oatt0'), sayText('tk_oatt0', l)); }
+  if (k === 'staff') { const n = (D.staff || []).filter(s => s.active !== false && sts.some(st => st.id === s.storeId)).length; return n === 1 ? said(t('tk_ostaff1'), sayText('tk_ostaff1', l)) : said(t('tk_ostaff', { n }), sayText('tk_ostaff', l, { n })); }
+  if (k === 'stores') return sts.length === 1 ? said(t('tk_ostores1'), sayText('tk_ostores1', l)) : said(t('tk_ostores', { n: sts.length }), sayText('tk_ostores', l, { n: sts.length }));
+  if (k === 'warn') { const n = (D.warnings || []).filter(w => !w.cleared && staffOf.has(w.staffId) && sts.some(st => st.id === (staffOf.get(w.staffId) || {}).storeId)).length; return n === 1 ? said(t('tk_owarn1'), sayText('tk_owarn1', l)) : n ? said(t('tk_owarn', { n }), sayText('tk_owarn', l, { n })) : said(t('tk_owarn0'), sayText('tk_owarn0', l)); }
+  if (k === 'win') return line(tipLine('win', l));
+  return said(t('tk_ono'), sayText('tk_ono', l));
 }
 
 /* ---------- the microphone ---------- */
@@ -271,7 +311,7 @@ export function talk(o) {
 function listen(s) {
   const o = s.o, ui = o.ui || {}, alive = () => session === s;
   if (!alive() || !s.on) return;
-  let got = '', done = false, quietT = 0, watchT = 0;
+  let got = '', alts = [], done = false, quietT = 0, watchT = 0;
   busy = true;
   if (ui.quiet) ui.quiet(); if (ui.emote) ui.emote('question'); ui.say && ui.say(tr(o.l, 'vy_listen'), 8000);
 
@@ -279,36 +319,40 @@ function listen(s) {
   const again = () => {
     if (!alive() || !s.on) return;
     if (s.misses >= 2 || s.rounds >= MAX_ROUNDS) { stopTalk(false); return; }
-    s.next = setTimeout(() => { if (alive() && s.on) listen(s); }, 250);
+    s.next = setTimeout(() => { if (alive() && s.on) listen(s); }, 420);
   };
-  const finish = (msg, emo, l, heard) => {
+  // a: the answer, {t: the words in the bubble, s: the words said aloud (recorded pieces)} or just the words.
+  const finish = (a, emo, l, heard) => {
     if (done) return; done = true; clearTimeout(quietT); clearTimeout(watchT);
     busy = false; rec = null;
     if (heard) s.misses = 0; else s.misses++;
-    if (!msg) { again(); return; }
+    if (!a) { again(); return; }
     if (!alive()) return;
-    const lg = l == null ? o.l : l, ms = Math.max(4200, msg.length * 70);
+    const text = typeof a === 'string' ? a : a.t, speak = typeof a === 'string' ? a : (a.s || a.t);
+    const lg = l == null ? o.l : l, ms = Math.max(4200, text.length * 70);
     s.rounds++;
-    if (ui.emote) ui.emote(emo || 'laugh'); if (ui.act) ui.act('point'); ui.say && ui.say(msg, ms);
+    if (ui.emote) ui.emote(emo || 'laugh'); if (ui.act) ui.act('point'); ui.say && ui.say(text, ms);
     // When the voice is over, the next question can come. A phone that never says when its voice ended is timed instead.
     const over = new Promise(res => {
       let ended = false; const end = () => { if (!ended) { ended = true; res(); } };
-      const own = ui.voice ? Promise.resolve(ui.voice(msg, lg, end)).catch(() => false) : Promise.resolve(false);
-      own.then(ok => { if (!ok && !sayAloud(msg, lg, o.kind, end)) end(); });
-      setTimeout(end, 1200 + msg.length * 110);
+      const own = ui.voice ? Promise.resolve(ui.voice(speak, lg, end)).catch(() => false) : Promise.resolve(false);
+      own.then(ok => { if (!ok && !sayAloud(text, lg, o.kind, end)) end(); });
+      setTimeout(end, 1200 + text.length * 110);
     });
     over.then(again);
   };
-  const answer = () => { const l = langOf(got) >= 0 ? langOf(got) : o.l; finish(o.answer(got, l), 'laugh', l, true); };
+  // The phone gives a few guesses at what was said: the one that is a question it can answer is taken, else the first.
+  const answer = () => { const q = alts.find(a => knows(a)) || got, l = langOf(q) >= 0 ? langOf(q) : o.l; finish(o.answer(q, l), 'laugh', l, true); };
 
   // Starts the phone's recogniser once. allowAsk: when the microphone is not allowed yet, ask for it and start again.
   const begin = allowAsk => {
     if (done || !alive()) return;
     let r; try { r = new SR(); } catch { s.on = false; finish(tr(o.l, 'vy_nomic'), 'oh', null, false); return; }
-    rec = r; r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    rec = r; r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 3;
     r.onresult = e => {
       if (done || !alive()) return;
       let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; got = t.trim(); if (!got) return;
+      const lastR = e.results[e.results.length - 1]; alts = []; for (let i = 0; lastR && i < lastR.length; i++) { const x = lastR[i] && lastR[i].transcript; if (x && x.trim()) alts.push(x.trim()); }
       const last = e.results[e.results.length - 1];
       // The phone marks a sentence finished only after a pause. The words are already there: when no new word comes for a
       // moment, it is the end of the question, and the answer starts at once instead of waiting.

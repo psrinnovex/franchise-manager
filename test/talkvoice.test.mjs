@@ -4,9 +4,10 @@
 import fs from 'node:fs';
 import { answerStaff, answerOwner, langOf } from '../app/js/palvoice.js';
 import { TALK } from '../app/js/talk-words.js';
+import { sayText, numberWords, NUM, NUMW, FRAGS, KEYS, cut } from '../app/js/say-words.js';
 import { TIPS } from '../app/js/coach-words.js';
 import { mark, parts } from '../app/js/voice.js';
-import { tr } from '../app/js/lang.js';
+import { tr, W } from '../app/js/lang.js';
 
 let n = 0, bad = 0; const ok = (t, a, b = true) => { n++; const same = JSON.stringify(a) === JSON.stringify(b); if (!same) bad++; console.log(same ? 'ok  ' : 'FAIL', t, ...(same ? [] : ['\n   got ', JSON.stringify(a), '\n   want', JSON.stringify(b)])); };
 
@@ -31,7 +32,8 @@ const feed = {
   stars: { d: { top: [['Asha', 92.4], ['Ravi', 80.1, 1], ['Kiran', 70.0]] } },
   rules: { payDay: 7, minScore: 65, weekShifts: 5 }, store: 'BTM Store', off: 3,
 };
-const staff = (q, l = 0, kind = 'girl') => answerStaff({ feed, name: 'Ravi', group: 'Packers', today: '2026-12-30', kind }, q, l);
+const staffAns = (q, l = 0, kind = 'girl') => answerStaff({ feed, name: 'Ravi', group: 'Packers', today: '2026-12-30', kind }, q, l);
+const staff = (q, l = 0, kind = 'girl') => staffAns(q, l, kind).t;
 const one = (q, l = 0) => staff(q, l);
 const has = (q, w) => { const a = one(q); return [q, typeof a === 'string' && a.includes(w), a]; };
 
@@ -55,15 +57,34 @@ ok('a question it does not know says what it can answer', /did not get/i.test(on
 ok('the same questions in Hindi, Kannada and Telugu', [/रैंक 3/.test(staff('मेरा स्कोर', 1)), /ರ್ಯಾಂಕ್|ಸ್ಥಾನ/.test(staff('ನನ್ನ ಸ್ಕೋರ್', 2)), /ర్యాంక్/.test(staff('నా స్కోర్', 3))], [true, true, true]);
 ok('the language of the words is known from their letters', ['how are you', 'कैसे हो', 'ಹೇಗಿದ್ದೀಯ', 'ఎలా ఉన్నావ్'].map(langOf), [-1, 1, 2, 3]);
 ok('no answer is empty', ['score', 'target', 'shift', 'attendance', 'speed', 'orders', 'warnings', 'top', 'pay', 'joke', 'advice', 'motivate', 'help', 'xyz'].map(q => one(q)).filter(x => !x || x.length < 5), []);
-ok('a week with no counted shift still answers', answerStaff({ feed: { week: [{}] }, today: '2026-12-30', kind: 'girl' }, 'my score', 0).length > 5, true);
+ok('a week with no counted shift still answers', answerStaff({ feed: { week: [{}] }, today: '2026-12-30', kind: 'girl' }, 'my score', 0).t.length > 5, true);
+
+/* ---- the same answers in the character's own recorded voice ---- */
+// Every word the voice chat says aloud must be a recording of the character (both of them, in all four languages):
+// the words of the numbers, and the pieces of the sentences.
+ok('the number words are 0 to 99 in four languages', [0, 1, 2, 3].map(l => [NUM[l].length, NUM[l][0].length > 1, NUM[l][99].length > 1]), [[100, true, true], [100, true, true], [100, true, true], [100, true, true]]);
+ok('a number is said in its words', [numberWords(64, 0), numberWords(210, 0), numberWords(71.5, 0), numberWords(0, 0), numberWords(1240, 0)], [['sixty-four'], ['two', 'hundred', 'ten'], ['seventy-one', 'point', 'five'], ['zero'], ['one', 'thousand', 'two', 'hundred', 'forty']]);
+ok('a number too big for the recorded words is left to the phone voice', [numberWords(120000, 0), numberWords(99999, 0) != null], [null, true]);
+ok('the pieces of a sentence are cut at its slots', cut('Your rank is {r} out of {n}.'), ['Your rank is', 'out of', '']);
+ok('every piece of every answer template is recorded', [0, 1, 2, 3].flatMap(l => FRAGS[l].filter(w => ['girl', 'boy'].some(k => !fs.existsSync(new URL(`../app/voice/${mark(`${k}|${l}|${w}`)}.mp3`, import.meta.url))))), []);
+ok('every number word is recorded', [0, 1, 2, 3].flatMap(l => [...NUM[l], ...NUMW[l]].filter(w => ['girl', 'boy'].some(k => !fs.existsSync(new URL(`../app/voice/${mark(`${k}|${l}|${w}`)}.mp3`, import.meta.url))))), []);
+ok('the templates the voice chat speaks are the ones it names', KEYS.filter(k => !W[k] || W[k].length !== 4), []);
+const asked = ['my score', 'what is my target', 'my shift', 'attendance', 'my speed', 'yesterday orders', 'when is pay day', 'any warnings', 'top 3', 'what should i do', 'xyzzy', 'my weekly off'];
+const spoken = [0, 1, 2, 3].flatMap(l => ['girl', 'boy'].flatMap(k => asked.map(q => ({ ...staffAns(q, l, k), l, k }))));
+ok('every answer has words to say', spoken.filter(a => !a || !a.t || (a.s !== null && !a.s)).length, 0);
+const unheard = spoken.flatMap(a => (a.s ? parts(a.s, a.l, a.k) : []).filter(p => !fs.existsSync(new URL(`../app/voice/${mark(`${a.k}|${a.l}|${p.text}`)}.mp3`, import.meta.url))).map(p => [a.k, a.l, p.text]));
+ok('every spoken answer is made only of recordings, in its language and voice', unheard, []);
+const pieces = [0, 1, 2, 3].map(l => sayText('tk_speed', l, { n: 64, t: 60 }).split('\u0001').length);
+ok('an answer is a few pieces, not a whole phone voice', pieces.every(n => n > 2), true);
 
 /* ---- the owner: the stores and their days ---- */
 const D = { stores: [{ id: 's1', name: 'BTM Store' }, { id: 's2', name: 'Jayanagar Store' }], days: [], staff: [{ id: 'p1', name: 'Asha', storeId: 's1', active: true, team: 'packer' }, { id: 'p2', name: 'Ravi', storeId: 's2', active: true, team: 'packer' }], warnings: [{ id: 'w1', staffId: 'p1', cleared: false }] };
 const stores = [{ id: 's1', name: 'BTM Store' }, { id: 's2', name: 'Jayanagar Store' }];
-const owner = (q, l = 0) => answerOwner({ D, stores, today: '2026-12-30', open: () => 2, kind: 'girl' }, q, l);
+const ownerAns = (q, l = 0) => answerOwner({ D, stores, today: '2026-12-30', open: () => 2, kind: 'girl' }, q, l);
+const owner = (q, l = 0) => ownerAns(q, l).t;
 ok('the owner is greeted and thanked in the same voice', Object.values(TIPS).flat().some(x => x.slice(1).includes(owner('hello'))) && /Anytime/.test(owner('thanks')), true);
 ok('how many stores and how many people', [/You have 2 stores/.test(owner('how many stores')), /2 people/.test(owner('how many staff'))], [true, true]);
-ok('warnings of the owner stores', /1 warnings are open/.test(owner('any warnings')), true);
+ok('warnings of the owner stores', /warning is open in your stores/.test(owner('any warnings')), true);
 ok('what needs the owner today', /2 things need you/.test(owner('what to fix')), true);
 ok('yesterday orders with no report yet says so', /No orders for yesterday/.test(owner('yesterday orders')), true);
 ok('the owner help names the questions', /IPP/.test(owner('help')) && /warnings/.test(owner('what can you tell me')), true);
