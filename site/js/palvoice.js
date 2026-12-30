@@ -45,19 +45,25 @@ const KW = {
   who: ['who are', 'your name', 'kaun ho', 'कौन हो', 'तुम कौन', 'ಯಾರು', 'ఎవరు', 'నువ్వు ఎవరు'],
   thanks: ['thank', 'dhanyavad', 'dhanyawad', 'shukriya', 'शुक्रिया', 'धन्यवाद', 'ಧನ್ಯವಾದ', 'ధన్యవాద', 'థాంక్స్'],
   bye: ['bye', 'good night', 'goodnight', 'alvida', 'शुभ रात्रि', 'अलविदा', 'ಶುಭ ರಾತ್ರಿ', 'శుభ రాత్రి'],
-  joke: ['joke', 'funny', 'laugh', 'hasao', 'hansao', 'majak', 'mazak', 'चुटकुला', 'मज़ाक', 'मजाक', 'हंसाओ', 'ಜೋಕ್', 'ತಮಾಷೆ', 'జోక్', 'నవ్వు'],
+  joke: ['joke', 'tell me a joke', 'tell a joke', 'funny', 'laugh', 'hasao', 'hansao', 'majak', 'mazak', 'चुटकुला', 'मज़ाक', 'मजाक', 'हंसाओ', 'ಜೋಕ್', 'ತಮಾಷೆ', 'జోక్', 'నవ్వు'],
   motivate: ['motivat', 'inspire', 'encourage', 'himmat', 'josh', 'प्रेरणा', 'हिम्मत', 'जोश', 'ಪ್ರೇರಣೆ', 'ధైర్యం', 'ప్రేరణ'],
   advice: ['advice', 'suggest', 'what should i', 'what to do', 'what to improve', 'improve', 'tips', 'सलाह', 'क्या करूं', 'ಸಲಹೆ', 'ఏం చేయాలి', 'సలహా'],
   help: ['help', 'what can you', 'what do you know', 'kya kar sakte', 'क्या कर सकते', 'ಸಹಾಯ', 'సహాయం', 'ఏమి చెప్పగలవు'],
-  love: ['love you', 'like you', 'good girl', 'good boy', 'nice', 'cute', 'प्यार', 'अच्छी हो', 'ಚೆನ್ನಾಗಿದ್ದೀಯ', 'బాగున్నావ్'],
+  love: ['love you', 'like you', 'good girl', 'good boy', 'प्यार', 'अच्छी हो', 'ಚೆನ್ನಾಗಿದ್ದೀಯ', 'బాగున్నావ్'],
   win: ['winning', 'win', 'prize', 'inam', 'इनाम', 'बढ़त', 'ಬಹುಮಾನ', 'బహుమతి'],
 };
 // The vowel signs of the Indian scripts are marks, not letters: they stay.
 const norm = q => ` ${String(q || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
 const short = new Map(), hit = (q, w) => { if (w.length > 3) return q.includes(w); let r = short.get(w); if (!r) short.set(w, r = new RegExp(`(^| )${w}( |$)`)); return r.test(q); };
-const pick = q => { let best = '', top = 0; for (const k in KW) { let s = 0; for (const w of KW[k]) if (hit(q, w)) s += w.length; if (s > top) { top = s; best = k; } } return best; };
+// The intent of the words and how strong the match is: the letters of the keywords that were heard, and how many words were said.
+const match = q => { const t = norm(q); let best = '', top = 0; for (const k in KW) { let s = 0; for (const w of KW[k]) if (hit(t, w)) s += w.length; if (s > top) { top = s; best = k; } } return { k: best, score: top, words: t.trim().split(' ').length }; };
+const pick = q => match(q).k;
 // Whether the words ask something the character can answer: used to pick the best of the phone's guesses.
 export const knows = q => !!pick(norm(q));
+// In the always-listening mode a match must be strong, so that talk going on near the phone is not answered: a real keyword,
+// or a short one inside a sentence. "hi", "hey", "bye" said by somebody else are not enough.
+const strong = q => { const m = match(q); return m.score >= 4 || (m.score >= 3 && m.words >= 3); };
+export const clear = q => strong(q);
 
 /* ---------- the lines of the voice chat, in the character's own voice ---------- */
 const lastLines = [];
@@ -284,10 +290,33 @@ let rec = null, busy = false, run = 0, session = null;
 const MAX_ROUNDS = 12;
 export const listening = () => busy;
 export const inTalk = () => !!session;
+
+/* ---------- listening by itself ---------- */
+// The character listens without a tap: while the app is in front, it keeps the microphone open (after the first touch of
+// the page, as the phone demands), hears a question it knows, answers, and goes back to listening. Talk that is not a
+// question is ignored. A tap on the character puts the microphone off (and on again).
+let auto = null, autoT = 0, autoOff = false, autoAsk = 0, touched = false;
+// A phone lets the microphone open only after the first touch of the page: the first touch anywhere starts the listening.
+if (typeof document !== 'undefined') { const h = () => { touched = true; if (auto && !autoOff && !session) kick(300); }; ['pointerup', 'touchend', 'click', 'keydown'].forEach(e => addEventListener(e, h, { capture: true, passive: true })); }
+// ctx() gives the answer context of the screen that is open now: { l, kind, ui, answer }, or null when the app is not ready.
+export function autoTalk(ctx) { auto = ctx; autoOff = false; clearTimeout(autoAsk); touched = touched || !!(typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.hasBeenActive); kick(500); }
+export function stopAuto() { auto = null; clearTimeout(autoT); clearTimeout(autoAsk); if (session && session.auto) stopTalk(false); }
+const autoWant = () => !!auto && !autoOff && session === null;
+const kick = ms => { clearTimeout(autoT); autoT = setTimeout(tryAuto, ms); };
+function tryAuto() {
+  if (!autoWant()) return;
+  if (!touched) return kick(1500);
+  if (typeof document !== 'undefined' && (document.hidden || document.body.matches('.typing') || document.querySelector('dialog[open]'))) return kick(1500);
+  const o = auto(); if (!o) return kick(4000);
+  const s = (session = { o, rounds: 0, misses: 0, on: true, auto: true, next: 0 });
+  listen(s);
+}
 // Ends the conversation. `tell` says goodbye in the character's own voice (a second tap does).
 export function stopTalk(tell) {
   const s = session; session = null; run++;
   if (rec) { try { rec.abort(); } catch {} } rec = null; busy = false;
+  // With the listening by itself on, a tap stops it until the next tap; otherwise it is picked up again.
+  if (!tell && auto && !autoOff) kick(900);
   if (!tell || !s) return;
   const o = s.o, ui = o.ui || {}, msg = talkLine('stop', o.l, o.kind);
   if (!msg) return;
@@ -302,6 +331,8 @@ export function stopTalk(tell) {
 export function talk(o) {
   const ui = o.ui || {};
   if (!SR) { ui.say && ui.say(tr(o.l, 'vy_nomic'), 5600); return Promise.resolve(true); }
+  if (session && session.auto) { autoOff = true; stopTalk(true); return Promise.resolve(true); }   // the tap puts the microphone off
+  if (auto && autoOff) { autoOff = false; kick(150); return Promise.resolve(true); }              // and on again
   if (session) { stopTalk(true); return Promise.resolve(true); }
   listen((session = { o, rounds: 0, misses: 0, on: true, next: 0 }));
   return Promise.resolve(true);
@@ -313,11 +344,18 @@ function listen(s) {
   if (!alive() || !s.on) return;
   let got = '', alts = [], done = false, quietT = 0, watchT = 0;
   busy = true;
-  if (ui.quiet) ui.quiet(); if (ui.emote) ui.emote('question'); ui.say && ui.say(tr(o.l, 'vy_listen'), 8000);
+  if (ui.quiet) ui.quiet();
+  if (!s.auto || s.rounds === 0) { if (ui.emote) ui.emote('question'); ui.say && ui.say(tr(o.l, 'vy_listen'), 8000); }
 
   // The answer is over: listen again for the next question, or stop when the person has gone quiet twice.
   const again = () => {
-    if (!alive() || !s.on) return;
+    if (!alive()) return;
+    if (s.auto) {
+      // Listening by itself never gives up: the context of the screen is taken again and the microphone is opened again.
+      s.next = setTimeout(() => { if (!alive()) return; const o = auto && !autoOff ? auto() : null; if (o) { s.o = o; listen(s); } else { session = null; kick(1200); } }, 420);
+      return;
+    }
+    if (!s.on) return;
     if (s.misses >= 2 || s.rounds >= MAX_ROUNDS) { stopTalk(false); return; }
     s.next = setTimeout(() => { if (alive() && s.on) listen(s); }, 420);
   };
@@ -342,7 +380,16 @@ function listen(s) {
     over.then(again);
   };
   // The phone gives a few guesses at what was said: the one that is a question it can answer is taken, else the first.
-  const answer = () => { const q = alts.find(a => knows(a)) || got, l = langOf(q) >= 0 ? langOf(q) : o.l; finish(o.answer(q, l), 'laugh', l, true); };
+  const answer = () => {
+    const best = alts.reduce((b, a) => { const m = match(a).score; return m > b[1] ? [a, m] : b; }, [got, match(got).score]);
+    const q = best[0] || got, l = langOf(q) >= 0 ? langOf(q) : o.l;
+    if (s.auto && !strong(q)) {   // not a question it knows: nothing is said, it just listens again
+      done = true; busy = false; rec = null; clearTimeout(watchT); clearTimeout(quietT);
+      s.next = setTimeout(() => { if (alive()) listen(s); }, 200);
+      return;
+    }
+    finish(o.answer(q, l), 'laugh', l, true);
+  };
 
   // Starts the phone's recogniser once. allowAsk: when the microphone is not allowed yet, ask for it and start again.
   const begin = allowAsk => {
@@ -362,6 +409,7 @@ function listen(s) {
     r.onerror = e => {
       if (done || !alive()) return;
       const c = e && e.error;
+      if (s.auto && (c === 'no-speech' || c === 'aborted')) { done = true; busy = false; rec = null; clearTimeout(quietT); clearTimeout(watchT); s.next = setTimeout(() => { if (alive()) listen(s); }, 300); return; }
       if ((c === 'not-allowed' || c === 'service-not-allowed') && allowAsk) {
         // Not allowed yet: ask the phone now and listen again the moment it is given.
         askMic().then(st => { if (done || !alive()) return; if (st === 'granted') { got = ''; begin(false); } else { s.on = false; finish(tr(o.l, st === 'denied' ? 'vy_blocked' : 'vy_denied'), 'oh', null, false); } });
@@ -371,13 +419,21 @@ function listen(s) {
       if (c === 'no-speech' || c === 'aborted') { finish(tr(o.l, 'vy_none'), 'oh', null, false); return; }
       s.on = false; finish(tr(o.l, c === 'network' ? 'vy_net' : 'vy_denied'), 'oh', null, false);
     };
-    r.onend = () => { if (done || !alive()) return; clearTimeout(quietT); if (got) answer(); else finish(tr(o.l, 'vy_none'), 'oh', null, false); };
+    r.onend = () => {
+      if (done || !alive()) return; clearTimeout(quietT);
+      if (got) answer();
+      else if (s.auto) { done = true; busy = false; rec = null; clearTimeout(watchT); s.next = setTimeout(() => { if (alive()) listen(s); }, 300); }
+      else finish(tr(o.l, 'vy_none'), 'oh', null, false);
+    };
     try { r.start(); } catch { s.on = false; finish(tr(o.l, 'vy_nomic'), 'oh', null, false); return; }
     // Nothing heard at all (a phone whose recogniser goes quiet without an error): it does not hang listening for ever.
-    clearTimeout(watchT); watchT = setTimeout(() => { if (done || !alive() || got) return; try { r.stop(); } catch {} finish(tr(o.l, 'vy_none'), 'oh', null, false); }, 9000);
+    clearTimeout(watchT); watchT = setTimeout(() => { if (done || !alive() || got) return; try { r.stop(); } catch {} if (s.auto) { done = true; busy = false; rec = null; s.next = setTimeout(() => { if (alive()) listen(s); }, 300); } else finish(tr(o.l, 'vy_none'), 'oh', null, false); }, 9000);
   };
   begin(true);
 }
 
 // The app went to the background: the microphone is let go and the conversation ends.
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden && session) stopTalk(false); });
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (session) stopTalk(false); }
+  else if (auto && !autoOff) kick(800);
+});

@@ -11,7 +11,7 @@ import { langNow } from './speak.js';
 import { openGo } from './alerts-view.js';
 import { say } from './alert-text.js';
 import { openCount } from './today.js';
-import { talk as talkVoice, answerOwner, micOnOpen } from './palvoice.js';
+import { talk as talkVoice, autoTalk, answerOwner, micOnOpen } from './palvoice.js';
 
 const L = () => (box.view ? langNow() : 0);
 // Until the owner chooses, the two take turns: one day Chinni, the next day Rocky.
@@ -37,7 +37,11 @@ function show() {
 }
 hooks.drawn = show; hooks.saved = () => friend.drop('saved');
 // A tap on the character makes it listen: yesterday's orders, the highest IPP, what to fix today (palvoice.js).
-setTalk(() => { const D = box.D; if (!D || box.mode === 'loading' || box.mode === 'error' || box.mode === 'locked' || box.mode === 'new') return false; const k = kind(), l = L(); return talkVoice({ l, kind: k, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), voice: (text, l) => friend.voice(text, l) }, answer: (q, lg) => answerOwner({ D, stores: scope(), today: today(), open: openCount, kind: k }, q, lg) }); });
+// The context of the voice chat at this moment: the stores and days that are open, the language and the character.
+const voiceCtx = () => { const D = box.D; if (!D || box.mode === 'loading' || box.mode === 'error' || box.mode === 'locked' || box.mode === 'new' || friend.away) return null; const k = kind(), l = L(); return { l, kind: k, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), voice: (text, l) => friend.voice(text, l) }, answer: (q, lg) => answerOwner({ D, stores: scope(), today: today(), open: openCount, kind: k }, q, lg) }; };
+setTalk(() => { const o = voiceCtx(); return o ? talkVoice(o) : false; });
+// No tap needed: the character listens by itself while the app is open, and answers what it hears.
+autoTalk(voiceCtx);
 A.pal = el => { friend.choose(el.dataset.v); render(true); };
 // Who comes along, for More and Account.
 hooks.chooser = () => `<section class="sec"><h2 translate="no">${fw(L(), 'with')}</h2><div style="margin-top:12px">${chooser(L(), kind(), 'data-do="pal"')}</div><p class="mut sm" translate="no" style="margin-top:8px">${fw(L(), 'withx')}</p></section>`;
