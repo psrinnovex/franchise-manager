@@ -22,7 +22,7 @@ const KEYS = {
 };
 // 'profit' and 'loss' are said only on the screens about money, and only for a final result.
 const now1 = () => { const v = ui.view, x = tell[v]; if (x) return x; if (v === 'money' || v === 'cash') return { about: ui.moneyTab, tips: [ui.moneyTab === 'salary' ? 'salary' : ui.moneyTab === 'payout' ? 'bill' : 'money'] }; return { about: v === 'staff' ? ui.staffTab : ['person', 'one'].includes(v) ? ui.person : '', tips: [v === 'staff' && ui.staffTab === 'attend' ? 'plan' : KEYS[v] || 'tools'] }; };
-const HERE = ['more', 'account'];   // on these screens they stay and walk, on the others they come, say their line and go again
+const HERE = ['today', 'report', 'staff', 'money', 'more', 'account'];   // on these screens (the bar of the app) they stay and walk along it, on the others they come, say their line and go again
 function show() {
   const m = $('#view'), out = ['loading', 'error', 'locked', 'new'].includes(box.mode) || !box.D; if (document.body.classList.contains('staff')) return; if (out) return friend.stop(); fillPals(m); const at = m.querySelector('[data-hero]');
   document.body.classList.toggle('hassave', !!m.querySelector('.save'));

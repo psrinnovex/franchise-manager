@@ -31,6 +31,19 @@ export const W = {
   starday: ['Best of {d}', '{d} के सबसे अच्छे', '{d} ರ ಅತ್ಯುತ್ತಮರು', '{d} ఉత్తములు'], starweek: ['Best of the week from {d}', '{d} वाले हफ्ते के सबसे अच्छे', '{d} ವಾರದ ಅತ್ಯುತ್ತಮರು', '{d} వారం ఉత్తములు'],
   starme: ['You are {r} of {n} · {p} points', 'आप {n} में से {r} पर · {p} अंक', 'ನೀವು {n} ರಲ್ಲಿ {r}ನೇ ಸ್ಥಾನ · {p} ಅಂಕ', 'మీరు {n} లో {r}వ స్థానం · {p} పాయింట్లు'],
   starsnone: ['The star list starts after your first counted shift.', 'पहली गिनी हुई शिफ्ट के बाद स्टार लिस्ट शुरू होती है।', 'ಮೊದಲ ಎಣಿಕೆಯ ಶಿಫ್ಟ್ ನಂತರ ಸ್ಟಾರ್ ಲಿಸ್ಟ್ ಶುರುವಾಗುತ್ತದೆ.', 'మొదటి లెక్కించిన షిఫ్ట్ తర్వాత స్టార్ లిస్ట్ మొదలవుతుంది.'],
+  // Yesterday's top three and the line that cheers them on (motiv.js), and the character's answers on the bottom bar (palask.js).
+  ytop: ["Yesterday's top 3", 'कल के टॉप 3', 'ನಿನ್ನೆಯ ಟಾಪ್ 3', 'నిన్నటి టాప్ 3'], ytopd: ['Top 3 of {d}', '{d} के टॉप 3', '{d} ರ ಟಾಪ್ 3', '{d} టాప్ 3'],
+  funny: ['Funny', 'मज़ेदार', 'ತಮಾಷೆ', 'తమాషా'], silly: ['Silly', 'निराले', 'ವಿಚಿತ್ರ', 'వింత'], serious: ['Serious', 'गंभीर', 'ಗಂಭೀರ', 'సీరియస్'],
+  close: ['Close', 'बंद करें', 'ಮುಚ್ಚಿ', 'మూసివేయి'], askme: ['Ask me', 'मुझसे पूछें', 'ನನ್ನನ್ನು ಕೇಳಿ', 'నన్ను అడగండి'],
+  askh: ['Ask me', 'मुझसे पूछें', 'ನನ್ನನ್ನು ಕೇಳಿ', 'నన్ను అడగండి'],
+  askhi: ['Ask me about your score, pay, shift or the star list. I answer from your own record, right here on the phone.', 'अपने स्कोर, वेतन, शिफ्ट या स्टार लिस्ट के बारे में पूछें। जवाब आपके ही रिकॉर्ड से, इसी फोन पर।', 'ನಿಮ್ಮ ಸ್ಕೋರ್, ಸಂಬಳ, ಶಿಫ್ಟ್ ಅಥವಾ ಸ್ಟಾರ್ ಲಿಸ್ಟ್ ಬಗ್ಗೆ ಕೇಳಿ. ಉತ್ತರ ನಿಮ್ಮ ದಾಖಲೆಯಿಂದಲೇ, ಇದೇ ಫೋನ್‌ನಲ್ಲಿ.', 'మీ స్కోర్, జీతం, షిఫ్ట్ లేదా స్టార్ లిస్ట్ గురించి అడగండి. సమాధానం మీ రికార్డు నుండే, ఈ ఫోన్‌లోనే.'],
+  askph: ['Type your question', 'अपना सवाल लिखें', 'ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಬರೆಯಿರಿ', 'మీ ప్రశ్న రాయండి'], asksend: ['Send', 'भेजें', 'ಕಳುಹಿಸಿ', 'పంపండి'],
+  ask_score: ['My score', 'मेरा स्कोर', 'ನನ್ನ ಸ್ಕೋರ್', 'నా స్కోర్'], ask_pay: ['My pay', 'मेरा वेतन', 'ನನ್ನ ಸಂಬಳ', 'నా జీతం'], ask_shift: ['My shift', 'मेरी शिफ्ट', 'ನನ್ನ ಶಿಫ್ಟ್', 'నా షిఫ్ట్'],
+  ask_top: ['Top 3', 'टॉप 3', 'ಟಾಪ್ 3', 'టాప్ 3'], ask_warn: ['Warnings', 'चेतावनियां', 'ಎಚ್ಚರಿಕೆಗಳು', 'హెచ్చరికలు'], ask_leave: ['Leave', 'छुट्टी', 'ರಜೆ', 'సెలవు'],
+  askpay: ['Your pay is on the Pay tab. I never say amounts out loud here.', 'आपका वेतन Pay टैब में है। यहां मैं रकम ज़ोर से नहीं बताता।', 'ನಿಮ್ಮ ಸಂಬಳ Pay ಟ್ಯಾಬ್‌ನಲ್ಲಿದೆ. ಇಲ್ಲಿ ನಾನು ಮೊತ್ತವನ್ನು ಗಟ್ಟಿಯಾಗಿ ಹೇಳುವುದಿಲ್ಲ.', 'మీ జీతం Pay ట్యాబ్‌లో ఉంది. ఇక్కడ నేను మొత్తం గట్టిగా చెప్పను.'],
+  askleavex: ['Leave and advances are asked from Leave and requests, on the More tab.', 'छुट्टी और एडवांस, More टैब में Leave and requests से मांगे जाते हैं।', 'ರಜೆ ಮತ್ತು ಮುಂಗಡವನ್ನು More ಟ್ಯಾಬ್‌ನ Leave and requests ನಲ್ಲಿ ಕೇಳಬಹುದು.', 'సెలవు, అడ్వాన్స్‌లను More ట్యాబ్‌లో Leave and requests నుంచి అడగాలి.'],
+  askhey: ['What can I tell you?', 'मैं आपको क्या बता सकता हूं?', 'ನಾನು ನಿಮಗೆ ಏನು ಹೇಳಲಿ?', 'నేను మీకు ఏమి చెప్పగలను?'], askthanks: ['Anytime! I am always on the bar below.', 'कभी भी! मैं हमेशा नीचे बार पर हूं।', 'ಯಾವಾಗ ಬೇಕಾದರೂ! ನಾನು ಸದಾ ಕೆಳಗಿನ ಬಾರ್‌ನಲ್ಲಿ ಇರುತ್ತೇನೆ.', 'ఎప్పుడైనా! నేను ఎప్పుడూ కింది బార్‌లో ఉంటా.'],
+  askno: ['I did not understand that. Tap one of the buttons below and I will tell you.', 'यह मैं समझा नहीं। नीचे का कोई बटन दबाएं, मैं बता दूंगा।', 'ಅದು ನನಗೆ ಅರ್ಥವಾಗಲಿಲ್ಲ. ಕೆಳಗಿನ ಒಂದು ಬಟನ್ ಒತ್ತಿ, ಹೇಳುತ್ತೇನೆ.', 'అది నాకు అర్థం కాలేదు. కింద ఏదైనా బటన్ నొక్కండి, చెప్తా.'],
 };
 Object.assign(W, MORE);
 export const tr = (i, k, v = {}) => { let s = (W[k] && (W[k][i] || W[k][0])) || k; for (const x in v) s = s.split(`{${x}}`).join(v[x]); return s; };
