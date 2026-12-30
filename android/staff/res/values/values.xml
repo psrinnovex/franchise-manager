@@ -3,5 +3,6 @@
 <resources>
     <string name="app_name">Store Staff</string>
     <string name="start" translatable="false">/staff</string>
+    <string name="old_package" translatable="false">com.pshrinnovex.franchisestaff</string>
     <color name="brand">#3A128C</color>
 </resources>

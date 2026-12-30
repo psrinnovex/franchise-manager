@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <queries>
         <package android:name="com.android.chrome" />
+        <!-- The old app (3.0) and Chrome's own copy of the site: seen only to offer to remove them -->
+        <package android:name="com.pshrinnovex.franchisestaff" />
+        <package android:name="com.pshrinnovex.franchisemanager" />
         <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
