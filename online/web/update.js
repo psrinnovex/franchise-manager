@@ -3,7 +3,7 @@
 // Chrome says which version is installed, because the app and the site name each other (assetlinks.json here, asset_statements in the app, related_applications
 // in the web manifest). online/web/tell.txt switches the message on (1) or off (0) for everyone. Where Chrome does not say, the first app is known by how it opens the page: it comes from Android, without ?v=.
 import { tr, LANGS } from './lang.js';
-import { firstShell } from './alerts.js';
+import { firstShell, webApk } from './alerts.js';
 // 3.1 and on is a new app beside the old 3.0 one (its key is gone), so both packages are looked at and the newest one that is installed counts.
 const PKG = { staff: ['com.pshrinnovex.franchisestaff2', 'com.pshrinnovex.franchisestaff'], owner: ['com.pshrinnovex.franchisemanager2', 'com.pshrinnovex.franchisemanager'] };
 const nums = v => String(v || '').split('.').map(x => parseInt(x, 10) || 0);
@@ -15,7 +15,7 @@ export function appUpdate({ app, lang, changed }) {
   const look = async () => {
     let have = '';
     try { if (navigator.getInstalledRelatedApps) { const all = await Promise.race([navigator.getInstalledRelatedApps(), new Promise(r => setTimeout(() => r([]), 5000))]), got = (all || []).filter(x => PKG[app].includes(x.id)).map(x => String(x.version || '')).filter(Boolean).sort((a, b) => (older(a, b) ? 1 : -1)); have = got[0] || ''; } } catch (e) { console.warn(e); }
-    u.have = have; if (!F.tell || !(kind >= 2)) return false; return have && offer ? older(have, offer) : firstShell(app);
+    u.have = have; if (!F.tell || !(kind >= 2)) return false; return have && offer ? older(have, offer) : firstShell(app) || webApk(app);
   };
   const box = () => document.getElementById('upd'), shut = () => { const d = box(); if (d) { d.close(); d.remove(); } };
   // The message, with the steps. After the tap it says where the file is, because that is where people stop.
