@@ -2,6 +2,7 @@
 // the screens use (me.feed): no internet, no AI service, no cost, and nothing leaves the phone. Opened from the bubble of the
 // character on the bottom bar ("Ask me"), or by tapping the character twice.
 import { EMO } from './emotes.js';
+import { speak, hush, recorded } from './voice.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n1 = n => (Math.round((n || 0) * 10) / 10).toLocaleString('en-IN');
@@ -20,18 +21,22 @@ const HIT = {
 };
 const CHIPS = ['score', 'pay', 'shift', 'top', 'warn', 'leave'];
 
+// [what the character says aloud, what the dialog shows]. The fixed lines have a recording (tools/voices-sarvam.py);
+// an answer with a number or a name in it has none, so the character says the short line in front of it and the rest is read on the screen.
 function said(intent) {
   const { feed: f, t } = ctx, w = (f.week || [])[0] || {};
-  if (intent === 'score') { if (w.none || w.rank == null) return t('noscore'); return `${t('rank', { r: w.rank, n: w.of, g: ctx.group || '' })} · ${t('myscore')} ${n1(w.avg)}`; }
-  if (intent === 'pay') return t('askpay');
-  if (intent === 'shift') { const d = (f.days || {})[ctx.today || '']; if (d && d[0] === 'O') return t('off'); if (d && (d[0] === 'L' || d[0] === 'U')) return t('onleave'); return f.shift ? `${t('shift', { s: esc(f.shift) })}${f.time ? ` · ${f.time[0]}–${f.time[1]}` : ''}` : t('noshift'); }
-  if (intent === 'top') { const s = f.stars && f.stars.d; if (!s || !s.top || !s.top.length) return t('starsnone'); return s.top.map((r, i) => `${i + 1}. ${r[5] ? t('you') : esc(r[0])} — ${n1(r[1])} ${t('points')}`).join(' · '); }
-  if (intent === 'warn') { const n = (f.warnings || []).length; return n ? t('warnof', { n, t: 3 }) : t('nowarn'); }
-  if (intent === 'leave') return t('askleavex');
-  if (intent === 'hello') return `${t('hi', { n: ctx.name || '' })} ${t('askhey')}`;
-  if (intent === 'thanks') return t('askthanks');
-  return t('askno');
+  if (intent === 'score') { if (w.none || w.rank == null) return [t('askh_score'), t('noscore')]; return [t('askh_score'), `${t('rank', { r: w.rank, n: w.of, g: ctx.group || '' })} · ${t('myscore')} ${n1(w.avg)}`]; }
+  if (intent === 'pay') { const a = t('askpay'); return [a, a]; }
+  if (intent === 'shift') { const d = (f.days || {})[ctx.today || '']; const a = d && d[0] === 'O' ? t('off') : d && (d[0] === 'L' || d[0] === 'U') ? t('onleave') : f.shift ? `${t('shift', { s: esc(f.shift) })}${f.time ? ` · ${f.time[0]}–${f.time[1]}` : ''}` : t('noshift'); return [t('askh_shift'), a]; }
+  if (intent === 'top') { const s = f.stars && f.stars.d; if (!s || !s.top || !s.top.length) return [t('starsnone'), t('starsnone')]; return [t('askh_top'), s.top.map((r, i) => `${i + 1}. ${r[5] ? t('you') : esc(r[0])} — ${n1(r[1])} ${t('points')}`).join(' · ')]; }
+  if (intent === 'warn') { const n = (f.warnings || []).length; return n ? [t('askh_warn'), t('warnof', { n, t: 3 })] : [t('nowarn'), t('nowarn')]; }
+  if (intent === 'leave') { const a = t('askleavex'); return [a, a]; }
+  if (intent === 'hello') return [t('askhey'), `${t('hi', { n: ctx.name || '' })} ${t('askhey')}`];
+  if (intent === 'thanks') { const a = t('askthanks'); return [a, a]; }
+  return [t('askno'), t('askno')];
 }
+// Says it with the voice of the character when the words have a recording, and stays quiet otherwise.
+const aloud = text => { if (!text) return; recorded(text, ctx.l, ctx.kind).then(ok => { if (ok) speak(text, { l: ctx.l, kind: ctx.kind }); }).catch(() => {}); };
 export const look = q => Object.keys(HIT).find(k => HIT[k].test(q)) || '';
 
 function bubble(q, a) {
@@ -40,8 +45,9 @@ function bubble(q, a) {
   box.append(d); box.scrollTop = box.scrollHeight;
 }
 function reply(q) {
-  const intent = look(q), a = said(intent || 'none');
+  const intent = look(q), [sayTxt, a] = said(intent || 'none');
   bubble(q, a);
+  aloud(sayTxt);
   const e = dlg.querySelector('.aske'); if (e) { e.innerHTML = EMO[intent === 'top' ? 'trophy' : intent === 'warn' ? 'bang' : intent === 'pay' ? 'coin' : intent === 'score' ? 'star' : intent === 'shift' ? 'sun' : intent === 'leave' ? 'note' : intent === 'thanks' ? 'heart' : 'laugh']; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); }
   asked++;
 }
@@ -57,8 +63,9 @@ function build() {
   box = dlg.querySelector('.asklog');
   dlg.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) { if (e.target === dlg) dlg.close(); return; } if (b.dataset.a === 'close') return dlg.close(); const inp = dlg.querySelector('.askinp'); if (b.dataset.a === 'ask') return reply(b.dataset.q); const q = (inp.value || '').trim(); if (!q) return; inp.value = ''; reply(q); };
   dlg.querySelector('.askinp').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dlg.querySelector('.askgo').click(); } });
-  dlg.addEventListener('close', () => { const i = dlg.querySelector('.askinp'); if (i) i.blur(); });
+  dlg.addEventListener('close', () => { hush(); const i = dlg.querySelector('.askinp'); if (i) i.blur(); });
   box.innerHTML = `<p class="aska">${esc(t('askhi'))}</p>`;
+  aloud(t('askhi'));
 }
 
 // o: { l: language, t: the words of the staff app, name, feed, group, today }

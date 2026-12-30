@@ -39,4 +39,14 @@ const store = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.
   q.push({ k: 'call', s: 'join', b: { do: 'tick' } }); q.push({ k: 'call', s: 'join', b: { do: 'tick' } }); await q.flush();
   ok('the count goes up and down with the list', counts.join() === '1,2,1,0', counts); }
 
+// 6. The yellow bar at the top: one place for both apps, the same words.
+{ const { netBar } = await import('../online/web/netbar.js');
+  const tr = (i, k, v = {}) => ({ qwait: `${v.n} waiting`, jnet: 'No internet' }[k] || k), el = { hidden: true, textContent: '' }, bar = netBar(el, { lang: 0, tr });
+  bar.off(true); ok('offline: the bar says there is no internet', [el.hidden, el.textContent], [false, 'No internet']);
+  bar.waiting(2); ok('with things waiting it says how many', [el.hidden, el.textContent], [false, '2 waiting']);
+  bar.waiting(0); bar.off(false); ok('when all is sent the bar goes', el.hidden, true);
+  const el2 = { hidden: true, textContent: '' }, o = netBar(el2, { owner: true, tr }); o.off(true);
+  ok('the owner app says the numbers are the last saved ones', [el2.hidden, el2.textContent], [false, 'No internet. You are looking at the last saved numbers.']);
+  o.off(false); ok('and the bar goes there too', el2.hidden, true); }
+
 console.log(`${n} checks, ${bad ? 'FAILED' : 'ALL PASS'}`); process.exit(bad ? 1 : 0);

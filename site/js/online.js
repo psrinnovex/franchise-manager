@@ -10,6 +10,7 @@ import { phoneAlerts, whichApp, inShell } from './alerts.js';
 import { readGo } from './alert-go.js';
 import { appUpdate } from './update.js';
 import { makeQueue } from './queue.js';
+import { netBar } from './netbar.js';
 
 // The Owner app opens /owner and the Staff app opens /staff. Each keeps its own login, so both can be on one phone.
 const app = document.documentElement.dataset.app || '';
@@ -36,8 +37,8 @@ async function post(body, service = 'join') {
 // The staff app's own work (a report, a check, a roster, the details) waits in the queue when there is no internet, and goes when there is.
 // Reading (a day's sheet, the checks, a roster) is never queued: it has to be answered now.
 const QUEUE_ONLY = new Set(['day-save', 'checks', 'tick', 'roster-save', 'own-save', 'details-save', 'refresh', 'racks-save', 'help-del']);
-let queue = null, netOff = false;
-const qShow = () => { const e = $('#net'); if (!e) return; const n = queue ? queue.count() : 0; if (n) { e.hidden = false; e.textContent = tr(lang, 'qwait', { n }); } else if (netOff) { e.hidden = false; e.textContent = t('jnet'); } else e.hidden = true; };
+let queue = null, bar = null;
+const qShow = () => { if (!bar) bar = netBar($('#net'), { lang, tr }); bar.waiting(queue ? queue.count() : 0); };
 async function call(body, service = 'join') {
   const j = await post(body, service);
   const mayWait = !!queue && service === 'join' && body && QUEUE_ONLY.has(body.do);
@@ -154,7 +155,7 @@ async function enter() {
 async function staff(id, who) {
   staffMode(true); seen(fresh1 ? 'in' : 'open');
   const { me, openMe, refreshMe, openAlert, wantsDetails, oldFeed, tidyFeed } = await import('./me.js'), C = await import('./core.js'); staffMode(true);
-  const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { netOff = s === 'off'; qShow(); } });
+  const db = connect(sb, { colls: ['feed', 'notices', 'policy', 'replies', 'ids', 'managers', 'tickets'], filters: tb => (tb === 'docs' ? [`id=eq.${id}`] : tb === 'help' ? [`staff_id=eq.${id}`] : [`staff_id=eq.${id}`, 'coll=eq.notices', 'coll=eq.policy']), onState: s => { bar = bar || netBar($('#net'), { lang, tr }); bar.off(s === 'off'); qShow(); } });
   queue = makeQueue({ post: (b, s) => post(b, s || 'join'), add: (rid, d) => db.add('replies', rid, d), onCount: () => qShow() });
   addEventListener('online', flushQueue); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushQueue(); }); setInterval(() => { if (!document.hidden) flushQueue(); }, 15000); setTimeout(flushQueue, 1200);
   const check = async () => { const { data, error } = await who(); if (!error && (!data || data.must_change)) logout(); };
@@ -236,7 +237,7 @@ async function owner(boss, who, own = {}) {
       if (has(id)) confirm(state(id) === 'in' ? `Make a new password for ${s.name}? The old one stops, and their phone is logged out.` : `Make a new first password for ${s.name}? The one made before stops working.`, 'Make it', go); else go(); },
     many: async ids => { const ok = []; let bad = ''; for (const [i, id] of ids.entries()) { toast(`Making login ${i + 1} of ${ids.length}`); const x = await make(id); if (x.ok) ok.push(id); else { bad = why(x.error); if (x.error === 'net' || x.error === 'owner') break; } } await load(); if (bad) toast(`${ok.length} of ${ids.length} made. ${bad}`, true); else $('#toast').hidden = true; showLogins(ok); } };
   A.endlogin = el => confirm('Stop their login? Their phone is logged out within a minute, and nothing more reaches it.', 'Stop login', async () => { const { error } = await sb.rpc('end_login', { person: el.dataset.id }); toast(error ? 'It did not work. Try again.' : 'Their login has stopped', !!error); if (!error) { fresh.delete(el.dataset.id); keep(); } load(); });
-  window.STORE_DB = connect(sb, { colls: boss ? ['stores', 'staff', 'replies', 'ids', 'managers', 'settings', 'days', 'pay', 'advances', 'papers', 'final', 'tickets', 'rosters', 'notices'] : ['papers', 'final', 'tickets', 'rosters', 'stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'policy', 'settings', 'handled', 'bills', 'invoices', 'wages', 'biz', 'days'], days: daysFrom(today()), onState: s => { $('#net').hidden = s !== 'off'; $('#net').textContent = 'No internet. You are looking at the last saved numbers.'; } });
+  window.STORE_DB = connect(sb, { colls: boss ? ['stores', 'staff', 'replies', 'ids', 'managers', 'settings', 'days', 'pay', 'advances', 'papers', 'final', 'tickets', 'rosters', 'notices'] : ['papers', 'final', 'tickets', 'rosters', 'stores', 'staff', 'tasks', 'licences', 'notices', 'replies', 'costs', 'payouts', 'advances', 'warnings', 'pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'policy', 'settings', 'handled', 'bills', 'invoices', 'wages', 'biz', 'days'], days: daysFrom(today()), onState: s => { (bar = bar || netBar($('#net'), { owner: true, lang, tr })).off(s === 'off'); } });
   box.cloud.desk = deskOf(window.STORE_DB); box.cloud.roster = (store, week, part, marks, codes) => call({ do: 'roster-save', store, week, part, marks, codes });
   box.cloud.owner = { list: async () => { const { data, error } = await sb.rpc('owner_list'); return error ? [] : data; }, set: async (who, lvl, st) => !(await sb.rpc('owner_set', { who, lvl, st: st || null })).error, drop: async who => !(await sb.rpc('owner_drop', { who })).error,
     // The link holds a random code. Only its fingerprint is kept, so the link cannot be read back later.

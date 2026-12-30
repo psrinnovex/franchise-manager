@@ -549,7 +549,7 @@ export function drawMe(force) {
   if (force) scrollTo(0, y); fillProof(root, me.proof); if (S.view === 'report') showDay(root.querySelector('#m-days')); if (S.view === 'ticket') { paintChat(); openChat(); }
 }
 // The character's bubble has an "Ask me": the answers come from this person's own feed, on the phone (palask.js).
-setAsk(() => { const f = me.feed; if (!f) return; const w = (f.week || [])[0] || {}; askOpen({ l: S.lang, t, name: firstName(), feed: f, group: grp(w.group || [f.team]), today: today() }); });
+setAsk(() => { const f = me.feed; if (!f) return; const w = (f.week || [])[0] || {}; askOpen({ l: S.lang, kind: palOf(me.sex) || 'girl', t, name: firstName(), feed: f, group: grp(w.group || [f.team]), today: today() }); });
 /* ---------- one help conversation ---------- */
 const hang = () => { if (H.live) { H.live.stop(); H.live = null; } H.chats = null; H.on = ''; };
 function openChat() { const x = tickets().find(q => q.id === H.id), c = root.querySelector('#chat'); if (!x || !me.desk) return; grow(c); if (H.on !== x.id) { hang(); H.on = x.id; H.live = me.desk.thread(x.id, L => { if (H.on !== x.id) return; H.chats = L || []; paintChat(); }); } photos(root.querySelector('#chx'), me.proof, { area: 'help', ticket: x.id }); if (unread(x, 's') && !document.hidden) me.desk.seen(x.id); }
