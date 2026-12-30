@@ -85,17 +85,37 @@ public class Main extends Activity {
         return null;
     }
 
-    /** Once: the phone's own question about removing that copy. Asked once, then this app opens as usual. */
-    private boolean askRemoveOld() {
-        if (getPreferences(MODE_PRIVATE).getBoolean("asked-remove", false)) return false;
-        final String old = oldWebApk();
-        if (old == null) return false;
-        getPreferences(MODE_PRIVATE).edit().putBoolean("asked-remove", true).apply();
-        try { startActivityForResult(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + old)), ASK_REMOVE); return true; }
-        catch (RuntimeException e) { Log.w(TAG, "remove", e); return false; }
+    /** What this app takes over from, if the phone still has it: Chrome's own copy of the site (a WebAPK) and the old app (3.0). */
+    private java.util.ArrayList<String> oldOnes() {
+        java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+        String w = oldWebApk(); if (w != null) out.add(w);
+        try {
+            String o = getString(R.string.old_package);
+            if (o != null && o.length() > 0 && !o.equals(getPackageName())) { getPackageManager().getPackageInfo(o, 0); out.add(o); }
+        } catch (PackageManager.NameNotFoundException e) { } catch (RuntimeException e) { Log.w(TAG, "old", e); }
+        return out;
     }
 
-    @Override protected void onActivityResult(int req, int res, Intent data) { super.onActivityResult(req, res, data); if (req == ASK_REMOVE) start(); }
+    private final java.util.ArrayList<String> removing = new java.util.ArrayList<String>();
+
+    /** The phone's own question for the next one to remove; when the list is empty the app opens. An app cannot remove another one by itself. */
+    private void askNextOld() {
+        if (removing.isEmpty()) { start(); return; }
+        String p = removing.remove(0);
+        try { startActivityForResult(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + p)), ASK_REMOVE); }
+        catch (RuntimeException e) { Log.w(TAG, "remove", e); askNextOld(); }
+    }
+
+    /** Once: the phone's own questions about removing the copies that are left. Asked once, then this app opens as usual. */
+    private boolean askRemoveOld() {
+        if (getPreferences(MODE_PRIVATE).getBoolean("asked-remove", false)) return false;
+        removing.clear(); removing.addAll(oldOnes());
+        if (removing.isEmpty()) return false;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("asked-remove", true).apply();
+        askNextOld(); return true;
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) { super.onActivityResult(req, res, data); if (req == ASK_REMOVE) askNextOld(); }
 
     /** The phone's own question about the microphone, once, as soon as the app opens: the character listens to what the person says.
      *  Without RECORD_AUDIO in this app's manifest Chrome may not hand the microphone to the page. */
