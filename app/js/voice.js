@@ -41,7 +41,20 @@ export const parts = (text, l, kind) => {
   for (const piece of rest.split(SEP)) { const t = piece.trim(); if (t) out.push({ text: t, urls: [`voice/${mark(`${kind}|${l}|${t}`)}.mp3`] }); }
   return out;
 };
-const got = new Map(), load = url => { if (!got.has(url)) got.set(url, fetch(url).then(r => (r.ok && !/html/.test(r.headers.get('content-type')) ? r.arrayBuffer() : null)).then(async a => { const c = a && clock(); if (!c) return null; const b = await c.decodeAudioData(a); return { b, ...curve(b.getChannelData(0), b.sampleRate) }; }).then(x => x || (got.delete(url), null), () => { got.delete(url); return null; })); return got.get(url); };
+// Every clip is cut to the words (no silence before and after) and brought to the same loudness, so that a sentence said
+// in pieces sounds like one sentence and as loud as the lines of the screens: one voice, the voice of the opening.
+const LOUD = 0.12;
+function level(b) {
+  const d = b.getChannelData(0), sr = b.sampleRate, thr = 0.01; let a = 0, z = d.length - 1;
+  while (a < z && Math.abs(d[a]) < thr) a++;
+  while (z > a && Math.abs(d[z]) < thr) z--;
+  a = Math.max(0, a - Math.round(sr * 0.008)); z = Math.min(d.length, z + Math.round(sr * 0.02));
+  if (z - a < 400) { a = 0; z = d.length; }
+  const n = z - a; let sum = 0, k = 0; for (let i = a; i < z; i += 3) { sum += d[i] * d[i]; k++; }
+  const rms = Math.sqrt(sum / (k || 1)), gain = Math.min(2.6, Math.max(0.4, LOUD / (rms || LOUD)));
+  return { a, z, gain, dur: n / sr, ...curve(d.subarray(a, z), sr) };
+}
+const got = new Map(), load = url => { if (!got.has(url)) got.set(url, fetch(url).then(r => (r.ok && !/html/.test(r.headers.get('content-type')) ? r.arrayBuffer() : null)).then(async a => { const c = a && clock(); if (!c) return null; const b = await c.decodeAudioData(a); return { b, ...level(b) }; }).then(x => x || (got.delete(url), null), () => { got.delete(url); return null; })); return got.get(url); };
 const first = async urls => { for (const u of urls) { const x = await load(u); if (x) return x; } return null; }, soon = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 // Gets lines ready before they are said.
 export const prepare = (lines, l, kind) => { if (sound.on && clock()) for (const t of lines) for (const p of parts(t, l, kind)) first(p.urls); };
@@ -67,8 +80,8 @@ export async function speak(text, { l = 0, kind = 'girl', pal, done } = {}) {
   hush(); const me = (job = { beats: beats(text), pal, kind, done, on: false }); if (document.hidden || !me.beats.list.length) return over(me, false); if (!sound.on || !(await wakeUp())) return job === me && mime(me); if (job !== me) return;
   const P = parts(text, l, kind), R = await Promise.all(P.map(p => soon(first(p.urls), 2600))); if (job !== me) return; const c = clock(); if (!R.length || !R[R.length - 1] || !c) return babble(me);
   // One after the other, on the clock of the sound. The picture waits as long as the loudspeaker does.
-  let at = c.currentTime + 0.04; const L = [], bs = P.map(p => beats(p.text)); let off = 0; me.beats = { list: [], end: 0 }; duck(true, R.reduce((s, r) => s + (r ? r.b.duration : 0), 1));
-  R.forEach((r, i) => { if (r) { const s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.15; s.buffer = r.b; s.connect(g).connect(clock.out()); s.start(at); L.push({ s, r, at, off, end: bs[i].end }); at += r.b.duration + (i < R.length - 1 ? 0.06 : 0); } me.beats.list.push(...bs[i].list.map(b => ({ ...b, t: b.t + off }))); off += bs[i].end; }); me.beats.end = off;
+  let at = c.currentTime + 0.04; const L = [], bs = P.map(p => beats(p.text)); let off = 0; me.beats = { list: [], end: 0 }; duck(true, R.reduce((s, r) => s + (r ? r.dur : 0), 1));
+  R.forEach((r, i) => { if (r) { const s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.15 * r.gain; s.buffer = r.b; s.connect(g).connect(clock.out()); s.start(at, r.a / r.b.sampleRate, r.dur); L.push({ s, r, at, off, end: bs[i].end }); at += r.dur + (i < R.length - 1 ? 0.035 : 0); } me.beats.list.push(...bs[i].list.map(b => ({ ...b, t: b.t + off }))); off += bs[i].end; }); me.beats.end = off;
   me.stop = () => L.forEach(x => { try { x.s.stop(); } catch {} }); const late = Math.min(0.25, c.outputLatency || c.baseLatency || 0);
   lips(me, () => { const t = c.currentTime - late, x = L.findLast(q => t >= q.at) || L[0], i = Math.floor((t - x.at) / STEP); return i < 0 || i >= x.r.open.length ? [0, x.off + (i < 0 ? 0 : x.end)] : [x.r.open[i], x.off + x.r.heard[i] * x.end * 0.999]; });
   me.late = setTimeout(() => over(me, true), (at - c.currentTime + late) * 1000 + 60);
