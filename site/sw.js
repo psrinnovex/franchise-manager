@@ -2,7 +2,7 @@
 // The phone keeps one whole copy of the app and opens from it, also without internet and when the website is switched off because its free limit is used up.
 // When the app opens it asks for one small file, files.json (online/files.py), instead of all its files. If that names a newer app, the files that changed are fetched first, all or none, and then the new app opens.
 // A file is kept under its fingerprint, so a file that did not change is never fetched twice. The big files of the photo reader have their own place, 'reader-…' (app/js/reader.js).
-const V = 'ca4866b1d37d', BOX = 'files-1', OWN = location.origin;
+const V = 'a18556e344db', BOX = 'files-1', OWN = location.origin;
 // A second website with the same files, on Cloudflare (wrangler.jsonc), where files are free and without a limit. Phones take new files from there first, and from this website when it does not answer. Both are asked which app is the newest, and a phone never goes back to an older one. Copies of the app for tests have no second website.
 const SPARE = location.hostname === 'pshr-franchise-manager.netlify.app' ? 'https://franchise-manager.psrinnovex.workers.dev' : '';
 const SAFE = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=(), microphone=(), geolocation=()' };
