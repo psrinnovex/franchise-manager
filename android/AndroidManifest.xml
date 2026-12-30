@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Used for both apps: build.sh fills in the two @ marks. Shows the live Franchise Manager site full screen, using the phone's own Chrome. Its only permission is showing alerts, asked for when the person turns them on. -->
+<!-- Used for both apps: build.sh fills in the two @ marks. Shows the live Franchise Manager site full screen, using the phone's own Chrome. Its permissions: showing alerts (asked for when the person turns them on) and the microphone (asked for when the app opens). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="@PKG@">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The character listens: the microphone. Declared here and asked for when the app opens (Main.java), so Chrome lets the page use it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <queries>
         <package android:name="com.android.chrome" />
         <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>

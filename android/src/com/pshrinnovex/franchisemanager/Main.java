@@ -1,5 +1,6 @@
 package com.pshrinnovex.franchisemanager;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -11,6 +12,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -59,10 +61,21 @@ public class Main extends Activity {
         if (moveToOwnTask()) { finish(); return; }
         Uri u = getIntent().getData();
         page = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + getString(R.string.start) + "?v=2");   // tells the site that this app can show alerts
+        askMic();
         showLogo();
         String browser = pickFullScreen();
         if (browser == null) { openPlain(); return; }
         connect(browser);
+    }
+
+    /** The phone's own question about the microphone, once, as soon as the app opens: the character listens to what the person says.
+     *  Without RECORD_AUDIO in this app's manifest Chrome may not hand the microphone to the page. */
+    private void askMic() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        try {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return;
+            requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 2);
+        } catch (RuntimeException e) { Log.w(TAG, "mic", e); }
     }
 
     /** A link opened from another app must not live inside that app's own window. */
