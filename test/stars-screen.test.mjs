@@ -44,4 +44,21 @@ t('me.js has the screen, its tile on Home and its place in the bottom bar', () =
   assert.ok(src.includes("me.feed.stars"), 'the view does not read the feed');
 });
 
+t('when the record runs out of room the oldest days are left out, and it says so', () => {
+  const who2 = {}, L2 = []; for (let i = 0; i < 20; i++) who2['p' + i] = ['Person ' + i, 'packer'];
+  const d0 = Date.parse('2026-01-01T00:00:00Z');
+  for (let k = 0; k < 400; k++) { const date = new Date(d0 + k * 864e5).toISOString().slice(0, 10); for (let i = 0; i < 20; i++) L2.push({ date, id: 'p' + i, sh: 0, p: [90, 0], u: null, ipp: 90, orders: 300, units: null, items: null }); }
+  const B = starPack('x1', 'Test store', ['Morning'], who2, L2, 3), dates = Object.keys(B.d);
+  assert.equal(B.cut, 1, 'no cut flag');
+  assert.ok(dates.length > 30 && dates.length < 400, 'nothing was cut');
+  assert.equal(B.from, dates[0], 'from is not the first day kept');
+  assert.equal(dates[dates.length - 1], '2027-02-04', 'the newest day was not kept');
+  assert.ok(starRead(B).length > 0, 'the cut record cannot be read');
+  const small = starPack('x1', 'Test store', ['Morning'], who2, L2.slice(0, 40), 3);
+  assert.equal(small.cut, undefined, 'a record that fits says it was cut');
+  assert.equal(small.from, undefined);
+  const core = fs.readFileSync(new URL('../app/js/core.js', import.meta.url), 'utf8');
+  assert.ok(core.includes('starsOf.cut'), 'the feed does not pass the cut on');
+});
+
 console.log(`${n} checks, ALL PASS`);

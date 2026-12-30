@@ -270,7 +270,7 @@ const X = {
     const s = me.feed.stars, top = head(t('stars'), 'trophy');
     if (!s) return `${top}<div class="mempty"><img src="${art('trophy')}" alt=""><p>${t('starsnone')}</p></div>`;
     const card = (x, title) => !x ? '' : `<section><h2>${title}</h2><div class="mboard">${x.top.map((r, i) => `<div${r[5] ? ' class="me"' : ''}>${place(i)}<b>${r[5] ? t('you') : esc(r[0])}</b><span>${n1(r[1])}</span>${r[2] != null ? `<small>IPP ${n1(r[2])}</small>` : ''}</div>`).join('')}</div>${x.me ? `<p class="mmut">${t('starme', { r: x.me[0], n: x.me[1], p: n1(x.me[2]) })}</p>` : ''}</section>`;
-    return `${top}${card(s.d, t('starday', { d: dayWord(s.d.on) }))}${s.d && s.d.on !== C.addDays(today(), -1) ? `<p class="mmut">${t('ytoplate')}</p>` : ''}${card(s.w, t('starweek', { d: dt(s.w.on) }))}`;
+    return `${top}${card(s.d, t('starday', { d: dayWord(s.d.on) }))}${s.d && s.d.on !== C.addDays(today(), -1) ? `<p class="mmut">${t('ytoplate')}</p>` : ''}${s.cut ? `<p class="mmut">${t('starcut', { d: dt(s.from || s.d.on) })}</p>` : ''}${card(s.w, t('starweek', { d: dt(s.w.on) }))}`;
   },
   score() {
     const f = me.feed, i = Math.min(S.month, 1), s = f.week[i] && f.week[i].rank != null ? f.week[i] : null, tip = { 'Right bin': 'tipt', 'IPP speed': 'tips', 'Orders packed': 'tips', 'IPP against target': 'tips', 'Putaway of the shift': 'tipput', 'Whole store that day': 'tipstore', 'IPP target': 'tips', 'Orders target': 'tips', 'IPP of the packers': 'tips', 'Orders of the packers': 'tipu', 'Quantity target': 'tipt' }, p = f.rules.prizes || [];
@@ -522,6 +522,9 @@ const path = () => S.ink.map(s => 'M' + s.map(p => p.join(' ')).join('L')).join(
 const TABS = [['home', 'today'], ['score', 'report'], ['pay', 'money'], ['msgs', 'send'], ['more', 'more']];
 // Paper falls once for each week this person won.
 function party() { const w = (me.feed.week || []).find(x => x.fixed && x.amount > 0); if (!w) return; try { if (localStorage.getItem('cheer') === w.from) return; localStorage.setItem('cheer', w.from); } catch { return; } cheer(); play('fest'); setTimeout(() => friend.react('prize'), 400); }
+// The screen is drawn again only when what it would show has changed: the same numbers arriving do not throw the page away.
+// When it does change, what was being typed and where the person was in the page are put back afterwards.
+let lastHtml = '', lastView = '';
 export function drawMe(force) {
   if (!root) return; if ((picking() || pressing()) && !force) { S.stale = true; return; } const f = me.feed;
   if (!f) { root.innerHTML = `<div class="mempty big"><img src="${art('team-other')}" alt=""><p>${t('noscore')}</p></div>`; return; }
@@ -532,7 +535,13 @@ export function drawMe(force) {
   root.lang = LANGS[S.lang][0]; const y = scrollY;
   words(); if (!root.querySelector(':scope > .mnav')) root.innerHTML = '<div class="mprevbox"></div><main class="mview"></main><nav class="mnav"></nav>';
   const [pre, main, nav] = root.children, put = (el, h) => { if (el.dataset.was !== h || el === main) { el.innerHTML = h; el.dataset.was = el === main ? '' : h; } }; put(pre, me.preview ? `<div class="mprev"><span>${esc(me.previewText || '')}</span><button data-m="exit">${t('back')}</button></div>` : '');
-  main.className = `mview v-${S.view}${/enterb?/.test(main.className) ? ` ${main.className.match(/enterb?/)[0]}` : ''}`; const half = !force && ['ask', 'warns'].includes(S.view) && S.drawn === `${S.view}|${S.form}` ? [...main.querySelectorAll('input[id],textarea[id],select[id]')].filter(e => e.value).map(e => [e.id, e.value]) : []; S.drawn = `${S.view}|${S.form}`; put(main, (X[S.view] || X.home)()); talkOff();
+  main.className = `mview v-${S.view}${/enterb?/.test(main.className) ? ` ${main.className.match(/enterb?/)[0]}` : ''}`; const half = !force && ['ask', 'warns'].includes(S.view) && S.drawn === `${S.view}|${S.form}` ? [...main.querySelectorAll('input[id],textarea[id],select[id]')].filter(e => e.value).map(e => [e.id, e.value]) : []; S.drawn = `${S.view}|${S.form}`;
+  const html = (X[S.view] || X.home)(), act = document.activeElement, typed = act && main.contains(act) && act.id && /INPUT|TEXTAREA/.test(act.tagName) ? [act.id, act.selectionStart, act.selectionEnd] : null;
+  if (html !== lastHtml || S.view !== lastView) {
+    lastHtml = html; lastView = S.view; main.innerHTML = html;
+    if (typed) { const e = document.getElementById(typed[0]); if (e && main.contains(e)) { try { e.focus({ preventScroll: true }); e.setSelectionRange(typed[1], typed[2]); } catch {} } }
+  }
+  talkOff();
   // A request that is half written stays when new numbers arrive.
   for (const [id, v] of half) { const e = document.getElementById(id); if (e && main.contains(e)) e.value = v; } dress(main);
   put(nav, tabs.map(([v, i]) => `<button data-m="go" data-v="${v}"${v === tab ? ' aria-current="page"' : ''}>${ic(i)}<span>${t(v)}</span>${v === 'msgs' && un ? `<i>${un}</i>` : ''}</button>`).join('')); nav.style.setProperty('--n', tabs.length); nav.style.setProperty('--i', Math.max(0, tabs.findIndex(x => x[0] === tab)));
@@ -573,7 +582,7 @@ const KEEP = ['view', 'month', 'note', 'crew', 'cmp', 'day', 'num', 'rlist', 'pg
 nav.on('me', { name: () => '', hide: () => onExit && onExit(), again: () => drawMe(true), snap: () => JSON.parse(JSON.stringify({ ...Object.fromEntries(KEEP.map(k => [k, S[k] ?? null])), help: H.id })),
   show: (s, y, back) => { if (S.view === 'report' && s.view !== 'report' && SD.dirty) toast(t('kept')); for (const k of KEEP) S[k] = s[k] ?? (k === 'view' ? 'home' : k === 'month' || k === 'pg' ? 0 : null); S.crew ||= 'week'; if (s.help) H.id = s.help; S.form = null; S.eyes = false; S.chk = null; if (S.view === 'report' && !SD.dirty) SD.sheet = null; drawMe(true); scrollTo(0, y || 0); enter(root.querySelector('.mview'), back); } });
 const err = m => { const e = root.querySelector('#m-err'); if (e) e.textContent = m; };
-async function send(kind, ref, data, ok) { if (await me.send(kind, ref, data)) { if (ok) toast(ok); setTimeout(() => friend.react('sent'), 60); return true; } return false; }
+async function send(kind, ref, data, ok) { const r = await me.send(kind, ref, data); if (r) { if (ok && r !== 'queued') toast(ok); setTimeout(() => friend.react('sent'), 60); return true; } return false; }
 const ACT = {
   ownday: e => { if (SH.busy || e.dataset.v === SH.date) return; Object.assign(SH, { date: e.dataset.v, picked: true, path: '', err: '', note: SH.note === 'ownday' ? '' : SH.note }); drawMe(true); }, ownsend: () => SH.busy || sendOwn(), ownask: () => { go('ask'); S.form = 'correction'; drawMe(true); const e = root.querySelector('#q-from'); if (e) e.value = SH.date; },
   ownbig: () => { const d = document.getElementById('dlg'); d.innerHTML = `<div class="in2 pfv"><h2 id="dlgt">${t('ownmine')}</h2><div class="pfbig"><img src="${SH.url}" alt=""></div><div class="foot"><button class="btn line" data-c>${t('pfclose')}</button></div></div>`; d.querySelector('[data-c]').onclick = () => d.close(); if (!d.open) d.showModal(); d.scrollTop = 0; },

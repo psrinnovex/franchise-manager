@@ -56,6 +56,10 @@ ok('a day that is not yesterday is named by its date, and the card says why', /2
 const wait = await p.evaluate(async () => { const M = await import('/app/js/me.js'), s = M.me.feed.stars, d = s.d; delete s.d; M.drawMe(true); const sec = document.querySelector('.mmotiv') ? null : [...document.querySelectorAll('#me section')].find(x => /top 3/i.test(x.querySelector('h2') ? x.querySelector('h2').textContent : '')); const note = sec ? sec.textContent : ''; s.d = d; M.drawMe(true); return note; });
 ok('with no counted day at all, it says the top 3 comes once the report is in', /once yesterday|report is in/i.test(wait), wait);
 
+/* ---- drawing the same screen again ---- */
+const kept = await p.evaluate(async () => { const M = await import('/app/js/me.js'), s = document.querySelector('.mview section'); if (!s) return null; s.mark = 1; M.drawMe(true); const same = document.querySelector('.mview section'); return { same: same === s, mark: !!(same && same.mark === 1) }; });
+ok('drawing the same screen again leaves the page as it was', kept && kept.same && kept.mark, kept);
+
 /* ---- the walk along the bottom bar ---- */
 const at = () => p.evaluate(() => { const e = document.querySelector('#pal'); if (!e) return null; const r = e.getBoundingClientRect(), n = document.querySelector('.mnav').getBoundingClientRect(), t = document.querySelector('.mnav [aria-current=page]').getBoundingClientRect(); return { left: Math.round(r.left), mid: Math.round(r.left + r.width / 2), bottom: Math.round(r.bottom), navTop: Math.round(n.top), tabMid: Math.round(t.left + t.width / 2), tab: document.querySelector('.mnav [aria-current=page]').dataset.v, emote: e.querySelector('.ple.in') ? e.querySelector('.ple').innerHTML.slice(0, 60) : '', bubble: (e.querySelector('.pls:not([hidden]) span') || {}).textContent || '' }; });
 await p.click('.mnav [data-v=score]'); await p.waitForTimeout(600);

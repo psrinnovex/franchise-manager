@@ -216,7 +216,10 @@ const typing = () => { if (picking() || pressing()) return true; const a = docum
 const cursor = el => { try { return el && el.selectionStart != null ? [el.selectionStart, el.selectionEnd, el.selectionDirection] : null; } catch { return null; } };
 // Shows a screen. A search box someone is typing in stays where it is and the new screen goes in around it. A new box would start
 // with the cursor before the first letter, and the phone's keyboard would lose the word it is in the middle of.
+let shownHtml = '';
 function show(main, html) {
+  if (html === shownHtml) return;   // the same screen as the one that is already there: nothing to redraw
+  shownHtml = html;
   const el = document.activeElement, act = el && main.contains(el) && el.dataset.find; if (!act) { main.innerHTML = html; return; }
   const next = document.createElement('div'); next.innerHTML = html; const twin = next.querySelector(`[data-find="${act}"]`), path = (e, top) => { const L = []; for (; e !== top; e = e.parentNode) L.unshift(e); return L; };
   const old = path(el, main), to = twin ? path(twin, next) : []; if (old.length !== to.length || old.some((e, i) => e.tagName !== to[i].tagName)) { main.innerHTML = html; return; }
