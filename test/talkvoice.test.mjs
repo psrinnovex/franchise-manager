@@ -37,7 +37,13 @@ const staff = (q, l = 0, kind = 'girl') => staffAns(q, l, kind).t;
 const one = (q, l = 0) => staff(q, l);
 const has = (q, w) => { const a = one(q); return [q, typeof a === 'string' && a.includes(w), a]; };
 
-ok('a greeting is a line the character has recorded', Object.values(TIPS).flat().some(x => x.slice(1).includes(one('hello'))), true);
+const g = one('hello'), greets = Object.values(TIPS).flat().some(x => x.slice(1).includes(g.replace(/^Hey Ravi! /, '')));
+ok('a greeting is a line the character has recorded, with the name of the person in front', [greets, /^Hey Ravi! /.test(g)], [true, true]);
+ok('who am i says the name of the person and speaks it with the name recording', [staffAns('who am i').t, staffAns('who am i').s.startsWith('Hey Ravi! ')], ['You are Ravi.', true]);
+ok('a name the person says is taken: "my name is Suresh"', [staffAns('my name is Suresh').t, staffAns('my name is Suresh').s.startsWith('Hey Suresh! ')], ['Hello Suresh!', true]);
+ok('a word that is not a name is not taken for one', /did not get/i.test(staff('I am fine')), true);
+ok('a question of two words is enough for the always-listening mode', ['my pay', 'my ipp', 'my shift', 'mera score', 'attendance'].map(q => clear(q)), [true, true, true, true, true]);
+ok('talk near the phone is not a question, a hello is', ['hi', 'ok', 'bye', 'hmm', 'the box', 'hello', 'good morning'].map(q => clear(q)), [false, false, false, false, false, true, true]);
 ok('who are you says the name of the character', [/Chinni/.test(staff('who are you', 0, 'girl')), /Rocky/.test(staff('who are you', 0, 'boy'))], [true, true]);
 ok('how are you, thanks and a joke', [/fine/i.test(one('how are you')), /Anytime/.test(one('thank you')), TALK.both.joke.map(x => x[1]).includes(one('tell me a joke'))], [true, true, true]);
 ok('a joke is not the same one twice in a row', new Set([0, 1, 2, 3, 4, 5, 6].map(() => one('joke'))).size > 1, true);

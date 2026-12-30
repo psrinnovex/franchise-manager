@@ -9,6 +9,7 @@ import * as C from './core.js';
 import { TIPS } from './coach-words.js';
 import { TALK } from './talk-words.js';
 import { sayText, SEP } from './say-words.js';
+import { fw } from './fest-words.js';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
@@ -24,21 +25,21 @@ const num = n => Math.round(n || 0).toLocaleString('en-IN');
 // The words that ask for each thing, in the four languages and as people type them in Latin letters. The question takes
 // the one whose words match the most letters, so "best store" beats "best" and "how are you" is not "how many orders".
 const KW = {
-  score: ['score', 'point', 'rank', 'averag', 'स्कोर', 'अंक', 'रैंक', 'ಸ್ಕೋರ್', 'ಅಂಕ', 'ర్యాంక్', 'స్కోర్', 'పాయింట్'],
+  score: ['score', 'point', 'rank', 'averag', 'स्कोर', 'अंक', 'रैंक', 'ಸ್ಕೋರ್', 'ಅಂಕ', 'ర్యాంక్', 'స్కోర్', 'పాయింట్', 'position', 'standing', 'result', 'performance', 'how am i doing', 'how did i do', 'औसत', 'ಸರಾಸರಿ', 'సగటు'],
   target: ['target', 'goal', 'aim', 'lakshya', 'लक्ष्य', 'गोल', 'ಗುರಿ', 'లక్ష్యం'],
-  shift: ['shift', 'timing', 'duty', 'roster', 'शिफ्ट', 'ड्यूटी', 'समय', 'ಶಿಫ್ಟ್', 'ಸಮಯ', 'షిఫ్ట్', 'సమయం'],
-  off: ['weekly off', 'week off', 'leave', 'holiday', 'chhutti', 'chutti', 'छुट्टी', 'अवकाश', 'ರಜೆ', 'సెలవు'],
+  shift: ['shift', 'timing', 'duty', 'roster', 'शिफ्ट', 'ड्यूटी', 'समय', 'ಶಿಫ್ಟ್', 'ಸಮಯ', 'షిఫ్ట్', 'సమయం', 'hours', 'timetable', 'time table', 'kitne ghante', 'गण्टे', 'ಘಂಟೆ', 'గంటలు'],
+  off: ['weekly off', 'week off', 'leave', 'holiday', 'chhutti', 'chutti', 'छुट्टी', 'अवकाश', 'ರಜೆ', 'సెలవు', 'chhuti', 'rest day'],
   top: ['top', 'star', 'best', 'winner', 'topper', 'टॉप', 'स्टार', 'ಬೆಸ್ಟ್', 'ಟಾಪ್', 'స్టార్', 'టాప్'],
   warn: ['warn', 'complaint', 'चेतावनी', 'शिकायत', 'ಎಚ್ಚರಿಕೆ', 'హెచ్చరిక', 'ఫిర్యాదు'],
-  pay: ['pay', 'salary', 'tankha', 'tankhwa', 'वेतन', 'तनख्वाह', 'पैस', 'सैलरी', 'ಸಂಬಳ', 'జీతం', 'సాలరీ'],
-  orders: ['order', 'ऑर्डर', 'ಆರ್ಡರ್', 'ఆర్డర్', 'ఆర్డర్లు'],
+  pay: ['pay', 'salary', 'tankha', 'tankhwa', 'वेतन', 'तनख्वाह', 'पैस', 'सैलरी', 'ಸಂಬಳ', 'జీతం', 'సాలరీ', 'paisa', 'wage', 'incentive', 'पैसा', 'इंसेंटिव', 'ఇన్సెంటివ్'],
+  orders: ['order', 'ऑर्डर', 'ಆರ್ಡರ್', 'ఆర్డర్', 'ఆర్డర్లు', 'parcels', 'आर्डर'],
   ipp: ['ipp', 'speed', 'spiid', 'packing', 'पैकिंग', 'स्पीड', 'ಗತಿ', 'ವೇಗ', 'ప్యాకింగ్', 'వేగం'],
   fix: ['fix', 'pending', 'todo', 'urgent', 'attention', 'needs me', 'जरूरी', 'ಕೆಲಸ', 'ಬಾಕಿ', 'పని', 'పెండింగ్'],
-  att: ['attendance', 'present', 'absent', 'haziri', 'hajiri', 'हाजिरी', 'उपस्थित', 'ಹಾಜರಾತಿ', 'హాజరు'],
-  staff: ['staff', 'employee', 'workers', 'कर्मचारी', 'ಸಿಬ್ಬಂದಿ', 'సిబ్బంది'],
-  stores: ['store', 'stores', 'shop', 'स्टोर', 'ಸ್ಟೋರ್', 'స్టోర్'],
+  att: ['attendance', 'present', 'absent', 'haziri', 'hajiri', 'हाजिरी', 'उपस्थित', 'ಹಾಜರಾತಿ', 'హాజరు', 'aaya', 'came'],
+  staff: ['staff', 'employee', 'workers', 'कर्मचारी', 'ಸಿಬ್ಬಂದಿ', 'సిబ్బంది', 'team size'],
+  stores: ['store', 'stores', 'shop', 'स्टोर', 'ಸ್ಟೋರ್', 'స్టోర్', 'branch', 'ಶಾಖೆ'],
   week: ['week', 'hafta', 'हफ्ते', 'ವಾರ', 'వారం'],
-  low: ['lowest', 'slowest', 'least', 'कम', 'ಕಡಿಮೆ', 'తక్కువ'],
+  low: ['lowest', 'slowest', 'least', 'कम', 'ಕಡಿಮೆ', 'తక్కువ', 'minimum'],
   beststore: ['best store', 'top store', 'which store', 'अच्छा स्टोर', 'ಅತ್ಯುತ್ತಮ ಸ್ಟೋರ್', 'ఉత్తమ స్టోర్'],
   greet: ['hello', 'hi', 'hey', 'namaste', 'namaskar', 'नमस्ते', 'नमस्कार', 'हैलो', 'ನಮಸ್ಕಾರ', 'హలో', 'నమస్తే', 'good morning', 'good afternoon', 'good evening', 'welcome', 'स्वागत', 'ಸ್ವಾಗತ', 'స్వాగతం'],
   how: ['how are', 'how r', 'how do you', 'kaise ho', 'kaisi ho', 'kese ho', 'ela unnav', 'hegiddi', 'कैसे हो', 'कैसी हो', 'कैसे हैं', 'ಹೇಗಿದ್ದೀಯ', 'ಹೇಗಿದ್ದೀರಿ', 'ఎలా ఉన్నావ్', 'ఎలా ఉన్నారు', 'బాగున్నావా'],
@@ -51,6 +52,7 @@ const KW = {
   help: ['help', 'what can you', 'what do you know', 'kya kar sakte', 'क्या कर सकते', 'ಸಹಾಯ', 'సహాయం', 'ఏమి చెప్పగలవు'],
   love: ['love you', 'like you', 'good girl', 'good boy', 'प्यार', 'अच्छी हो', 'ಚೆನ್ನಾಗಿದ್ದೀಯ', 'బాగున్నావ్'],
   win: ['winning', 'win', 'prize', 'inam', 'इनाम', 'बढ़त', 'ಬಹುಮಾನ', 'బహుమతి'],
+  whoami: ['who am i', 'my name', 'do you know me', 'know me', 'mera naam', 'mera nam', 'पहचान', 'मेरा नाम', 'ನನ್ನ ಹೆಸರು', 'నా పేరు'],
 };
 // The vowel signs of the Indian scripts are marks, not letters: they stay.
 const norm = q => ` ${String(q || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
@@ -68,7 +70,7 @@ const pick = q => match(q).k;
 export const knows = q => !!pick(norm(q));
 // In the always-listening mode a match must be strong, so that talk going on near the phone is not answered: a real keyword,
 // or a short one inside a sentence. "hi", "hey", "bye" said by somebody else are not enough.
-const strong = q => { const m = match(q); return m.score >= 4 || (m.score >= 3 && m.words >= 3); };
+const strong = q => { const m = match(q); return m.score >= 4 || (m.score >= 3 && m.words >= 2); };
 export const clear = q => strong(q);
 
 /* ---------- the lines of the voice chat, in the character's own voice ---------- */
@@ -84,11 +86,21 @@ const tipLine = (k, l) => { const V = TIPS[k]; if (!V || !V.length) return ''; c
 const greetLine = l => { const h = new Date().getHours(), k = h < 12 ? 'morning' : h < 17 ? 'noon' : h < 21 ? 'evening' : 'late'; return tipLine(k, l); };
 const isWelcome = q => /welcome|स्वागत|ಸ್ವಾಗತ|స్వాగత/.test(q);
 // "what can you tell me" and the other talk that has nothing of the record in it. Gives back '' when it is not one of these.
-function talkBack(q, l, kind) {
+function talkBack(q, l, kind, name) {
   const k = pick(q); if (!['greet', 'how', 'who', 'thanks', 'bye', 'love', 'joke'].includes(k)) return '';
-  if (k === 'greet') return isWelcome(q) ? talkLine('welcome', l, kind) : greetLine(l);
+  if (k === 'greet') { const g = isWelcome(q) ? talkLine('welcome', l, kind) : greetLine(l); return name ? `${fw(l, 'hey', { n: name })} ${g}` : g; }
   return talkLine(k, l, kind);
 }
+// A name the person says: "my name is Ravi", "I am Ravi", "mera naam Ravi". The character then knows who is speaking.
+const NOT_A_NAME = new Set(['fine', 'good', 'ok', 'okay', 'here', 'ready', 'back', 'done', 'sorry', 'happy', 'sad', 'busy', 'free', 'tired', 'hungry', 'there', 'sure', 'not', 'very', 'the', 'a', 'an', 'on', 'at', 'in', 'so', 'and', 'aaya', 'going', 'working', 'coming', 'listening']);
+function saidName(q) {
+  const m = String(q || '').toLowerCase().match(/(?:my name is|i am|i m|mera naam|mera nam|मेरा नाम|मैं|ನನ್ನ ಹೆಸರು|ನಾನು|నా పేరు|నేను)\s+([\p{L}]+)/u);
+  if (!m) return '';
+  const n = m[1]; if (n.length < 2 || NOT_A_NAME.has(n) || pick(n)) return '';
+  return n[0].toUpperCase() + n.slice(1);
+}
+// "Hey Ravi!" with the recording of the name, and the line that says the character knows them.
+const heyLine = (name, l, kind) => `${fw(l, 'hey', { n: name })} ${talkLine('me', l, kind)}`;
 
 /* ---------- the answers: the words in the bubble, and the words said aloud ---------- */
 // `t` is what the bubble shows; `s` is what the character says: the same words in recorded pieces (say-words.js), so the
@@ -124,7 +136,10 @@ function adviceStaff(c, l) {
 }
 export function answerStaff(c, q, l) {
   const t = (k, v) => tr(l, k, v), f = c.feed || {}, w = (f.week || [])[0] || {}, kind = c.kind === 'boy' ? 'boy' : 'girl', qn = norm(q), k = pick(qn);
-  const talk = talkBack(qn, l, kind); if (talk) return line(talk);
+  const nm = saidName(q);
+  if (nm) return said(`Hello ${nm}!`, heyLine(nm, l, kind));
+  if (k === 'whoami') return c.name ? said(`You are ${c.name}.`, heyLine(c.name, l, kind)) : said(t('tk_whoami0'), sayText('tk_whoami0', l));
+  const talk = talkBack(qn, l, kind, c.name); if (talk) return line(talk);
   if (k === 'joke') return line(talkLine('joke', l, kind));
   if (k === 'motivate' || k === 'win') return line(cheerStaff(c, l, kind));
   if (k === 'advice') return adviceStaff(c, l);
@@ -195,7 +210,10 @@ function attDay(D, sts, y) {
 const dayOrders = (D, sts, from, to) => sts.map(st => C.storeDays(D, st.id, from, to).filter(d => d.orders != null)).flat();
 export function answerOwner(c, q, l) {
   const t = (k, v) => tr(l, k, v), qn = norm(q), k = pick(qn), kind = c.kind === 'boy' ? 'boy' : 'girl', y = C.addDays(c.today, -1), sts = c.stores || [], D = c.D || { days: [], staff: [] }, staffOf = new Map((D.staff || []).map(s => [s.id, s]));
-  const talk = talkBack(qn, l, kind); if (talk) return line(talk);
+  const nm = saidName(q);
+  if (nm) return said(`Hello ${nm}!`, heyLine(nm, l, kind));
+  if (k === 'whoami') return c.name ? said(`You are ${c.name}.`, heyLine(c.name, l, kind)) : said(t('tk_whoami0'), sayText('tk_whoami0', l));
+  const talk = talkBack(qn, l, kind, c.name); if (talk) return line(talk);
   if (k === 'joke') return line(talkLine('joke', l, kind));
   if (k === 'help') return said(t('tk_ohelp'), sayText('tk_ohelp', l));
   if (k === 'motivate') { const rows = dayOrders(D, sts, y, y); if (!rows.length) return line(tipLine('fresh', l)); return line(tipLine(rows.reduce((a, x) => a + (x.orders || 0), 0) ? 'win' : 'climb', l)); }

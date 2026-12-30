@@ -110,6 +110,7 @@ export const W = {
   tk_ostaff1: ['One person works in your stores.', 'आपके स्टोर में एक व्यक्ति काम करता है।', 'ನಿಮ್ಮ ಸ್ಟೋರ್‌ಗಳಲ್ಲಿ ಒಬ್ಬರು ಕೆಲಸ ಮಾಡುತ್ತಾರೆ.', 'మీ స్టోర్లలో ఒకరు పని చేస్తున్నారు.'],
   tk_ostores1: ['You have one store.', 'आपका एक स्टोर है।', 'ನಿಮ್ಮ ಬಳಿ ಒಂದು ಸ್ಟೋರ್ ಇದೆ.', 'మీకు ఒక స్టోర్ ఉంది.'],
   tk_oweek1: ['This week: {n} orders from one store.', 'इस हफ्ते: एक स्टोर से {n} ऑर्डर।', 'ಈ ವಾರ: ಒಂದು ಸ್ಟೋರ್‌ನಿಂದ {n} ಆರ್ಡರ್.', 'ఈ వారం: ఒక స్టోర్ నుంచి {n} ఆర్డర్లు.'],
+  tk_whoami0: ['I do not know your name yet.', 'मैं आपका नाम अभी नहीं जानता।', 'ನಿಮ್ಮ ಹೆಸರು ಇನ್ನೂ ಗೊತ್ತಿಲ್ಲ.', 'మీ పేరు ఇంకా తెలియదు.'],
 };
 Object.assign(W, MORE);
 export const tr = (i, k, v = {}) => { let s = (W[k] && (W[k][i] || W[k][0])) || k; for (const x in v) s = s.split(`{${x}}`).join(v[x]); return s; };
