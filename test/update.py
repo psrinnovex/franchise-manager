@@ -31,9 +31,9 @@ NEXT=lambda v: '.'.join(v.split('.')[:-1]+[str(int(v.split('.')[-1])+1)]) if v e
 # What Chrome says about the phone: the installed app ('' nothing, None: Chrome cannot say, 'hang': it never answers), the Android version, and whether an app opened the page.
 # `icon`: is "Get the new icon" on? It stands in for this message (see the last part), so it is off in the other parts.
 PARTS=sys.argv[1:] or ['staff','owner','small','icon']
-def phone(app,have,android=14,byapp=True,fm=None,tell=1,icon=0,pkg=None,more=None):
+def phone(app,have,android=14,byapp=True,fm=None,tell=1,icon=0,pkg=None,more=None,ref=None):
     s="Object.defineProperty(navigator,'userAgentData',{value:{platform:'Android',getHighEntropyValues:async()=>({platformVersion:'%s.0.0'})}});"%android
-    if byapp: s+="Object.defineProperty(document,'referrer',{value:'android-app://%s/'});"%PKG[app]
+    if byapp: s+="Object.defineProperty(document,'referrer',{value:'android-app://%s/'});"%(ref or PKG[app])
     s+="window.__have=%s;"%json.dumps(have)
     if have is None: s+="delete Navigator.prototype.getInstalledRelatedApps;Object.defineProperty(navigator,'getInstalledRelatedApps',{value:undefined});"
     else: s+="window.__more=%s;Object.defineProperty(navigator,'getInstalledRelatedApps',{value:()=>window.__have==='hang'?new Promise(()=>{}):Promise.resolve([...(window.__have?[{platform:'play',id:'%s',version:window.__have}]:[]),...(window.__more||[])])});"%(json.dumps(more or []),pkg or PKG[app])
@@ -71,7 +71,7 @@ with sync_playwright() as pw:
         s.evaluate(f"window.__have='{V[app]}';document.dispatchEvent(new Event('visibilitychange'))"); s.wait_for_timeout(600); ok(f'{app}: installed and back: the message and the card go',not UP(s) and s.locator(card).filter(has_text='Update your').count()==0)
         # who sees it, and who does not
         for label,init,q,want in (
-            ('an old app on Android 11, where Chrome does not say',phone(app,None,11),'',True),('an old app when Chrome says nothing',phone(app,''),'',True),('Chrome never answers, old app',phone(app,'hang'),'',True),
+            ('Chrome\'s own install (a WebAPK)',phone(app,'',14,True,ref='org.chromium.webapk.a11b15cc83d33ea28_v2'),'',True),('an old app on Android 11, where Chrome does not say',phone(app,None,11),'',True),('an old app when Chrome says nothing',phone(app,''),'',True),('Chrome never answers, old app',phone(app,'hang'),'',True),
             ('the old app 3.0, which Chrome reports',phone(app,'1.1',pkg=OLD[app]),'',True),
             ('the old app 3.0 beside the new one',phone(app,'1.1',pkg=OLD[app],more=[{'platform':'play','id':PKG[app],'version':V[app]}]),'?v=2',False),
             ('the new app',phone(app,V[app]),'?v=2',False),('the new app, Chrome does not say',phone(app,None),'?v=2',False),('a still newer app',phone(app,NEXT(V[app])),'?v=2',False),
