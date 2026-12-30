@@ -135,7 +135,7 @@ export const friend = {
   show(o) {
     if (door.length) shutDoor();
     const away = this.away, place = o.hero, alone = !o.kind || away, first0 = o.hero && !landed && !still() ? 1250 : 750; let first = first0; if (!o.on) { small.stop(); if (!o.hero) large.stop(); if (!o.hero) { cur = { key: '' }; clearTimeout(timer); return; } }
-    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; hushVoice(); stopTalk(false, true); if (speaking() && !celebrating()) hush(); }
+    const c = { kind: o.kind, none: away, l: o.l, name: o.name, year: o.year, waiting: !!o.waiting, open: o.open, off: o.off, picked: o.picked }, key = `${o.view}|${o.about || ''}|${o.kind}|${o.l}|${!!o.waiting}|${away}`, news = key !== cur.key; if (news) { clearTimeout(timer); talking++; hushVoice(); stopTalk(); if (speaking() && !celebrating()) hush(); }
     if (place) { small.stop(); large.sync(c, place === true ? null : place); } else { large.stop(); if (alone) small.stop(); else if (news || !o.visit) { small.sync(c); const tk = tabKey(); if (tk && tk !== tabSeen) { tabSeen = tk; if (!still()) small.emote(emoteFor(tk)); small.toTab(); first = Math.max(first, 1900); } } }
     if (!news) { if (cur.o) Object.assign(cur.o, { open: o.open, off: o.off, picked: o.picked, tips: o.tips, sub: o.sub }); return; } cur = { key, o: { ...o, hero: !!place }, told: false }; if (alone || !o.on) return; timer = setTimeout(speakUp, first);
   },
