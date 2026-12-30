@@ -14,6 +14,23 @@ Owner app and staff app for the stores. Staff see only their own score, pay, let
 
 No staff data, passwords or secret keys belong in this repository. The key in `site/config.js` is the public one.
 
+## The cloud coding environment
+
+`.devcontainer/` is the machine this repository is worked on in: a GitHub Codespace (the repository's Code button, Codespaces, Create codespace on main), or VS Code with "Reopen in Container". It is built from `.devcontainer/Dockerfile`, and `.devcontainer/setup.sh` runs once when the machine is made.
+
+It has Node 22 (the `@supabase/supabase-js` of the checks needs its own WebSocket), Python 3.12 with the packages of `test/requirements.txt`, PostgreSQL 16, PostgREST at `online/postgrest`, Google Chrome at `/usr/bin/google-chrome`, Playwright's chromium in `/opt/pw-browsers`, `pdftotext`, the fonts the paper checks draw with, and the Android packages `android/build.sh` needs.
+
+It runs as root, because `online/db/up.sh` starts the database with `su postgres`. `/home/claude` is a link to the checkout: the checks name that path.
+
+A check, from the top of the checkout:
+
+    bash test/fresh.sh            # empty database, and the local service on 8790
+    node test/mkcopy.mjs          # the app's own examples
+    node test/base.mjs            # the logins and the days the other checks start from
+    SI=incharge-pass-1 M=manager-pass-1 node test/attack3.mjs
+
+`bash test/again.sh` puts a change of `app/` into the copy the local service serves (`online/dist`).
+
 ## Free limits
 
 Nothing here costs money, and no service can send a bill while no card and no paid plan is added. When a limit is reached the service stops instead. The figures are of December 2026.
@@ -480,7 +497,7 @@ After the shift each packer sends a screenshot of the screen **Shift Details** i
 - In the Staff app (`fest.js`, `fest.css`) it opens by itself every time the app is opened or comes back to the front, until the person has opened the gift. After that it comes once more on 31 December and once in the new year. Later it is a card on Home with a clock until 9 PM. "Opened" is the same `read` reply as for any message.
 - Two characters bring it, drawn and moved with SVG and CSS in `buddy.js` and `buddy.css`: Chinni for girls, Rocky for boys. `my_sex()` in `online/db/019-new-year.sql` gives the app the letter F or M of the person who is logged in, and nothing about anyone else. Without it, or when the record does not say, the person chooses. Nobody guesses it from a name. The choice stays on the phone (`fm-pal`).
 - They answer to a tap, a swipe, a long press and too many taps. The one on the pages covers the eyes when the salary shows, points at a new message, and sleeps when nothing happens.
-- They talk (`voice.js`): recordings in `app/voice`, a sweet voice for Chinni and a cheerful one for Rocky, in the four languages. `tools/voices.py` makes them on this computer with a free speech model; nothing is sent anywhere. The lines come from `tools/lines.mjs`: after a change of a spoken line, or a new one, run the tool again. "Hey <name>!" is a recording of its own (`voice/n`, the list is `tools/names.txt`, a general list of first names and not the staff). A name that is not in it hears a plain "Hey!". The mouth follows how loud the recording is. Without a recording they babble, with the same mouth. `callName` finds the name people are called by ("Putha Sri Hari Reddy" is Sri).
+- They talk (`voice.js`): recordings in `app/voice`, a sweet voice for Chinni and a cheerful one for Rocky, in the four languages. They are recorded with Sarvam's Bulbul (`tools/voices-sarvam.py`): one voice for each language, a sweet girl for Chinni (`ishita_en_social`, `ishita_hi_social`, `chaitra_kn_conversation`, `kavitha_te_conversation`) and a cheerful boy for Rocky (`sunny_en_social`, `chirag_hi_social`, `chetan_kn_conversation`, `chiranjeevi_te_stories`); `SARVAM_API_KEY` is needed and the words go to Sarvam to be spoken, about ₹2 for 1,000 letters. `tools/voices.py` is the older way, on this computer with a free speech model. The lines come from `tools/lines.mjs`: after a change of a spoken line, or a new one, run the tool again. "Hey <name>!" is a recording of its own (`voice/n`, the list is `tools/names.txt`, a general list of first names and not the staff). A name that is not in it hears a plain "Hey!". The mouth follows how loud the recording is. Without a recording they babble, with the same mouth. `callName` finds the name people are called by ("Putha Sri Hari Reddy" is Sri).
 - The first touch anywhere on the screen starts the music and the voice, because a phone lets nothing sound before it. Until then the button of the sound says "Tap for sound" (`dumb` in `fest.js`), and a tap on it never switches off a sound that was not heard yet. An installed app may sound at once. Every movement has its own sound (`sfx` in `chime.js`), a music box plays while the gift is closed and a party after it, softer while they speak.
 - The small one walks along the bottom of the screen and does something at each end. When a message comes while the app is open (`show.js`), Rocky brings it on his motorbike and Chinni flies in as a fairy. The message is a button all the time.
 - Fireworks (`sky` in `fest.js`): small ones while the gift is closed, then big ones, in the sky and on the road. A slow phone gets fewer sparks.

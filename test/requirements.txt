@@ -1,0 +1,9 @@
+# Python packages the checks in this folder import.
+# Install with: python3 -m pip install -r test/requirements.txt
+# (playwright also needs its chromium: python3 -m playwright install chromium)
+playwright>=1.49
+Pillow>=10
+openpyxl>=3.1
+numpy>=1.26
+opencv-python-headless>=4.10
+qrcode>=7.4

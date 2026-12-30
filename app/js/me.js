@@ -252,7 +252,14 @@ const X = {
     ${ownRow()}${td.length ? `<section><h2>${t('todo')}</h2>${td.map(x => `<button class="mdo" data-m="go" data-v="${x[2]}"><img src="${art(x[0])}" alt=""><b>${x[1]}</b>${ic('next')}</button>`).join('')}</section>` : ''}
     ${fresh().length ? `<section>${helpRow()}</section>` : ''}${news.length ? `<section>${swipe('news', news.map(msg => `<button class="mmsg${msg.hot ? ' hot' : ''}" data-m="note" data-id="${esc(msg.id)}"><img src="${art(msg.art)}" alt=""><span><small>${msg.hot ? t('urgent') : t('neu')}</small><b>${esc(msg.title)}</b><span>${esc(msg.body)}</span></span></button>`), t('msgs'))}</section>` : ''}
     ${m.pay && (m.pay.rate || m.pay.zepto) && !none(m.pay) ? `<div class="mmoney"><img src="${art('crate')}" alt=""><button data-m="go" data-v="pay"><span><small>${t(m.pay.zepto === 1 ? 'incsofar' : 'sofar', { m: mon(f.pm || C.monthOf(today())) })}</small><b>${hide ? '₹••••••' : inr(m.pay.net)}</b></span>${ic('next')}</button>${eyeBtn()}</div>` : ''}
-    ${lastS ? `<section><h2>${t('lastshifts')}</h2>${strip(f)}</section>` : ''}${board(f.week[0], 'board') || board(f.week[1], 'boardlast')}${me.install && me.install.can() ? `<button class="mbtn ghost" data-m="install">${t('inst')}</button>` : ''}`;
+    ${lastS ? `<section><h2>${t('lastshifts')}</h2>${strip(f)}</section>` : ''}${f.stars ? `<section><div class="mact">${tile('stars', 'trophy', t('stars'), t('starsx'))}</div></section>` : ''}${board(f.week[0], 'board') || board(f.week[1], 'boardlast')}${me.install && me.install.can() ? `<button class="mbtn ghost" data-m="install">${t('inst')}</button>` : ''}`;
+  },
+  // The star lists of the store: the best three of the last day with numbers, and of the week (stars.js makes them, the feed carries them).
+  stars() {
+    const s = me.feed.stars, top = head(t('stars'), 'trophy');
+    if (!s) return `${top}<div class="mempty"><img src="${art('trophy')}" alt=""><p>${t('starsnone')}</p></div>`;
+    const card = (x, title) => !x ? '' : `<section><h2>${title}</h2><div class="mboard">${x.top.map((r, i) => `<div${r[5] ? ' class="me"' : ''}>${place(i)}<b>${r[5] ? t('you') : esc(r[0])}</b><span>${n1(r[1])}</span>${r[2] != null ? `<small>IPP ${n1(r[2])}</small>` : ''}</div>`).join('')}</div>${x.me ? `<p class="mmut">${t('starme', { r: x.me[0], n: x.me[1], p: n1(x.me[2]) })}</p>` : ''}</section>`;
+    return `${top}${card(s.d, t('starday', { d: dayWord(s.d.on) }))}${card(s.w, t('starweek', { d: dt(s.w.on) }))}`;
   },
   score() {
     const f = me.feed, i = Math.min(S.month, 1), s = f.week[i] && f.week[i].rank != null ? f.week[i] : null, tip = { 'Right bin': 'tipt', 'IPP speed': 'tips', 'Orders packed': 'tips', 'IPP against target': 'tips', 'Putaway of the shift': 'tipput', 'Whole store that day': 'tipstore', 'IPP target': 'tips', 'Orders target': 'tips', 'IPP of the packers': 'tips', 'Orders of the packers': 'tipu', 'Quantity target': 'tipt' }, p = f.rules.prizes || [];
@@ -510,7 +517,7 @@ export function drawMe(force) {
   const keep = document.activeElement && root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName) ? [document.activeElement.id, document.activeElement.value] : null;
   if (S.view !== 'ticket') hang(); else if (!force && keep) return paintChat();
   if (!force && ((keep && ['ask', 'askhelp', 'warns', 'letter', 'report', 'checks', 'shot', 'details'].includes(S.view)) || (S.view === 'report' && root.querySelector('.v-report')))) { S.stale = S.view !== 'report'; return; }
-  const tabs = TABS.filter(x => C.SCORED.includes(f.team) || x[0] !== 'score'), un = messages().filter(x => !x.read).length + fresh().length, tab = TABS.some(x => x[0] === S.view) ? S.view : { note: 'msgs', help: 'msgs', askhelp: 'msgs', ticket: 'msgs', day: 'score', cal: 'pay', roster: 'home', shot: 'home' }[S.view] || (lead() && ['report', 'compare', 'crew', 'checks'].includes(S.view) ? 'home' : 'more');
+  const tabs = TABS.filter(x => C.SCORED.includes(f.team) || x[0] !== 'score'), un = messages().filter(x => !x.read).length + fresh().length, tab = TABS.some(x => x[0] === S.view) ? S.view : { note: 'msgs', help: 'msgs', askhelp: 'msgs', ticket: 'msgs', day: 'score', cal: 'pay', roster: 'home', shot: 'home', stars: 'home' }[S.view] || (lead() && ['report', 'compare', 'crew', 'checks'].includes(S.view) ? 'home' : 'more');
   root.lang = LANGS[S.lang][0]; const y = scrollY;
   words(); if (!root.querySelector(':scope > .mnav')) root.innerHTML = '<div class="mprevbox"></div><main class="mview"></main><nav class="mnav"></nav>';
   const [pre, main, nav] = root.children, put = (el, h) => { if (el.dataset.was !== h || el === main) { el.innerHTML = h; el.dataset.was = el === main ? '' : h; } }; put(pre, me.preview ? `<div class="mprev"><span>${esc(me.previewText || '')}</span><button data-m="exit">${t('back')}</button></div>` : '');

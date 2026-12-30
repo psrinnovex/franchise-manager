@@ -1,12 +1,12 @@
 // Loads and saves everything. In sample mode (Claude version only) changes stay in memory and are never saved.
 // The online version never shows examples: until the first real store is saved its mode is 'new'.
-import { mergeCfg, addMonths, monthOf, iso, daysIn, buildFeeds, weekStart, daysFrom, paySpan, payMonth, leaveFrom, tracesOf, keepWhy, dropPlan } from './core.js';
+import { mergeCfg, addMonths, monthOf, iso, daysIn, allFeeds, weekStart, daysFrom, paySpan, payMonth, leaveFrom, tracesOf, keepWhy, dropPlan } from './core.js';
 import { sample } from './sample.js';
 
 const LISTS = ['stores', 'staff', 'tasks', 'licences', 'notices', 'replies'];
 const PRIVATE = ['costs', 'payouts', 'advances', 'warnings'];          // owner and Editors only
-const MAPS = ['pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'papers', 'final', 'rosters', 'bills', 'invoices', 'wages', 'biz'];  // owner only, except a store manager's own store in `ids`
-const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, ids: {}, managers: {}, wins: {}, papers: {}, final: {}, rosters: {}, bills: {}, invoices: {}, wages: {}, biz: {}, tickets: [], policy: null, cfg: mergeCfg({}) });
+const MAPS = ['pay', 'money', 'closed', 'letters', 'feed', 'ids', 'managers', 'wins', 'papers', 'final', 'rosters', 'bills', 'invoices', 'wages', 'biz', 'rackplan'];  // owner only, except a store manager's own store in `ids` and `rackplan`
+const empty = () => ({ stores: [], staff: [], days: [], pay: {}, money: {}, costs: [], payouts: [], advances: [], warnings: [], licences: [], tasks: [], closed: {}, handled: {}, notices: [], replies: [], letters: {}, feed: {}, ids: {}, managers: {}, wins: {}, papers: {}, final: {}, rosters: {}, bills: {}, invoices: {}, wages: {}, biz: {}, rackplan: {}, clean: {}, tickets: [], policy: null, cfg: mergeCfg({}) });
 
 // `admin` is true for an owner. A store manager gets one store, without pay, money, letters or settings.
 export const box = { D: empty(), mode: 'loading', canSave: false, admin: true, sync: '', from: null, view: false, main: true, only: null };   // main: the account that adds owners. only: the stores of an owner who is tied to some   // view: an owner who may look at everything and send messages, but not change anything
@@ -174,7 +174,7 @@ export function syncFeeds() {
     if (writing) { again = true; return; }
     writing = true;
     try {
-      const want = buildFeeds(live, iso(new Date())), jobs = [];
+      const want = allFeeds(live, iso(new Date())), jobs = [];
       for (const id in want) if (!same(want[id], live.feed[id])) jobs.push([id, want[id]]);
       for (const id in live.feed) if (!want[id]) jobs.push([id, null]);
       // Two owner phones with different clocks could keep correcting each other. After 12 writes in 2 minutes a record waits a little.
