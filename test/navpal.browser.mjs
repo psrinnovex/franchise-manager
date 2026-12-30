@@ -50,6 +50,12 @@ ok('home shows the best three of the last counted day', card && card.rows === 3 
 ok('with the same names and points as the record, and them marked as You', card && card.mine === 1 && card.names.slice(1).join() === card.top.slice(1).join() && card.pts.every(x => /^\d/.test(x)), card);
 ok('the line is the one for that day and team, and says its tone', card && card.line === card.want && ['Funny', 'Silly', 'Serious'].includes(card.tone), card);
 
+/* ---- the morning, before the store has sent yesterday's report ---- */
+const late = await p.evaluate(async () => { const M = await import('/app/js/me.js'), d = M.me.feed.stars.d, on = d.on; d.on = '2026-12-27'; M.drawMe(true); const h = document.querySelector('.mpod').closest('section').querySelector('h2').textContent, note = document.querySelector('.mpodlate') ? document.querySelector('.mpodlate').textContent : ''; return { h, note, on }; });
+ok('a day that is not yesterday is named by its date, and the card says why', /27 Dec/.test(late.h) && /not in yet/.test(late.note), late);
+const wait = await p.evaluate(async () => { const M = await import('/app/js/me.js'), s = M.me.feed.stars, d = s.d; delete s.d; M.drawMe(true); const sec = document.querySelector('.mmotiv') ? null : [...document.querySelectorAll('#me section')].find(x => /top 3/i.test(x.querySelector('h2') ? x.querySelector('h2').textContent : '')); const note = sec ? sec.textContent : ''; s.d = d; M.drawMe(true); return note; });
+ok('with no counted day at all, it says the top 3 comes once the report is in', /once yesterday|report is in/i.test(wait), wait);
+
 /* ---- the walk along the bottom bar ---- */
 const at = () => p.evaluate(() => { const e = document.querySelector('#pal'); if (!e) return null; const r = e.getBoundingClientRect(), n = document.querySelector('.mnav').getBoundingClientRect(), t = document.querySelector('.mnav [aria-current=page]').getBoundingClientRect(); return { left: Math.round(r.left), mid: Math.round(r.left + r.width / 2), bottom: Math.round(r.bottom), navTop: Math.round(n.top), tabMid: Math.round(t.left + t.width / 2), tab: document.querySelector('.mnav [aria-current=page]').dataset.v, emote: e.querySelector('.ple.in') ? e.querySelector('.ple').innerHTML.slice(0, 60) : '', bubble: (e.querySelector('.pls:not([hidden]) span') || {}).textContent || '' }; });
 await p.click('.mnav [data-v=score]'); await p.waitForTimeout(600);

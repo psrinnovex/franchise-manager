@@ -33,6 +33,7 @@ export const W = {
   starsnone: ['The star list starts after your first counted shift.', 'पहली गिनी हुई शिफ्ट के बाद स्टार लिस्ट शुरू होती है।', 'ಮೊದಲ ಎಣಿಕೆಯ ಶಿಫ್ಟ್ ನಂತರ ಸ್ಟಾರ್ ಲಿಸ್ಟ್ ಶುರುವಾಗುತ್ತದೆ.', 'మొదటి లెక్కించిన షిఫ్ట్ తర్వాత స్టార్ లిస్ట్ మొదలవుతుంది.'],
   // Yesterday's top three and the line that cheers them on (motiv.js), and the character's answers on the bottom bar (palask.js).
   ytop: ["Yesterday's top 3", 'कल के टॉप 3', 'ನಿನ್ನೆಯ ಟಾಪ್ 3', 'నిన్నటి టాప్ 3'], ytopd: ['Top 3 of {d}', '{d} के टॉप 3', '{d} ರ ಟಾಪ್ 3', '{d} టాప్ 3'],
+  ytoplate: ["Yesterday's report is not in yet — the store sends it in the evening.", 'कल की रिपोर्ट अभी नहीं आई — स्टोर उसे शाम को भेजता है।', 'ನಿನ್ನೆಯ ವರದಿ ಇನ್ನೂ ಬಂದಿಲ್ಲ — ಸ್ಟೋರ್ ಅದನ್ನು ಸಂಜೆ ಕಳುಹಿಸುತ್ತದೆ.', 'నిన్నటి రిపోర్ట్ ఇంకా రాలేదు — స్టోర్ దాన్ని సాయంత్రం పంపుతుంది.'], ytopwait: ["The top 3 appears once yesterday's report is in — the store sends it in the evening.", 'कल की रिपोर्ट आते ही टॉप 3 दिखेगा — स्टोर उसे शाम को भेजता है।', 'ನಿನ್ನೆಯ ವರದಿ ಬಂದ ಕೂಡಲೇ ಟಾಪ್ 3 ಕಾಣಿಸುತ್ತದೆ — ಸ್ಟೋರ್ ಅದನ್ನು ಸಂಜೆ ಕಳುಹಿಸುತ್ತದೆ.', 'నిన్నటి రిపోర్ట్ రాగానే టాప్ 3 కనిపిస్తుంది — స్టోర్ దాన్ని సాయంత్రం పంపుతుంది.'],
   funny: ['Funny', 'मज़ेदार', 'ತಮಾಷೆ', 'తమాషా'], silly: ['Silly', 'निराले', 'ವಿಚಿತ್ರ', 'వింత'], serious: ['Serious', 'गंभीर', 'ಗಂಭೀರ', 'సీరియస్'],
   close: ['Close', 'बंद करें', 'ಮುಚ್ಚಿ', 'మూసివేయి'], askme: ['Ask me', 'मुझसे पूछें', 'ನನ್ನನ್ನು ಕೇಳಿ', 'నన్ను అడగండి'],
   askh: ['Ask me', 'मुझसे पूछें', 'ನನ್ನನ್ನು ಕೇಳಿ', 'నన్ను అడగండి'],
