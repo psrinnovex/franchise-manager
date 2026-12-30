@@ -56,6 +56,10 @@ ok('a day that is not yesterday is named by its date, and the card says why', /2
 const wait = await p.evaluate(async () => { const M = await import('/app/js/me.js'), s = M.me.feed.stars, d = s.d; delete s.d; M.drawMe(true); const sec = document.querySelector('.mmotiv') ? null : [...document.querySelectorAll('#me section')].find(x => /top 3/i.test(x.querySelector('h2') ? x.querySelector('h2').textContent : '')); const note = sec ? sec.textContent : ''; s.d = d; M.drawMe(true); return note; });
 ok('with no counted day at all, it says the top 3 comes once the report is in', /once yesterday|report is in/i.test(wait), wait);
 
+/* ---- the character says the fixed answers aloud ---- */
+const rec = await p.evaluate(async () => { const { recorded } = await import('/app/js/voice.js'); return { intro: await recorded('Ask me about your score, pay, shift or the star list. I answer from your own record, right here on the phone.', 0, 'girl'), lead: await recorded('Here is your score.', 0, 'girl'), num: await recorded('Rank 5 of 7 in Packers, Morning · Average score 100', 0, 'girl') }; });
+ok('the fixed answers have a recording to be said aloud, and a line with a number in it does not', [rec.intro, rec.lead, rec.num], [true, true, false]);
+
 /* ---- drawing the same screen again ---- */
 const kept = await p.evaluate(async () => { const M = await import('/app/js/me.js'), s = document.querySelector('.mview section'); if (!s) return null; s.mark = 1; M.drawMe(true); const same = document.querySelector('.mview section'); return { same: same === s, mark: !!(same && same.mark === 1) }; });
 ok('drawing the same screen again leaves the page as it was', kept && kept.same && kept.mark, kept);

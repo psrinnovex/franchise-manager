@@ -71,6 +71,14 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 // The own name, not the name of the family: "Putha Sri Hari Reddy" is Sri, "S Naveen Rao" is Naveen, "SUSHIL KUMAR SINGH" is Sushil. Written as a name, so that nobody spells it letter by letter.
 const FAMILY = new Set('reddy rao naidu raju goud gowda gouda chowdary chowdhary chowdhury choudhary varma verma sharma shetty setty singh chetri chettri chhetri das sahoo sahu sah shah yadav patel patil khan ali ahmed ahamed hussain shaikh sheikh behera nayak naik roy mandal mondal pradhan barman thapa gurung rai tamang gupta mishra jha tiwari pandey nair pillai iyer sarkar ghosh biswas'.split(' '));
 const TITLE = new Set('shaik shaikh sheikh sk syed md mohd mohammed mohammad muhammad bibi mr mrs ms kumari'.split(' '));   // said before or between names
+// Whether these words have a recording (tools/voices-sarvam.py), so the character can say them aloud instead of only moving its lips.
+// A line with a number or a name in it has none: it is shown, not said.
+export async function recorded(text, l = 0, kind = 'girl') {
+  if (!text || !clock()) return false;
+  const P = parts(text, l, kind); if (!P.length) return false;
+  for (const p of P) if (!(await soon(first(p.urls), 1200))) return false;
+  return true;
+}
 export function callName(full) {
   const all = String(full || '').trim().split(/\s+/), low1 = x => x.replace(/\./g, '').toLowerCase(), w = all.filter(x => low1(x).length > 1), own = w.filter(x => !TITLE.has(low1(x))), core = own.length ? own : w, before = w.length > 2 && !(w.length === 3 && FAMILY.has(low1(w[2])));
   // Many write the name of the family first. The one that is known as a first name is taken then.

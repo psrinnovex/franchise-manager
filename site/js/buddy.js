@@ -3,7 +3,7 @@
 // `bring(place, 'girl' | 'boy')` puts one on the page. `do('wave')` makes a movement, `rest('hold')` is what they do in between.
 import { ACTS } from './acts.js';
 export const PALS = { girl: 'Chinni', boy: 'Rocky' };
-let made = 0;
+let made = 0, alive = 0;   // the ids of the gradients are counted again from one once no drawing is on the page
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 // A cheap phone gets fewer of the little loops that never stop (the CSS under html.lite), so the screen stays smooth.
 // A phone with 2 cores or 1 GB of memory is one; every other device keeps everything.
@@ -13,7 +13,7 @@ const watchers = new Set(); let watching = false, pt = null, frame = 0;
 const onPoint = e => { pt = [e.clientX, e.clientY]; if (frame) return; frame = requestAnimationFrame(() => { frame = 0; const p = pt; for (const f of watchers) f(p[0], p[1]); }); };
 // Blinking stops while the app is in the background and starts again when it is back, so no timer runs for a screen nobody sees.
 const resumes = new Set();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const f of resumes) f(); });
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const f of resumes) f(); });
 const watch = f => { watchers.add(f); if (watching) return; watching = true; addEventListener('pointermove', onPoint, { passive: true }); addEventListener('pointerdown', onPoint, { passive: true }); };
 const unwatch = f => { watchers.delete(f); if (watchers.size || !watching) return; watching = false; removeEventListener('pointermove', onPoint); removeEventListener('pointerdown', onPoint); };
 
@@ -94,7 +94,7 @@ function boy(u) {
   </g>`;
 }
 
-export const drawing = kind => { const u = `b${++made}`; return `<svg class="pal ${kind}" viewBox="0 0 260 332" aria-hidden="true" focusable="false">${(kind === 'boy' ? boy : girl)(u)}</svg>`; };
+export const drawing = kind => { if (!alive) made = 0; const u = `b${++made}`; alive++; return `<svg class="pal ${kind}" viewBox="0 0 260 332" aria-hidden="true" focusable="false">${(kind === 'boy' ? boy : girl)(u)}</svg>`; };
 
 /* ---------- alive ---------- */
 const FLY = { heart: '<path d="M12 21C4 15 1 11 1 7a5.500 5.500 0 0 1 11-1.500A5.500 5.500 0 0 1 23 7c0 4-3 8-11 14z" fill="#ff4f7b"/>', star: '<path d="M12 1l3.200 7.200 7.800.7-5.900 5.200 1.700 7.700L12 17.800l-6.800 4 1.700-7.700L1 8.900l7.800-.7z" fill="#ffd21e"/>', note: '<path d="M9 18V4l12-2v13" stroke="#8fe9ff" stroke-width="2.600" fill="none"/><circle cx="6" cy="18.500" r="3.600" fill="#8fe9ff"/><circle cx="18" cy="15.500" r="3.600" fill="#8fe9ff"/>', z: '<path d="M5 5h13L5 19h13" stroke="#cbb8ff" stroke-width="3.400" fill="none" stroke-linecap="round" stroke-linejoin="round"/>', bolt: '<path d="M14 1L3 14h7l-2 9 12-14h-7z" fill="#ffd21e"/>', drop: '<path d="M12 2c5 7 7 10 7 13a7 7 0 0 1-14 0c0-3 2-6 7-13z" fill="#7fd6ff"/>' };
@@ -123,6 +123,6 @@ export function bring(place, kind, { rest = 'idle', eyes = true } = {}) {
   const see = (x, y) => { if (!svg.classList.contains('walking')) me.look(x, y); }, shut = () => { if (over) return; if (document.hidden) return; if (!calm()) { svg.classList.add('blink'); setTimeout(() => svg.classList.remove('blink'), 150); } blink = setTimeout(shut, 1800 + Math.random() * 3600); };
   const resume = () => { if (over) return; clearTimeout(blink); blink = setTimeout(shut, 700 + Math.random() * 1800); };
   if (eyes) watch(see); resumes.add(resume);
-  me.stop = () => { over = true; clearTimeout(end); clearTimeout(blink); clearInterval(fly); resumes.delete(resume); if (eyes) unwatch(see); };
+  me.stop = () => { if (!over) alive--; over = true; clearTimeout(end); clearTimeout(blink); clearInterval(fly); resumes.delete(resume); if (eyes) unwatch(see); };
   wear(still); blink = setTimeout(shut, 1500); return me;
 }
