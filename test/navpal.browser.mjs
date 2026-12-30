@@ -22,19 +22,28 @@ const srv = http.createServer((q, s) => {
 }).listen(0); await new Promise(r => srv.on('listening', r)); const URL0 = `http://127.0.0.1:${srv.address().port}`;
 const b = await chromium.launch({ executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined, args: ['--no-sandbox'] });
 const p = await (await b.newContext({ viewport: { width: 390, height: 780 }, locale: 'en-IN' })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+// A phone's ear and voice, stood in for: the next words to hear are set by the test, and what would be said aloud is kept.
+await p.addInitScript(() => {
+  window.__said = []; window.__next = 'how are you';
+  class FakeRec { constructor() { this.lang = ''; this.onresult = null; this.onend = null; } start() { setTimeout(() => { const t = window.__next, e = { resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] }; this.onresult && this.onresult(e); this.onend && this.onend(); }, 30); } stop() {} abort() {} }
+  window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+  const P = window.SpeechSynthesis && window.SpeechSynthesis.prototype; if (P) { P.speak = function (u) { window.__said.push([u.text, u.lang]); }; P.cancel = function () {}; P.getVoices = function () { return []; }; }
+});
 await p.goto(`${URL0}/h.html`); await p.waitForSelector('.mnav'); await p.waitForTimeout(1200);
 
 /* ---- the pictures and the lines ---- */
 const R = await p.evaluate(async () => {
-  const { EMO, TAB_EMO, emoteFor } = await import('/app/js/emotes.js'), { motiv, TONES } = await import('/app/js/motiv.js'), { W } = await import('/app/js/lang.js'), { look } = await import('/app/js/palask.js');
+  const { EMO, TAB_EMO, emoteFor } = await import('/app/js/emotes.js'), { motiv, TONES } = await import('/app/js/motiv.js'), { W } = await import('/app/js/lang.js'), { answerStaff, langOf, canTalk, canSpeak } = await import('/app/js/palvoice.js');
   const teams = ['packer', 'putaway', 'ret', 'si'], days = ['2026-12-28', '2026-12-29', '2026-12-30'], out = { emo: [], tones: [], lines: [], words: [], look: {}, tonesSet: TONES };
   for (const [k, v] of Object.entries(EMO)) out.emo.push([k, /^<svg[\s\S]+<\/svg>$/.test(v.trim()) && /<circle cx="16" cy="16" r="15" fill="#fff"\/>/.test(v) && !/undefined|NaN/.test(v)]);
   out.tabs = Object.keys(TAB_EMO).every(k => EMO[TAB_EMO[k]]) && Object.values(TAB_EMO).every(v => EMO[v]); out.emoteFor = ['home', 'today', 'report', 'staff', 'money', 'score', 'pay', 'msgs', 'more', 'compare', 'nope'].map(emoteFor);
   for (const tm of teams) for (const d of days) { const [tone, line] = motiv(tm, 0, d); out.tones.push([tm, d, tone]); if (!line || line.length < 10) out.lines.push([tm, d, tone, line]); }
   for (const tm of teams) for (const tone of TONES) for (let l = 0; l < 4; l++) { const [, line] = motiv(tm, l, '2026-12-30'); }
   for (const tm of teams) for (let l = 0; l < 4; l++) { const L = days.map(d => motiv(tm, l, d)[1]); if (L.some(x => !x || x.length < 10)) out.lines.push([tm, l]); if (new Set(L).size < 3) out.lines.push(['same', tm, l]); }
-  for (const k of ['ytop', 'ytopd', 'funny', 'silly', 'serious', 'close', 'askme', 'askh', 'askhi', 'askph', 'asksend', 'ask_score', 'ask_pay', 'ask_shift', 'ask_top', 'ask_warn', 'ask_leave', 'askpay', 'askleavex', 'askhey', 'askthanks', 'askno']) if (!W[k] || W[k].length !== 4 || W[k].some(x => !x || !x.trim())) out.words.push(k);
-  for (const [q, want] of [['my score', 'score'], ['kitna points hai', 'score'], ['salary kab', 'pay'], ['meri shift', 'shift'], ['top 3', 'top'], ['warnings', 'warn'], ['chhutti', 'leave'], ['hello', 'hello'], ['thanks', 'thanks'], ['xyzzy', '']]) out.look[q] = [look(q), want];
+  for (const k of ['ytop', 'ytopd', 'funny', 'silly', 'serious', 'close', 'askpay', 'askleavex', 'askhey', 'askthanks', 'askno', 'vy_how', 'vy_who', 'vy_orders', 'vy_orders1', 'vy_orders0', 'vy_ipp', 'vy_ipp0', 'vy_fix', 'vy_fix0', 'vy_yes', 'vy_listen', 'vy_nomic', 'vy_denied', 'vy_none', 'vy_net', 'vy_no', 'vy_thanks']) if (!W[k] || W[k].length !== 4 || W[k].some(x => !x || !x.trim())) out.words.push(k);
+  out.lang = ['how are you', 'कैसे हो', 'ಹೇಗಿದ್ದೀಯ', 'ఎలా ఉన్నావ్'].map(langOf);
+  out.can = [canTalk(), canSpeak()];
+  out.ans = ['my score', 'meri shift', 'top 3', 'chhutti', 'how are you', 'xyzzy'].map(q => answerStaff({ feed: window.__feed, name: 'Ravi', group: 'Packers', today: window.__today, kind: 'girl' }, q, 0));
   return out;
 });
 ok('every emote is a white disc with a drawing', R.emo.length >= 12 && R.emo.every(x => x[1]), R.emo.filter(x => !x[1]));
@@ -42,7 +51,8 @@ ok('every tab of both apps has an emote, and anything else a spark', R.tabs && R
 ok('a line for every team, on every day, in all four languages', !R.lines.length, R.lines);
 ok('funny, silly and serious take turns from one day to the next', new Set(R.tones.map(x => x[2])).size === 3 && R.tonesSet.join() === 'funny,silly,serious', R.tones.slice(0, 6));
 ok('the new words are in all four languages', !R.words.length, R.words);
-ok('a question finds what it asks about', Object.values(R.look).every(([a, w]) => a === w), R.look);
+ok('the phone listens and speaks, and the language of the words is known from their letters', [R.can, R.lang], [[true, true], [-1, 1, 2, 3]]);
+ok('a question is answered from the record', [/Rank \d+ of \d+/.test(R.ans[0]), /shift/.test(R.ans[1]), /1\. /.test(R.ans[2]), /Leave/.test(R.ans[3]), /fine/i.test(R.ans[4]), /did not understand/i.test(R.ans[5])], R.ans);
 
 /* ---- yesterday's top three and the line ---- */
 const card = await p.evaluate(async () => { const el = document.querySelector('.mpod'), f = window.__feed, { motiv } = await import('/app/js/motiv.js'); if (!el) return null; const h = el.closest('section').querySelector('h2'), m = el.closest('section').querySelector('.mmotiv'), want = motiv(f.team, 0, f.stars.d.on); return { rows: el.querySelectorAll('.mrow').length, names: [...el.querySelectorAll('.mpw b')].map(x => x.textContent), pts: [...el.querySelectorAll('.mpts')].map(x => x.textContent), head: h.textContent, tone: m.querySelector('i').textContent, line: m.textContent.replace(m.querySelector('i').textContent, '').trim(), want: want[1], mine: el.querySelectorAll('.mrow.me').length, top: f.stars.d.top.map(x => x[0]) }; });
@@ -55,10 +65,6 @@ const late = await p.evaluate(async () => { const M = await import('/app/js/me.j
 ok('a day that is not yesterday is named by its date, and the card says why', /27 Dec/.test(late.h) && /not in yet/.test(late.note), late);
 const wait = await p.evaluate(async () => { const M = await import('/app/js/me.js'), s = M.me.feed.stars, d = s.d; delete s.d; M.drawMe(true); const sec = document.querySelector('.mmotiv') ? null : [...document.querySelectorAll('#me section')].find(x => /top 3/i.test(x.querySelector('h2') ? x.querySelector('h2').textContent : '')); const note = sec ? sec.textContent : ''; s.d = d; M.drawMe(true); return note; });
 ok('with no counted day at all, it says the top 3 comes once the report is in', /once yesterday|report is in/i.test(wait), wait);
-
-/* ---- the character says the fixed answers aloud ---- */
-const rec = await p.evaluate(async () => { const { recorded } = await import('/app/js/voice.js'); return { intro: await recorded('Ask me about your score, pay, shift or the star list. I answer from your own record, right here on the phone.', 0, 'girl'), lead: await recorded('Here is your score.', 0, 'girl'), num: await recorded('Rank 5 of 7 in Packers, Morning · Average score 100', 0, 'girl') }; });
-ok('the fixed answers have a recording to be said aloud, and a line with a number in it does not', [rec.intro, rec.lead, rec.num], [true, true, false]);
 
 /* ---- drawing the same screen again ---- */
 const kept = await p.evaluate(async () => { const M = await import('/app/js/me.js'), s = document.querySelector('.mview section'); if (!s) return null; s.mark = 1; M.drawMe(true); const same = document.querySelector('.mview section'); return { same: same === s, mark: !!(same && same.mark === 1) }; });
@@ -77,23 +83,20 @@ await p.waitForTimeout(1500); const s3 = await at();
 ok('and stops under the new tab', Math.abs(s3.mid - s3.tabMid) <= 6 && s3.tab === 'pay', [s3.mid, s3.tabMid]);
 ok('the coin of Pay is its emote', !!s2.emote && s2.emote === await p.evaluate(async () => { const { EMO } = await import('/app/js/emotes.js'); return EMO.coin.slice(0, 60); }), s2);
 
-/* ---- the bubble answers ---- */
-await p.waitForTimeout(2600); await p.click('#pal .plb'); await p.waitForTimeout(400);
-ok('a tap puts "Ask me" in the bubble', await p.locator('#pal [data-p=ask]').count() === 1);
-await p.click('#pal [data-p=ask]'); await p.waitForSelector('#askpal[open]', { timeout: 3000 });
-ok('the question box opens with the six it knows', await p.locator('#askpal .askchips button').count() === 6);
-await p.click('#askpal .askchips button');
-await p.waitForTimeout(300);
-const a1 = await p.evaluate(() => [...document.querySelectorAll('#askpal .askqa')].map(x => x.innerText));
-ok('My score answers from the record, with the rank', a1.some(x => /Rank \d+ of \d+/.test(x)), a1);
-await p.fill('#askpal .askinp', 'top 3'); await p.press('#askpal .askinp', 'Enter'); await p.waitForTimeout(250);
-const a2 = await p.evaluate(() => [...document.querySelectorAll('#askpal .askqa')].slice(-1)[0].innerText);
-ok('the top 3 is answered with the names and points', /1\. /.test(a2) && /points/.test(a2), a2);
-await p.fill('#askpal .askinp', 'meri shift'); await p.press('#askpal .askinp', 'Enter'); await p.waitForTimeout(250);
-const a3 = await p.evaluate(() => [...document.querySelectorAll('#askpal .askqa')].slice(-1)[0].innerText);
-ok('the shift is answered with its hours', /shift/.test(a3) && /\d\d:\d\d/.test(a3), a3);
-await p.fill('#askpal .askinp', 'blah blah'); await p.press('#askpal .askinp', 'Enter'); await p.waitForTimeout(250);
-ok('what it does not know, it says so', /did not understand/.test(await p.evaluate(() => [...document.querySelectorAll('#askpal .askqa')].slice(-1)[0].innerText)));
+/* ---- tap and speak: the character listens and answers aloud ---- */
+const ask = async text => { await p.evaluate(t => { window.__next = t; }, text); await p.click('#pal .plb'); await p.waitForTimeout(120); const listening = await p.evaluate(() => (document.querySelector('#pal .pls span') || {}).textContent || ''); await p.waitForTimeout(500); return { listening, ...(await p.evaluate(() => ({ said: window.__said.slice(-1)[0] || [], bubble: (document.querySelector('#pal .pls span') || {}).textContent || '' }))) }; };
+let v = await ask('how are you');
+ok('a tap makes the character listen, and there is no chat box any more', [v.listening.includes('listening'), await p.locator('#askpal').count()], [true, 0]);
+ok('"how are you" is answered aloud, in the bubble too', [/fine/i.test(v.said[0]), v.said[1], /fine/i.test(v.bubble)], [true, 'en-in', true]);
+v = await ask('my score');
+ok('"my score" is answered with the rank, and said aloud', [/Rank \d+ of \d+/.test(v.said[0]), v.said[1] === 'en-in'], [true, true]);
+v = await ask('నా స్కోర్ ఎంత');
+ok('asked in Telugu, it answers in Telugu', [v.said[1], /స్కోర్|ర్యాంక్/.test(v.said[0]), /ర్యాంక్/.test(v.bubble)], ['te-in', true, true]);
+v = await ask('meri shift');
+ok('"meri shift" is answered with the shift and its hours', /shift/.test(v.said[0]) && /\d\d:\d\d/.test(v.said[0]), v.said);
+v = await ask('blah blah');
+ok('what it does not know, it says so aloud', /did not understand/i.test(v.said[0]), v.said);
+
 ok('nothing is wider than the screen', await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
 ok('no errors on the page', errs, errs);
 await b.close(); srv.close(); console.log(`${n} checks, ${bad ? `${bad} FAILED` : 'ALL PASS'}`); process.exit(bad ? 1 : 0);

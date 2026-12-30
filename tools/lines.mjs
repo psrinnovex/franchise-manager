@@ -9,7 +9,7 @@ export function lines() {
   const out = new Map(), add = (kind, l, s) => { for (const p of parts(s.split('{n}').join('Sri'), l, kind)) if (!/^voice\/n\//.test(p.urls[0])) out.set(mark(`${kind}|${l}|${p.text}`), [kind, l, p.text]); };
   for (const kind of ['girl', 'boy']) for (let l = 0; l < 4; l++) {
     for (const k of [...BOTH, ...OWN[kind]]) for (const y of YEARS) add(kind, l, F[k][l].split('{y}').join(y));
-    for (const x of [...T[kind], ...Object.values(MORE[kind]), ...Object.values(TIPS).flat()]) add(kind, l, x[l + 1]); for (const k of ['alyes', 'jnet', 'alblockx', 'askhi', 'askhey', 'askpay', 'askleavex', 'askthanks', 'askno', 'nowarn', 'askh_score', 'askh_shift', 'askh_top', 'askh_warn']) add(kind, l, tr(l, k));   // the character's answers to a question on the bar (palask.js)
+    for (const x of [...T[kind], ...Object.values(MORE[kind]), ...Object.values(TIPS).flat()]) add(kind, l, x[l + 1]); for (const k of ['alyes', 'jnet', 'alblockx']) add(kind, l, tr(l, k));
   }
   return [...out].map(([id, [kind, l, text]]) => ({ id, kind, l, text }));
 }

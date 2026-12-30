@@ -16,9 +16,9 @@ import { weekWords } from './readroster.js';
 import { bubbles, photos, unread, talk, toEnd, ASK } from './chat.js';
 import { OWNNAME, ownChip, ownWhy, ownTable, ownPhotos, ownTeam, whenOf, readShot } from './ownshot.js';
 import { festCard, fillPals, isFest, festOn, palOf, celebrate, celebrating, stopFest } from './fest.js';
-import { friend, heroPlace, yearAt, chooser, setAsk } from './friend.js';
+import { friend, heroPlace, yearAt, chooser, setTalk } from './friend.js';
 import { motiv } from './motiv.js';
-import { askOpen } from './palask.js';
+import { talk as talkVoice, answerStaff } from './palvoice.js';
 import { fw } from './fest-words.js';
 import { ring, sound, play } from './chime.js';
 import { callName } from './voice.js';
@@ -548,8 +548,8 @@ export function drawMe(force) {
   fillPals(main); if (S.view === 'home' && !me.preview) party(); season();
   if (force) scrollTo(0, y); fillProof(root, me.proof); if (S.view === 'report') showDay(root.querySelector('#m-days')); if (S.view === 'ticket') { paintChat(); openChat(); }
 }
-// The character's bubble has an "Ask me": the answers come from this person's own feed, on the phone (palask.js).
-setAsk(() => { const f = me.feed; if (!f) return; const w = (f.week || [])[0] || {}; askOpen({ l: S.lang, kind: palOf(me.sex) || 'girl', t, name: firstName(), feed: f, group: grp(w.group || [f.team]), today: today() }); });
+// A tap on the character makes it listen and answer aloud from this person's own record (palvoice.js).
+setTalk(() => { const f = me.feed; if (!f) return false; const w = (f.week || [])[0] || {}, kind = palOf(me.sex) || 'girl'; return talkVoice({ l: S.lang, kind, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet() }, answer: (q, l) => answerStaff({ feed: f, name: firstName(), group: grp(w.group || [f.team]), today: today(), kind }, q, l) }); });
 /* ---------- one help conversation ---------- */
 const hang = () => { if (H.live) { H.live.stop(); H.live = null; } H.chats = null; H.on = ''; };
 function openChat() { const x = tickets().find(q => q.id === H.id), c = root.querySelector('#chat'); if (!x || !me.desk) return; grow(c); if (H.on !== x.id) { hang(); H.on = x.id; H.live = me.desk.thread(x.id, L => { if (H.on !== x.id) return; H.chats = L || []; paintChat(); }); } photos(root.querySelector('#chx'), me.proof, { area: 'help', ticket: x.id }); if (unread(x, 's') && !document.hidden) me.desk.seen(x.id); }
