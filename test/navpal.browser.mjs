@@ -28,8 +28,16 @@ await p.addInitScript(() => {
   class FakeRec { constructor() { this.lang = ''; this.onresult = null; this.onend = null; } start() { setTimeout(() => { const t = window.__next, e = { resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] }; this.onresult && this.onresult(e); this.onend && this.onend(); }, 30); } stop() {} abort() {} }
   window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
   const P = window.SpeechSynthesis && window.SpeechSynthesis.prototype; if (P) { P.speak = function (u) { window.__said.push([u.text, u.lang]); }; P.cancel = function () {}; P.getVoices = function () { return []; }; }
+  // The microphone of the phone: the permission starts as "not asked yet", and the browser's question is counted.
+  window.__mic = []; window.__micState = 'prompt';
+  if (navigator.permissions && navigator.permissions.query) navigator.permissions.query = async d => (d && d.name === 'microphone' ? { state: window.__micState } : { state: 'granted' });
+  if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { window.__mic.push(1); if (window.__micState === 'prompt') window.__micState = 'granted'; return { getTracks: () => [{ stop() {} }] }; };
 });
 await p.goto(`${URL0}/h.html`); await p.waitForSelector('.mnav'); await p.waitForTimeout(1200);
+
+/* ---- the microphone is asked for as soon as the app is open, before anyone taps the character ---- */
+ok('the app asks for the microphone by itself when it opens', await p.evaluate(() => window.__mic.length), 1);
+ok('and lets go of it at once (nothing is recorded)', await p.evaluate(() => window.__micState), 'granted');
 
 /* ---- the pictures and the lines ---- */
 const R = await p.evaluate(async () => {
@@ -98,5 +106,35 @@ v = await ask('blah blah');
 ok('what it does not know, it says so aloud', /did not understand/i.test(v.said[0]), v.said);
 
 ok('nothing is wider than the screen', await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+
+/* ---- a microphone the phone has blocked is said plainly ---- */
+{ const c2 = await b.newContext({ viewport: { width: 390, height: 780 }, locale: 'en-IN' }), q = await c2.newPage();
+  await q.addInitScript(() => {
+    window.__mic = []; window.__micState = 'denied';
+    if (navigator.permissions && navigator.permissions.query) navigator.permissions.query = async d => (d && d.name === 'microphone' ? { state: window.__micState } : { state: 'granted' });
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { window.__mic.push(1); const e = new Error('no'); e.name = 'NotAllowedError'; throw e; };
+    class FakeRec { constructor() { this.lang = ''; } start() {} stop() {} abort() {} }
+    window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+  });
+  await q.goto(`${URL0}/h.html`); await q.waitForSelector('.mnav'); await q.waitForTimeout(1300);
+  const blk = await q.evaluate(() => (document.querySelector('.hero .pls span') || document.querySelector('.mnav') ? (document.querySelector('.hero .pls span') || {}).textContent || '' : ''));
+  ok('a blocked microphone is said in the bubble, and it is not asked again', [/microphone is blocked/i.test(blk), await q.evaluate(() => window.__mic.length)], [true, 0]);
+  await c2.close(); }
+
+/* ---- a phone that wants a touch first (Safari): asked again at the first touch, and no "blocked" said ---- */
+{ const c3 = await b.newContext({ viewport: { width: 390, height: 780 }, locale: 'en-IN' }), q = await c3.newPage();
+  await q.addInitScript(() => {
+    window.__mic = []; window.__micState = 'prompt'; window.__touched = false;
+    addEventListener('pointerup', () => { window.__touched = true; }, true);
+    if (navigator.permissions && navigator.permissions.query) navigator.permissions.query = async d => (d && d.name === 'microphone' ? { state: window.__micState } : { state: 'granted' });
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { window.__mic.push(window.__touched); if (!window.__touched) { const e = new Error('gesture'); e.name = 'NotAllowedError'; throw e; } window.__micState = 'granted'; return { getTracks: () => [{ stop() {} }] }; };
+    class FakeRec { constructor() { this.lang = ''; } start() {} stop() {} abort() {} }
+    window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+  });
+  await q.goto(`${URL0}/h.html`); await q.waitForSelector('.mnav'); await q.waitForTimeout(1200);
+  ok('without a touch it is asked once and nothing is said about blocking', [await q.evaluate(() => window.__mic.length), /blocked/i.test(await q.evaluate(() => (document.querySelector('.hero .pls span') || {}).textContent || ''))], [1, false]);
+  await q.mouse.click(30, 300); await q.waitForTimeout(500);
+  ok('the first touch asks again and the microphone is allowed', [await q.evaluate(() => window.__mic.length), await q.evaluate(() => window.__micState)], [2, 'granted']);
+  await c3.close(); }
 ok('no errors on the page', errs, errs);
 await b.close(); srv.close(); console.log(`${n} checks, ${bad ? `${bad} FAILED` : 'ALL PASS'}`); process.exit(bad ? 1 : 0);

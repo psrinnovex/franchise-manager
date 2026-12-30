@@ -18,7 +18,7 @@ import { OWNNAME, ownChip, ownWhy, ownTable, ownPhotos, ownTeam, whenOf, readSho
 import { festCard, fillPals, isFest, festOn, palOf, celebrate, celebrating, stopFest } from './fest.js';
 import { friend, heroPlace, yearAt, chooser, setTalk } from './friend.js';
 import { motiv } from './motiv.js';
-import { talk as talkVoice, answerStaff } from './palvoice.js';
+import { talk as talkVoice, answerStaff, micOnOpen } from './palvoice.js';
 import { fw } from './fest-words.js';
 import { ring, sound, play } from './chime.js';
 import { callName } from './voice.js';
@@ -524,7 +524,7 @@ const TABS = [['home', 'today'], ['score', 'report'], ['pay', 'money'], ['msgs',
 function party() { const w = (me.feed.week || []).find(x => x.fixed && x.amount > 0); if (!w) return; try { if (localStorage.getItem('cheer') === w.from) return; localStorage.setItem('cheer', w.from); } catch { return; } cheer(); play('fest'); setTimeout(() => friend.react('prize'), 400); }
 // The screen is drawn again only when what it would show has changed: the same numbers arriving do not throw the page away.
 // When it does change, what was being typed and where the person was in the page are put back afterwards.
-let lastHtml = '', lastView = '';
+let lastHtml = '', lastView = '', micAsked = false;
 export function drawMe(force) {
   if (!root) return; if ((picking() || pressing()) && !force) { S.stale = true; return; } const f = me.feed;
   if (!f) { root.innerHTML = `<div class="mempty big"><img src="${art('team-other')}" alt=""><p>${t('noscore')}</p></div>`; return; }
@@ -546,6 +546,8 @@ export function drawMe(force) {
   for (const [id, v] of half) { const e = document.getElementById(id); if (e && main.contains(e)) e.value = v; } dress(main);
   put(nav, tabs.map(([v, i]) => `<button data-m="go" data-v="${v}"${v === tab ? ' aria-current="page"' : ''}>${ic(i)}<span>${t(v)}</span>${v === 'msgs' && un ? `<i>${un}</i>` : ''}</button>`).join('')); nav.style.setProperty('--n', tabs.length); nav.style.setProperty('--i', Math.max(0, tabs.findIndex(x => x[0] === tab)));
   fillPals(main); if (S.view === 'home' && !me.preview) party(); season();
+  // The microphone is asked for as soon as the app is open, so a tap on the character only has to listen.
+  if (!micAsked && me.feed) { micAsked = true; micOnOpen({ l: S.lang, say: (text, ms) => { friend.quiet(); friend.bubble(text, ms); } }); }
   if (force) scrollTo(0, y); fillProof(root, me.proof); if (S.view === 'report') showDay(root.querySelector('#m-days')); if (S.view === 'ticket') { paintChat(); openChat(); }
 }
 // A tap on the character makes it listen and answer aloud from this person's own record (palvoice.js).

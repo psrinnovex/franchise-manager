@@ -11,7 +11,7 @@ import { langNow } from './speak.js';
 import { openGo } from './alerts-view.js';
 import { say } from './alert-text.js';
 import { openCount } from './today.js';
-import { talk as talkVoice, answerOwner } from './palvoice.js';
+import { talk as talkVoice, answerOwner, micOnOpen } from './palvoice.js';
 
 const L = () => (box.view ? langNow() : 0);
 // Until the owner chooses, the two take turns: one day Chinni, the next day Rocky.
@@ -25,8 +25,11 @@ const KEYS = {
 // 'profit' and 'loss' are said only on the screens about money, and only for a final result.
 const now1 = () => { const v = ui.view, x = tell[v]; if (x) return x; if (v === 'money' || v === 'cash') return { about: ui.moneyTab, tips: [ui.moneyTab === 'salary' ? 'salary' : ui.moneyTab === 'payout' ? 'bill' : 'money'] }; return { about: v === 'staff' ? ui.staffTab : ['person', 'one'].includes(v) ? ui.person : '', tips: [v === 'staff' && ui.staffTab === 'attend' ? 'plan' : KEYS[v] || 'tools'] }; };
 const HERE = ['today', 'report', 'staff', 'money', 'more', 'account'];   // on these screens (the bar of the app) they stay and walk along it, on the others they come, say their line and go again
+let micAsked = false;
 function show() {
-  const m = $('#view'), out = ['loading', 'error', 'locked', 'new'].includes(box.mode) || !box.D; if (document.body.classList.contains('staff')) return; if (out) return friend.stop(); fillPals(m); const at = m.querySelector('[data-hero]');
+  const m = $('#view'), out = ['loading', 'error', 'locked', 'new'].includes(box.mode) || !box.D; if (document.body.classList.contains('staff')) return; if (out) return friend.stop();
+  // The microphone is asked for as soon as the app is open, so a tap on the character only has to listen.
+  if (!micAsked) { micAsked = true; micOnOpen({ l: L(), say: (text, ms) => { friend.quiet(); friend.bubble(text, ms); } }); } fillPals(m); const at = m.querySelector('[data-hero]');
   document.body.classList.toggle('hassave', !!m.querySelector('.save'));
   friend.show({ on: true, tips: [], ...now1(), view: `o-${ui.view}`, fun: 'ofun', hello: hello(), hero: at || !!m.querySelector('.hero'), visit: !HERE.includes(ui.view), kind: kind(), l: L(), name: box.me && !box.admin && !box.view ? callName(box.me.name) : '', year: yearAt(today()), off: () => { toast(fw(L(), box.view ? 'hida' : 'hid', { p: fw(L(), kind()) })); render(true); }, picked: () => render(true) });
   // News that comes while the app is open is brought by them, as in the staff app.
