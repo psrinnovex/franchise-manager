@@ -1,9 +1,13 @@
 // Chinni and Rocky listen and answer by voice. Tap the character, say what you want to know — "how are you", "yesterday
-// orders", "highest IPP", "my score" — and it answers aloud from the app's own data.
+// orders", "highest IPP", "my score", "what is my target", "attendance", "tell me a joke" — and it answers aloud from the
+// app's own data, at once, in the language of the question.
 // The listening and the voice are the phone's own (SpeechRecognition and speechSynthesis): no key, no cost, nothing of ours
-// in between. The answers come from the same record the screens show: the staff app's own feed, the owner's stores and days.
+// in between. A line that has a recording (the words of the screens and the voice chat, talk-words.js) is said in the
+// character's own recorded voice; a line with a number or a name in it is said by the phone's voice.
 import { LOCALE, tr } from './lang.js';
 import * as C from './core.js';
+import { TIPS } from './coach-words.js';
+import { TALK } from './talk-words.js';
 
 const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
@@ -16,67 +20,154 @@ export const langOf = text => { for (const [re, i] of SCRIPTS) if (re.test(text)
 const num = n => Math.round(n || 0).toLocaleString('en-IN');
 
 /* ---------- what is said, from the words of the question ---------- */
+// The words that ask for each thing, in the four languages and as people type them in Latin letters. The question takes
+// the one whose words match the most letters, so "best store" beats "best" and "how are you" is not "how many orders".
 const KW = {
   score: ['score', 'point', 'rank', 'averag', 'स्कोर', 'अंक', 'रैंक', 'ಸ್ಕೋರ್', 'ಅಂಕ', 'ర్యాంక్', 'స్కోర్', 'పాయింట్'],
-  pay: ['pay', 'salary', 'money', 'tankha', 'tankhwa', 'वेतन', 'तनख्वाह', 'पैस', 'ಸಂಬಳ', 'ಹಣ', 'జీతం', 'డబ్బు'],
-  shift: ['shift', 'timing', 'duty', 'roster', 'शिफ्ट', 'ड्यूटी', 'ಸಮಯ', 'ಶಿಫ್ಟ್', 'షిఫ్ట్', 'సమయం'],
-  top: ['top', 'star', 'best', 'winner', 'टॉप', 'स्टार', 'ಬೆಸ್ಟ್', 'ಟಾಪ್', 'స్టార్', 'టాప్'],
-  warn: ['warn', 'complaint', 'चेतावन', 'शिकायत', 'ಎಚ್ಚರಿಕೆ', 'హెచ్చరిక', 'ఫిర్యాదు'],
-  leave: ['leave', 'holiday', 'chhutti', 'chutti', 'छुट्टी', 'अवकाश', 'ರಜೆ', 'సెలవు'],
-  orders: ['order', 'ऑर्डर', 'ऑर्डर्स', 'ಆರ್ಡರ್', 'ఆర్డర్', 'ఆర్డర్లు'],
+  target: ['target', 'goal', 'aim', 'lakshya', 'लक्ष्य', 'गोल', 'ಗುರಿ', 'లక్ష్యం'],
+  shift: ['shift', 'timing', 'duty', 'roster', 'शिफ्ट', 'ड्यूटी', 'समय', 'ಶಿಫ್ಟ್', 'ಸಮಯ', 'షిఫ్ట్', 'సమయం'],
+  off: ['weekly off', 'week off', 'leave', 'holiday', 'chhutti', 'chutti', 'छुट्टी', 'अवकाश', 'ರಜೆ', 'సెలవు'],
+  top: ['top', 'star', 'best', 'winner', 'topper', 'टॉप', 'स्टार', 'ಬೆಸ್ಟ್', 'ಟಾಪ್', 'స్టార్', 'టాప్'],
+  warn: ['warn', 'complaint', 'चेतावनी', 'शिकायत', 'ಎಚ್ಚರಿಕೆ', 'హెచ్చరిక', 'ఫిర్యాదు'],
+  pay: ['pay', 'salary', 'tankha', 'tankhwa', 'वेतन', 'तनख्वाह', 'पैस', 'सैलरी', 'ಸಂಬಳ', 'జీతం', 'సాలరీ'],
+  orders: ['order', 'ऑर्डर', 'ಆರ್ಡರ್', 'ఆర్డర్', 'ఆర్డర్లు'],
   ipp: ['ipp', 'speed', 'spiid', 'packing', 'पैकिंग', 'स्पीड', 'ಗತಿ', 'ವೇಗ', 'ప్యాకింగ్', 'వేగం'],
-  fix: ['fix', 'pending', 'todo', 'urgent', 'काम', 'जरूरी', 'ಕೆಲಸ', 'ಬಾಕಿ', 'పని', 'పెండింగ్'],
-  how: ['how are', 'how r', 'kaise ho', 'kaisi ho', 'kese ho', 'ela unnav', 'hegiddiy', 'कैसे हो', 'कैसी हो', 'ಎಲಾ ಇದ್ದೀಯ', 'ಹೇಗಿದ್ದೀಯ', 'ఎలా ఉన్నావ్', 'బాగున్నావా'],
-  who: ['who are', 'your name', 'kaun ho', 'कौन हो', 'ಯಾರು', 'ఎవరు'],
-  hello: ['hi ', 'hey', 'hello', 'namaste', 'नमस्ते', 'हैलो', 'ನಮಸ್ಕಾರ', 'హలో', 'నమస్తే'],
-  thanks: ['thank', 'dhanyavad', 'शुक्रिया', 'धन्यवाद', 'ಧನ್ಯವಾದ', 'ధన్యవాద'],
+  fix: ['fix', 'pending', 'todo', 'urgent', 'attention', 'needs me', 'जरूरी', 'ಕೆಲಸ', 'ಬಾಕಿ', 'పని', 'పెండింగ్'],
+  att: ['attendance', 'present', 'absent', 'haziri', 'hajiri', 'हाजिरी', 'उपस्थित', 'ಹಾಜರಾತಿ', 'హాజరు'],
+  staff: ['staff', 'employee', 'workers', 'कर्मचारी', 'ಸಿಬ್ಬಂದಿ', 'సిబ్బంది'],
+  stores: ['store', 'stores', 'shop', 'स्टोर', 'ಸ್ಟೋರ್', 'స్టోర్'],
+  week: ['week', 'hafta', 'हफ्ते', 'ವಾರ', 'వారం'],
+  low: ['lowest', 'slowest', 'least', 'कम', 'ಕಡಿಮೆ', 'తక్కువ'],
+  beststore: ['best store', 'top store', 'which store', 'अच्छा स्टोर', 'ಅತ್ಯುತ್ತಮ ಸ್ಟೋರ್', 'ఉత్తమ స్టోర్'],
+  greet: ['hello', 'hi', 'hey', 'namaste', 'namaskar', 'नमस्ते', 'नमस्कार', 'हैलो', 'ನಮಸ್ಕಾರ', 'హలో', 'నమస్తే', 'good morning', 'good afternoon', 'good evening', 'welcome', 'स्वागत', 'ಸ್ವಾಗತ', 'స్వాగతం'],
+  how: ['how are', 'how r', 'how do you', 'kaise ho', 'kaisi ho', 'kese ho', 'ela unnav', 'hegiddi', 'कैसे हो', 'कैसी हो', 'कैसे हैं', 'ಹೇಗಿದ್ದೀಯ', 'ಹೇಗಿದ್ದೀರಿ', 'ఎలా ఉన్నావ్', 'ఎలా ఉన్నారు', 'బాగున్నావా'],
+  who: ['who are', 'your name', 'kaun ho', 'कौन हो', 'तुम कौन', 'ಯಾರು', 'ఎవరు', 'నువ్వు ఎవరు'],
+  thanks: ['thank', 'dhanyavad', 'dhanyawad', 'shukriya', 'शुक्रिया', 'धन्यवाद', 'ಧನ್ಯವಾದ', 'ధన్యవాద', 'థాంక్స్'],
+  bye: ['bye', 'good night', 'goodnight', 'alvida', 'शुभ रात्रि', 'अलविदा', 'ಶುಭ ರಾತ್ರಿ', 'శుభ రాత్రి'],
+  joke: ['joke', 'funny', 'laugh', 'hasao', 'hansao', 'majak', 'mazak', 'चुटकुला', 'मज़ाक', 'मजाक', 'हंसाओ', 'ಜೋಕ್', 'ತಮಾಷೆ', 'జోక్', 'నవ్వు'],
+  motivate: ['motivat', 'inspire', 'encourage', 'himmat', 'josh', 'प्रेरणा', 'हिम्मत', 'जोश', 'ಪ್ರೇರಣೆ', 'ధైర్యం', 'ప్రేరణ'],
+  advice: ['advice', 'suggest', 'what should i', 'what to do', 'what to improve', 'improve', 'tips', 'सलाह', 'क्या करूं', 'ಸಲಹೆ', 'ఏం చేయాలి', 'సలహా'],
+  help: ['help', 'what can you', 'what do you know', 'kya kar sakte', 'क्या कर सकते', 'ಸಹಾಯ', 'సహాయం', 'ఏమి చెప్పగలవు'],
+  love: ['love you', 'like you', 'good girl', 'good boy', 'nice', 'cute', 'प्यार', 'अच्छी हो', 'ಚೆನ್ನಾಗಿದ್ದೀಯ', 'బాగున్నావ్'],
+  win: ['winning', 'win', 'prize', 'inam', 'इनाम', 'बढ़त', 'ಬಹುಮಾನ', 'బహుమతి'],
 };
-const hit = (q, k) => KW[k].some(x => q.includes(x));
-const pick = q => Object.keys(KW).find(k => hit(q, k)) || '';
+// The vowel signs of the Indian scripts are marks, not letters: they stay.
+const norm = q => ` ${String(q || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
+const short = new Map(), hit = (q, w) => { if (w.length > 3) return q.includes(w); let r = short.get(w); if (!r) short.set(w, r = new RegExp(`(^| )${w}( |$)`)); return r.test(q); };
+const pick = q => { let best = '', top = 0; for (const k in KW) { let s = 0; for (const w of KW[k]) if (hit(q, w)) s += w.length; if (s > top) { top = s; best = k; } } return best; };
+
+/* ---------- the lines of the voice chat, in the character's own voice ---------- */
+const said = [];
+// One line of talk-words.js, not the same one twice while there are others. `k` is a key of TALK.both, or 'who' (girl / boy).
+const talkLine = (k, l, kind) => {
+  const rows = (TALK[kind] && TALK[kind][k]) || TALK.both[k]; if (!rows || !rows.length) return '';
+  let i = Math.floor(Math.random() * rows.length); for (let t = 0; t < rows.length && said.includes(rows[i][l + 1]); t++) i = (i + 1) % rows.length;
+  const w = rows[i][l + 1] || rows[i][1]; said.push(w); if (said.length > 10) said.shift(); return w;
+};
+// One line of the screens (coach-words.js) that fits: they are recorded too, so it is the same voice.
+const tipLine = (k, l) => { const V = TIPS[k]; if (!V || !V.length) return ''; const x = V[Math.floor(Math.random() * V.length)]; return x[l + 1] || x[1]; };
+const greetLine = l => { const h = new Date().getHours(), k = h < 12 ? 'morning' : h < 17 ? 'noon' : h < 21 ? 'evening' : 'late'; return tipLine(k, l); };
+const isWelcome = q => /welcome|स्वागत|ಸ್ವಾಗತ|స్వాగత/.test(q);
+// "what can you tell me" and the other talk that has nothing of the record in it. Gives back '' when it is not one of these.
+function talkBack(q, l, kind) {
+  const k = pick(q); if (!['greet', 'how', 'who', 'thanks', 'bye', 'love', 'joke'].includes(k)) return '';
+  if (k === 'greet') return isWelcome(q) ? talkLine('welcome', l, kind) : greetLine(l);
+  return talkLine(k, l, kind);
+}
 
 /* ---------- the staff app: the person's own record ---------- */
+const dow = d => { try { return new Date(`${d}T00:00:00`).getDay(); } catch { return -1; } };
+const lastOf = (obj, i) => { const ds = obj ? Object.keys(obj).sort() : []; const x = ds.length ? obj[ds[ds.length - 1]] : null, v = x && x[i]; return v == null ? null : Number(v); };
+// How this week goes for the person: a recorded line of the screens that fits, or one of the cheers of the voice chat.
+function cheerStaff(c, l, kind) {
+  const f = c.feed || {}, w = (f.week || [])[0] || {};
+  if (w.rank === 1 && w.of > 1) return tipLine('top', l);
+  if (w.wins && w.amount) return tipLine('win', l);
+  if (!w.wins && w.gap > 0 && w.prize) return tipLine('near', l);
+  if (w.rank && w.rank > 1) return tipLine('climb', l);
+  return talkLine('cheer', l, kind);
+}
+// One thing to do today, from what the record shows.
+function adviceStaff(c, l) {
+  const t = (k, v) => tr(l, k, v), f = c.feed || {}, w = (f.week || [])[0] || {}, warns = (f.warnings || []).length;
+  if (warns) return t('tk_adv_warn', { n: warns });
+  if (w.miss) return t('tk_adv_miss');
+  if (w.gap > 0 && w.prize) return t('tk_adv_gap', { n: Math.round(w.gap) });
+  if (w.rank === 1) return t('tk_adv_top');
+  if (w.rank) return t('tk_adv_mid', { r: w.rank, n: w.of });
+  return t('tk_adv_start');
+}
 export function answerStaff(c, q, l) {
-  const t = (k, v) => tr(l, k, v), f = c.feed || {}, w = (f.week || [])[0] || {}, k = pick(q);
-  if (k === 'how') return t('vy_how');
-  if (k === 'who') return t('vy_who', { p: tr(l, c.kind === 'boy' ? 'boy' : 'girl') });
-  if (k === 'thanks') return t('askthanks');
-  if (k === 'hello') return `${t('hi', { n: c.name || '' })} ${t('askhey')}`;
-  if (k === 'score') { if (w.none || w.rank == null) return t('noscore'); return `${t('rank', { r: w.rank, n: w.of, g: c.group || '' })} · ${t('myscore')} ${Math.round((w.avg || 0) * 10) / 10}`; }
-  if (k === 'pay') return t('askpay');
+  const t = (k, v) => tr(l, k, v), f = c.feed || {}, w = (f.week || [])[0] || {}, kind = c.kind === 'boy' ? 'boy' : 'girl', qn = norm(q), k = pick(qn);
+  const talk = talkBack(qn, l, kind); if (talk) return talk;
+  if (k === 'joke') return talkLine('joke', l, kind);
+  if (k === 'motivate') return cheerStaff(c, l, kind);
+  if (k === 'advice') return adviceStaff(c, l);
+  if (k === 'score' || k === 'week') { if (w.none || w.rank == null) return t('noscore'); return `${t('rank', { r: w.rank, n: w.of, g: c.group || '' })} · ${t('myscore')} ${Math.round((w.avg || 0) * 10) / 10}`; }
+  if (k === 'target') { const L = (f.target && f.target.list) || []; if (!L.length) return t('tk_target0'); return t('tk_target', { a: L.map(x => `${x[0]} ${x[1]}`).join(', ') }); }
   if (k === 'shift') { const d = (f.days || {})[c.today || '']; if (d && d[0] === 'O') return t('off'); if (d && (d[0] === 'L' || d[0] === 'U')) return t('onleave'); return f.shift ? `${t('shift', { s: f.shift })}${f.time ? ` · ${f.time[0]}–${f.time[1]}` : ''}` : t('noshift'); }
+  if (k === 'off') { const d = (f.days || {})[c.today || '']; if (d && d[0] === 'O') return t('off'); if (d && (d[0] === 'L' || d[0] === 'U')) return t('onleave'); if (f.offNow || (f.off != null && f.off === dow(c.today))) return t('off'); return t('askleavex'); }
   if (k === 'top') { const s = f.stars && f.stars.d; if (!s || !s.top || !s.top.length) return t('starsnone'); return s.top.map((r, i) => `${i + 1}. ${r[5] ? t('you') : r[0]} — ${Math.round((r[1] || 0) * 10) / 10} ${t('points')}`).join(' · '); }
   if (k === 'warn') { const n = (f.warnings || []).length; return n ? t('warnof', { n, t: 3 }) : t('nowarn'); }
-  if (k === 'leave') return t('askleavex');
-  return t('askno');
+  if (k === 'pay') { const d = f.rules && f.rules.payDay; if (d && /day|date|when|kab|कब|कब|ದಿನ|తేదీ/.test(qn)) return t('tk_payday', { d }); return t('askpay'); }
+  if (k === 'att') {
+    const from = C.weekStart(c.today || ''), days = f.days || {}, n = { P: 0, H: 0, A: 0, L: 0, O: 0 };
+    for (const d in days) if (d >= from && days[d] && n[days[d][0]] != null) n[days[d][0]]++;
+    if (!(n.P + n.H + n.A + n.L + n.O)) return t('tk_att0');
+    return t('tk_att', { p: n.P + n.H, a: n.A, l: n.L, o: n.O });
+  }
+  if (k === 'ipp') { const v = lastOf(f.whole, 0), tg = f.ipp; if (v == null) return t('tk_speed0'); return t('tk_speed', { n: Math.round(v), t: Math.round(tg || 0) }); }
+  if (k === 'orders') { const v = lastOf(f.whole, 1); return v == null ? t('tk_orders0') : t('tk_orders', { n: num(v) }); }
+  if (k === 'win') return cheerStaff(c, l, kind);
+  if (k === 'stores' && f.store) return f.store;
+  if (k === 'help') return talkLine('help', l, kind);
+  return t('tk_no');
 }
 
 /* ---------- the owner: the stores and their days ---------- */
-// Yesterday's people of one day, with the packing speed each one was given.
+// The people of one day with the packing speed each one was given.
 function ipps(D, st, y) {
   const rec = D.days.find(x => x.storeId === st.id && x.date === y) || {}, out = [];
   for (const sh of Object.values(rec.shifts || {})) for (const [id, m] of Object.entries(sh.people || {})) {
-    const s = D.staff.find(p => p.id === id), v = C.ippOf(m, st, ''); if (s && v > 0) out.push({ name: s.name, ipp: Math.round(v), store: st.name });
+    const s = (D.staff || []).find(p => p.id === id), v = C.ippOf(m, st, ''); if (s && v > 0) out.push({ name: s.name, ipp: Math.round(v), store: st.name });
   }
   return out;
 }
+// Who was marked present and absent in the stores of one day.
+function attDay(D, sts, y) {
+  let p = 0, a = 0, seen = false;
+  for (const st of sts) { const d = (D.days || []).find(x => x.storeId === st.id && x.date === y); if (!d || !d.att) continue; for (const id in d.att) { const m = C.attMark(D, d, id); if (!m) continue; seen = true; if (m === 'P' || m === 'H') p++; else if (m === 'A') a++; } }
+  return seen ? { p, a } : null;
+}
+const dayOrders = (D, sts, from, to) => sts.map(st => C.storeDays(D, st.id, from, to).filter(d => d.orders != null)).flat();
 export function answerOwner(c, q, l) {
-  const t = (k, v) => tr(l, k, v), y = C.addDays(c.today, -1), k = pick(q), sts = c.stores || [];
-  if (k === 'how') return t('vy_how');
-  if (k === 'who') return t('vy_who', { p: tr(l, c.kind === 'boy' ? 'boy' : 'girl') });
-  if (k === 'thanks') return t('vy_thanks');
-  if (k === 'hello') return t('vy_yes');
-  if (k === 'ipp') {
-    const all = sts.flatMap(st => ipps(c.D, st, y)).sort((a, b) => b.ipp - a.ipp);
-    return all.length ? t('vy_ipp', { n: all[0].ipp, name: all[0].name, s: all[0].store }) : t('vy_ipp0');
+  const t = (k, v) => tr(l, k, v), qn = norm(q), k = pick(qn), kind = c.kind === 'boy' ? 'boy' : 'girl', y = C.addDays(c.today, -1), sts = c.stores || [], D = c.D || { days: [], staff: [] }, staffOf = new Map((D.staff || []).map(s => [s.id, s]));
+  const talk = talkBack(qn, l, kind); if (talk) return talk;
+  if (k === 'joke') return talkLine('joke', l, kind);
+  if (k === 'help') return t('tk_ohelp');
+  if (k === 'motivate') { const rows = dayOrders(D, sts, y, y), n = rows.reduce((a, x) => a + (x.orders || 0), 0); if (!rows.length) return tipLine('fresh', l); return n ? tipLine('win', l) : tipLine('climb', l); }
+  if (k === 'advice') { const n = c.open ? c.open() : 0; return n ? t('vy_fix', { n }) : t('vy_fix0'); }
+  if (k === 'ipp' || k === 'low') {
+    const all = sts.flatMap(st => ipps(D, st, y)).sort((a, b) => b.ipp - a.ipp);
+    if (!all.length) return t('vy_ipp0');
+    if (k === 'low' || /lowest|slowest|least|कम|ಕಡಿಮೆ|తక్కువ/.test(qn)) return t('tk_olow', { n: all[all.length - 1].ipp, name: all[all.length - 1].name, s: all[all.length - 1].store });
+    return t('vy_ipp', { n: all[0].ipp, name: all[0].name, s: all[0].store });
   }
+  if (k === 'week') { const rows = dayOrders(D, sts, C.weekStart(c.today), c.today); if (!rows.length) return t('vy_orders0'); return t('tk_oweek', { n: num(rows.reduce((a, x) => a + (x.orders || 0), 0)), k: sts.length }); }
   if (k === 'orders') {
-    const rows = sts.map(st => ({ st, d: C.storeDays(c.D, st.id, y, y)[0] })).filter(x => x.d && x.d.orders != null);
+    const rows = sts.map(st => ({ st, d: C.storeDays(D, st.id, y, y)[0] })).filter(x => x.d && x.d.orders != null);
     if (!rows.length) return t('vy_orders0');
     if (rows.length === 1) return t('vy_orders1', { s: rows[0].st.name, n: num(rows[0].d.orders) });
     return t('vy_orders', { n: num(rows.reduce((a, x) => a + x.d.orders, 0)), k: rows.length });
   }
+  if (k === 'beststore') { const rows = sts.map(st => ({ st, d: C.storeDays(D, st.id, y, y)[0] })).filter(x => x.d && x.d.orders != null).sort((a, b) => b.d.orders - a.d.orders); return rows.length ? t('tk_obest', { s: rows[0].st.name, n: num(rows[0].d.orders) }) : t('vy_orders0'); }
+  if (k === 'att') { const a = attDay(D, sts, y); return a ? t('tk_oatt', { p: a.p, a: a.a }) : t('tk_oatt0'); }
+  if (k === 'staff') { const n = (D.staff || []).filter(s => s.active !== false && sts.some(st => st.id === s.storeId)).length; return n ? t('tk_ostaff', { n }) : t('tk_ostaff', { n: 0 }); }
+  if (k === 'stores') return t('tk_ostores', { n: sts.length });
+  if (k === 'warn') { const n = (D.warnings || []).filter(w => !w.cleared && staffOf.has(w.staffId) && sts.some(st => st.id === (staffOf.get(w.staffId) || {}).storeId)).length; return n ? t('tk_owarn', { n }) : t('tk_owarn0'); }
   if (k === 'fix') { const n = c.open ? c.open() : 0; return n ? t('vy_fix', { n }) : t('vy_fix0'); }
-  return t('vy_no');
+  if (k === 'win') return tipLine('win', l);
+  return t('tk_ono');
 }
 
 /* ---------- the microphone ---------- */
@@ -114,48 +205,93 @@ export async function micOnOpen(ui) {
   return ok ? 'granted' : 'asked';
 }
 
-/* ---------- listening ---------- */
-let rec = null, busy = false;
-export const listening = () => busy;
-export function stopTalk() { if (rec) { try { rec.abort(); } catch {} } rec = null; busy = false; }
-
-// The phone's own voice. The pitch is a little high for Chinni and low for Rocky.
+/* ---------- the phone's own voice ---------- */
+let voices = [];
+const loadVoices = () => { try { voices = (synth && synth.getVoices()) || []; } catch { voices = []; } };
+if (synth) { loadVoices(); try { synth.addEventListener('voiceschanged', loadVoices); } catch {} }
+const FEMALE = /female|woman|girl|heera|swara|kalpana|ishita|samantha|veena|madhuri|ananya|priya|pooja|roopa/i, MALE = /(^|[^e])male\b|\bman\b|rishi|aditya|tarun|arjun|ravi\b|prabhat/i;
+// A voice of the language, of the same sex as the character when the phone names one.
+function voiceFor(l, kind) {
+  const want = (LOCALE[l] || 'en-IN').toLowerCase(), all = voices.length ? voices : (loadVoices(), voices);
+  const same = all.filter(v => (v.lang || '').toLowerCase().replace('_', '-') === want);
+  const near = same.length ? same : all.filter(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith(want.slice(0, 2)));
+  const list = near.length ? near : all; if (!list.length) return null;
+  const f = list.find(v => FEMALE.test(v.name || '')), m = list.find(v => MALE.test(v.name || '') && !FEMALE.test(v.name || ''));
+  return (kind === 'boy' ? m || f : f || m) || list[0];
+}
+let speakT = 0;
+// Says the text in the phone's voice. The pitch is a little high for Chinni and low for Rocky.
 export function sayAloud(text, l = 0, kind = 'girl') {
   if (!synth || !text) return false;
   try {
-    synth.cancel(); const u = new SpeechSynthesisUtterance(text), want = (LOCALE[l] || 'en-IN').toLowerCase(), V = synth.getVoices() || [];
-    u.lang = want; u.rate = 0.98; u.pitch = kind === 'boy' ? 0.85 : 1.3; u.volume = 1;
-    const v = V.find(x => (x.lang || '').toLowerCase() === want) || V.find(x => (x.lang || '').toLowerCase().startsWith(want.slice(0, 2))); if (v) u.voice = v;
-    synth.speak(u); return true;
+    if (synth.speaking || synth.pending) synth.cancel();
+    const u = new SpeechSynthesisUtterance(String(text)), v = voiceFor(l, kind);
+    u.lang = LOCALE[l] || 'en-IN'; u.rate = 1.05; u.pitch = kind === 'boy' ? 0.8 : 1.25; u.volume = 1;
+    if (v) u.voice = v;
+    // Right after a cancel some phones drop what is said next: it goes a moment later, and after a resume.
+    clearTimeout(speakT); speakT = setTimeout(() => { try { if (synth.paused) synth.resume(); synth.speak(u); } catch {} }, 60);
+    return true;
   } catch { return false; }
 }
-export const hushVoice = () => { try { synth && synth.cancel(); } catch {} };
+export const hushVoice = () => { clearTimeout(speakT); try { synth && synth.cancel(); } catch {} };
 
-// o: { l, kind, answer: (text, l) => words, ui: { say(text, ms), emote(name), act(name) } }
-export async function talk(o) {
-  if (busy) return true;
-  if (!SR) { o.ui.say(tr(o.l, 'vy_nomic'), 5600); return true; }
-  busy = true;
-  // The phone's own question, here at the tap as well: a microphone that is not allowed yet is asked for now, and the character
-  // starts listening the moment it is given. (Without this the recogniser starts, hears nothing, and no question is ever shown.)
-  try {
-    if ((await micState()) !== 'granted') {
-      const r = await askMic();
-      if (r !== 'granted') { busy = false; o.ui.say(tr(o.l, r === 'denied' ? 'vy_blocked' : 'vy_denied'), 6200); return true; }
-    }
-  } catch {}
-  let r;
-  try { r = new SR(); } catch { busy = false; o.ui.say(tr(o.l, 'vy_nomic'), 5600); return true; }
-  rec = r; let got = '', done = false;
-  r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-  if (o.ui.quiet) o.ui.quiet(); o.ui.emote('question'); o.ui.say(tr(o.l, 'vy_listen'), 8000);
-  const finish = (msg, emo, l) => { if (done) return; done = true; busy = false; rec = null; if (msg) { o.ui.emote(emo || 'laugh'); o.ui.say(msg, Math.max(4200, msg.length * 70)); sayAloud(msg, l == null ? o.l : l, o.kind); } };
-  r.onresult = e => {
-    let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; got = t.trim();
-    if (e.results[e.results.length - 1].isFinal && got) { try { r.stop(); } catch {} const l = langOf(got) >= 0 ? langOf(got) : o.l; const a = o.answer(got, l); o.ui.act && o.ui.act('point'); finish(a, 'laugh', l); }
+/* ---------- listening ---------- */
+let rec = null, busy = false, run = 0;
+export const listening = () => busy;
+export function stopTalk() { run++; if (rec) { try { rec.abort(); } catch {} } rec = null; busy = false; }
+
+// o: { l, kind, answer: (text, l) => words, ui: { say(text, ms), emote(name), quiet(), act(name), voice(text, l) } }
+// ui.voice says the words in the character's own recorded voice and gives back whether it had a recording (a promise).
+export function talk(o) {
+  const ui = o.ui || {};
+  if (!SR) { ui.say && ui.say(tr(o.l, 'vy_nomic'), 5600); return Promise.resolve(true); }
+  // A tap while it listens starts a fresh question: the old one is let go, so a second question is never lost.
+  if (busy) stopTalk();
+  const my = ++run; busy = true;
+  if (ui.quiet) ui.quiet(); if (ui.emote) ui.emote('question'); ui.say && ui.say(tr(o.l, 'vy_listen'), 8000);
+
+  let got = '', done = false, quietT = 0, watchT = 0, askT = 0;
+  const finish = (msg, emo, l) => {
+    if (done) return; done = true; clearTimeout(quietT); clearTimeout(watchT); clearTimeout(askT);
+    if (my === run) { busy = false; rec = null; }
+    if (!msg) return;
+    const lg = l == null ? o.l : l, ms = Math.max(4200, msg.length * 70);
+    if (ui.emote) ui.emote(emo || 'laugh'); if (ui.act) ui.act('point'); ui.say && ui.say(msg, ms);
+    const own = ui.voice ? Promise.resolve(ui.voice(msg, lg)).catch(() => false) : Promise.resolve(false);
+    own.then(ok => { if (!ok) sayAloud(msg, lg, o.kind); });
   };
-  r.onerror = e => { const c = e && e.error; finish(tr(o.l, c === 'not-allowed' || c === 'service-not-allowed' ? 'vy_denied' : c === 'network' ? 'vy_net' : 'vy_none'), 'oh'); };
-  r.onend = () => { if (!done) { if (got) { const l = langOf(got) >= 0 ? langOf(got) : o.l; finish(o.answer(got, l), 'laugh', l); } else finish(tr(o.l, 'vy_none'), 'oh'); } };
-  try { r.start(); } catch { busy = false; rec = null; o.ui.say(tr(o.l, 'vy_nomic'), 5600); return true; }
-  return true;
+  const answer = () => { const l = langOf(got) >= 0 ? langOf(got) : o.l; finish(o.answer(got, l), 'laugh', l); };
+
+  // Starts the phone's recogniser once. allowAsk: when the microphone is not allowed yet, ask for it and start again.
+  const begin = allowAsk => {
+    if (done || my !== run) return;
+    let r; try { r = new SR(); } catch { finish(tr(o.l, 'vy_nomic'), 'oh'); return; }
+    rec = r; r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    r.onresult = e => {
+      if (done || my !== run) return;
+      let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; got = t.trim(); if (!got) return;
+      const last = e.results[e.results.length - 1];
+      // The phone marks a sentence finished only after a pause. The words are already there: when no new word comes for a
+      // moment, it is the end of the question, and the answer starts at once instead of waiting.
+      if (last.isFinal) { clearTimeout(quietT); try { r.stop(); } catch {} answer(); return; }
+      clearTimeout(quietT); quietT = setTimeout(() => { if (done || my !== run) return; try { r.stop(); } catch {} answer(); }, 650);
+    };
+    r.onerror = e => {
+      if (done || my !== run) return;
+      const c = e && e.error;
+      if ((c === 'not-allowed' || c === 'service-not-allowed') && allowAsk) {
+        // Not allowed yet: ask the phone now and listen again the moment it is given.
+        askMic().then(st => { if (done || my !== run) return; if (st === 'granted') { got = ''; begin(false); } else finish(tr(o.l, st === 'denied' ? 'vy_blocked' : 'vy_denied'), 'oh'); });
+        return;
+      }
+      if (c === 'aborted' && my !== run) return;
+      finish(tr(o.l, c === 'network' ? 'vy_net' : c === 'no-speech' || c === 'aborted' ? 'vy_none' : 'vy_denied'), 'oh');
+    };
+    r.onend = () => { if (done || my !== run) return; clearTimeout(quietT); if (got) answer(); else finish(tr(o.l, 'vy_none'), 'oh'); };
+    try { r.start(); } catch { finish(tr(o.l, 'vy_nomic'), 'oh'); return; }
+    // Nothing heard at all (a phone whose recogniser goes quiet without an error): it does not hang listening for ever.
+    clearTimeout(watchT); watchT = setTimeout(() => { if (done || my !== run || got) return; try { r.stop(); } catch {} finish(tr(o.l, 'vy_none'), 'oh'); }, 9000);
+  };
+  begin(true);
+  return Promise.resolve(true);
 }

@@ -551,7 +551,7 @@ export function drawMe(force) {
   if (force) scrollTo(0, y); fillProof(root, me.proof); if (S.view === 'report') showDay(root.querySelector('#m-days')); if (S.view === 'ticket') { paintChat(); openChat(); }
 }
 // A tap on the character makes it listen and answer aloud from this person's own record (palvoice.js).
-setTalk(() => { const f = me.feed; if (!f) return false; const w = (f.week || [])[0] || {}, kind = palOf(me.sex) || 'girl'; return talkVoice({ l: S.lang, kind, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet() }, answer: (q, l) => answerStaff({ feed: f, name: firstName(), group: grp(w.group || [f.team]), today: today(), kind }, q, l) }); });
+setTalk(() => { const f = me.feed; if (!f) return false; const w = (f.week || [])[0] || {}, kind = palOf(me.sex) || 'girl'; return talkVoice({ l: S.lang, kind, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), voice: (text, l) => friend.voice(text, l) }, answer: (q, l) => answerStaff({ feed: f, name: firstName(), group: grp(w.group || [f.team]), today: today(), kind }, q, l) }); });
 /* ---------- one help conversation ---------- */
 const hang = () => { if (H.live) { H.live.stop(); H.live = null; } H.chats = null; H.on = ''; };
 function openChat() { const x = tickets().find(q => q.id === H.id), c = root.querySelector('#chat'); if (!x || !me.desk) return; grow(c); if (H.on !== x.id) { hang(); H.on = x.id; H.live = me.desk.thread(x.id, L => { if (H.on !== x.id) return; H.chats = L || []; paintChat(); }); } photos(root.querySelector('#chx'), me.proof, { area: 'help', ticket: x.id }); if (unread(x, 's') && !document.hidden) me.desk.seen(x.id); }
