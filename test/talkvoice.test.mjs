@@ -37,7 +37,7 @@ const staff = (q, l = 0, kind = 'girl') => staffAns(q, l, kind).t;
 const one = (q, l = 0) => staff(q, l);
 const has = (q, w) => { const a = one(q); return [q, typeof a === 'string' && a.includes(w), a]; };
 
-ok('a greeting is a line the character has recorded', Object.values(TIPS).flat().some(x => x.slice(1).includes(one('hello'))), true);
+{ const g = one('hello'); ok('a greeting is a line the character has recorded', Object.values(TIPS).flat().some(x => x.slice(1).includes(g)), true); }
 ok('who are you says the name of the character', [/Chinni/.test(staff('who are you', 0, 'girl')), /Rocky/.test(staff('who are you', 0, 'boy'))], [true, true]);
 ok('how are you, thanks and a joke', [/fine/i.test(one('how are you')), /Anytime/.test(one('thank you')), TALK.both.joke.map(x => x[1]).includes(one('tell me a joke'))], [true, true, true]);
 ok('a joke is not the same one twice in a row', new Set([0, 1, 2, 3, 4, 5, 6].map(() => one('joke'))).size > 1, true);
@@ -84,7 +84,7 @@ const D = { stores: [{ id: 's1', name: 'BTM Store' }, { id: 's2', name: 'Jayanag
 const stores = [{ id: 's1', name: 'BTM Store' }, { id: 's2', name: 'Jayanagar Store' }];
 const ownerAns = (q, l = 0) => answerOwner({ D, stores, today: '2026-12-30', open: () => 2, kind: 'girl' }, q, l);
 const owner = (q, l = 0) => ownerAns(q, l).t;
-ok('the owner is greeted and thanked in the same voice', Object.values(TIPS).flat().some(x => x.slice(1).includes(owner('hello'))) && /Anytime/.test(owner('thanks')), true);
+{ const g = owner('hello'); ok('the owner is greeted and thanked in the same voice', Object.values(TIPS).flat().some(x => x.slice(1).includes(g)) && /Anytime/.test(owner('thanks')), true); }
 ok('how many stores and how many people', [/You have 2 stores/.test(owner('how many stores')), /2 people/.test(owner('how many staff'))], [true, true]);
 ok('warnings of the owner stores', /warning is open in your stores/.test(owner('any warnings')), true);
 ok('what needs the owner today', /2 things need you/.test(owner('what to fix')), true);

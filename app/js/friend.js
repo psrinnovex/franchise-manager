@@ -95,7 +95,7 @@ function mate(big) {
     // Says lines one after the other: [movement, words, second line]. Gives back nothing; `done` is called after the last one.
     tell(L, aloud, done) { const id = ++talking; L = [...L]; up(); const one = () => { if (id !== talking || !e || !pal) return; const y = L.shift(); if (!y) return done && done(); const [m, w, sub] = y, ms = Math.max(3400, w.length * 85); if (aloud) act(m, 0.32); else pal.do(m); say(w, { sub, ms: ms + 900 }); const t0 = performance.now(), then = () => setTimeout(one, Math.max(350, (L.length ? 1500 : ms) - (performance.now() - t0))); if (aloud) speak(w, { l: c.l, kind: c.kind, pal, done: then }); else setTimeout(one, ms); }; one(); },
     // Something happened in the app. `quietly` moves without words.
-    react(what, quietly) { if (!pal || !e || !c.kind || off || celebrating() || !DOES[what]) return; up(); halt(); next(4000); talking++; $('.pls').hidden = true; act(DOES[what](c.kind)); const w = TIPS[what] && !SAY[what] ? TIPS[what][0][c.l + 1] : SAY[what] && fw(c.l, SAY[what](c.kind)); if (w && !quietly) { remember(w); hushVoice(); say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
+    react(what, quietly) { if (!pal || !e || !c.kind || off || celebrating() || !DOES[what]) return; up(); halt(); next(4000); talking++; $('.pls').hidden = true; act(DOES[what](c.kind)); const w = TIPS[what] && !SAY[what] ? (pickOne(what, c.l) || [])[1] : SAY[what] && fw(c.l, SAY[what](c.kind)); if (w && !quietly) { remember(w); hushVoice(); say(w); speak(w, { l: c.l, kind: c.kind, pal }); } },
     // A screen where people read and write: they walk out of the picture when they have said their line.
     leave() { if (!e || !pal || big) return; halt(); clearTimeout(step); $('.pls').hidden = true; off = true; const gone = () => { if (off && e) stop(); }; if (still()) return gone(); go(innerWidth + 40, 190, gone); },
     stop, emote: name => emote(name), bubble(text, ms = 5000) { if (!e || !pal) return; up(); say(text, { ms }); },
@@ -116,7 +116,9 @@ const busy = () => celebrating() || document.hidden || !!document.querySelector(
 // The strongest line the first time, then the others, and after them something funny.
 // The lines said lately: a line that was just said is not said again while its key has another one, so moving between the screens
 // does not bring the same words twice.
-const recent = [], remember = w => { if (!w) return; recent.push(w); if (recent.length > 16) recent.shift(); };
+const recent = [], remember = w => { if (!w) return; recent.push(w); if (recent.length > 40) recent.shift(); };
+// A line of a key that was not said lately, picked at random: what they say when a button is tapped.
+const pickOne = (k, l) => { const V = TIPS[k]; if (!V || !V.length) return null; const s = Math.floor(Math.random() * V.length); for (let i = 0; i < V.length; i++) { const x = V[(s + i) % V.length], w = x[l + 1] || x[1]; if (!recent.includes(w)) { remember(w); return [x[0], w]; } } const x = V[s], w = x[l + 1] || x[1]; remember(w); return [x[0], w]; };
 const pick = (o, n) => { const L = [...o.tips.filter(k => TIPS[k]), o.fun], k = L[n % L.length], V = TIPS[k]; if (!V) return null; const start = (used[k] = (used[k] ?? (k === o.fun ? Math.floor(Math.random() * V.length) - 1 : -1)) + 1); let j = -1; for (let i = 0; i < V.length; i++) { const x = (start + i) % V.length, w = V[x][o.l + 1] || V[x][1]; if (!recent.includes(w)) { j = x; break; } } if (j < 0) j = start % V.length; used[k] = j; const w = V[j][o.l + 1] || V[j][1]; remember(w); return [V[j][0], w, k === L[0] ? o.sub : '']; };
 function speakUp() {
   const o = cur.o; if (!o || cur.told) return; if (busy() || speaking()) { timer = setTimeout(speakUp, 700); return; } cur.told = true; const m = act(), n = seen.get(o.view) || 0, now = Date.now(); seen.set(o.view, n + 1); if (!m.there || !m.kind) return; let L;
