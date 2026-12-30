@@ -209,7 +209,7 @@ async function openGift(id) {
   // me.sexed: the answer of the service about who the person is, on its way. Without it the person is asked who celebrates with them.
   if (me.sexed && !palOf(me.sex)) await Promise.race([me.sexed, new Promise(r => setTimeout(r, 1800))]);
   const n = messages().find(x => x.id === id); if (!n || !n.fest || celebrating()) return; friend.stop();
-  celebrate({ n, l: S.lang, name: firstName(), sex: me.sex, opened: !!n.read, today: today(), by: n.by && n.by.side === 'm' ? n.by.name : '', alerts: me.preview ? null : me.alerts, onOpen: () => { if (!me.preview && !my('read', n.id)[0]) me.send('read', n.id, {}); }, onShut: () => { if (root && document.body.classList.contains('staff')) drawMe(true); } });
+  celebrate({ n, l: S.lang, name: firstName(), sex: me.sex, kind: palOf(me.sex) || 'girl', opened: !!n.read, today: today(), by: n.by && n.by.side === 'm' ? n.by.name : '', alerts: me.preview ? null : me.alerts, onOpen: () => { if (!me.preview && !my('read', n.id)[0]) me.send('read', n.id, {}); }, onShut: () => { if (root && document.body.classList.contains('staff')) drawMe(true); } });
 }
 // A gift that is still closed opens by itself every time the app is opened or comes back to the front, until the person opens it.
 // After that it comes by itself on 31 December, and once more in the new year.

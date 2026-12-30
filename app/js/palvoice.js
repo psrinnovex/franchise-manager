@@ -328,8 +328,7 @@ export function stopTalk(tell) {
   const o = s.o, ui = o.ui || {}, msg = talkLine('stop', o.l, o.kind);
   if (!msg) return;
   ui.say && ui.say(msg, 4600);
-  const own = ui.voice ? Promise.resolve(ui.voice(msg, o.l)).catch(() => false) : Promise.resolve(false);
-  own.then(ok => { if (!ok) sayAloud(msg, o.l, o.kind); });
+  if (ui.voice) Promise.resolve(ui.voice(msg, o.l)).catch(() => false);
 }
 
 // o: { l, kind, answer: (text, l) => words, ui: { say(text, ms), emote(name), quiet(), act(name), voice(text, l, done) } }
@@ -378,10 +377,12 @@ function listen(s) {
     s.rounds++;
     if (ui.emote) ui.emote(emo || 'laugh'); if (ui.act) ui.act('point'); ui.say && ui.say(text, ms);
     // When the voice is over, the next question can come. A phone that never says when its voice ended is timed instead.
+    // Only the recorded voice of the character: when a piece cannot be had, the answer stays in the bubble and nothing
+    // else is said — never the voice of the phone, so there is one voice only, the one of the screens.
     const over = new Promise(res => {
       let ended = false; const end = () => { if (!ended) { ended = true; res(); } };
       const own = ui.voice ? Promise.resolve(ui.voice(speak, lg, end)).catch(() => false) : Promise.resolve(false);
-      own.then(ok => { if (!ok && !sayAloud(text, lg, o.kind, end)) end(); });
+      own.then(ok => { if (!ok) end(); });
       setTimeout(end, 1200 + text.length * 110);
     });
     over.then(again);

@@ -84,8 +84,9 @@ const TITLE = new Set('shaik shaikh sheikh sk syed md mohd mohammed mohammad muh
 export async function recorded(text, l = 0, kind = 'girl') {
   if (!text || !clock()) return false;
   const P = parts(text, l, kind); if (!P.length) return false;
-  for (const p of P) if (!(await soon(first(p.urls), 1200))) return false;
-  return true;
+  // All the pieces at once, and a slow phone is given time: a piece that comes late is better than another voice.
+  const R = await Promise.all(P.map(p => soon(first(p.urls), 4000)));
+  return R.every(Boolean);
 }
 export function callName(full) {
   const all = String(full || '').trim().split(/\s+/), low1 = x => x.replace(/\./g, '').toLowerCase(), w = all.filter(x => low1(x).length > 1), own = w.filter(x => !TITLE.has(low1(x))), core = own.length ? own : w, before = w.length > 2 && !(w.length === 3 && FAMILY.has(low1(w[2])));
