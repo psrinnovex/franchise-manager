@@ -37,7 +37,7 @@ public class Main extends Activity {
     static final String HOST = "pshr-franchise-manager.netlify.app", TAG = "FranchiseManager", CHROME = "com.android.chrome";
     static final String TABS = "android.support.customtabs.action.CustomTabsService", FULL = "androidx.browser.trusted.category.TrustedWebActivities";
     static final String SERVICE = "android.support.customtabs.ICustomTabsService", CALLBACK = "android.support.customtabs.ICustomTabsCallback";
-    static final int WARMUP = IBinder.FIRST_CALL_TRANSACTION + 1, NEW_SESSION = IBinder.FIRST_CALL_TRANSACTION + 2;
+    static final int WARMUP = IBinder.FIRST_CALL_TRANSACTION + 1, NEW_SESSION = IBinder.FIRST_CALL_TRANSACTION + 2, ASK_REMOVE = 4;
 
     private final Handler timer = new Handler();
     private final Quiet session = new Quiet();
@@ -61,12 +61,41 @@ public class Main extends Activity {
         if (moveToOwnTask()) { finish(); return; }
         Uri u = getIntent().getData();
         page = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()) ? u : Uri.parse("https://" + HOST + getString(R.string.start) + "?v=2");   // tells the site that this app can show alerts
-        askMic();
         showLogo();
+        if (askRemoveOld()) return;   // the phone asks about Chrome's own copy first; onActivityResult opens the app
+        start();
+    }
+
+    /** Opens the site in the phone's Chrome, the first time the app is opened. */
+    private void start() {
+        if (opened) return;
+        askMic();
         String browser = pickFullScreen();
         if (browser == null) { openPlain(); return; }
         connect(browser);
     }
+
+    /** Chrome's own "Install app" of this site (a WebAPK), if the phone still has one. It can never use the microphone. */
+    private String oldWebApk() {
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse("https://" + HOST + getString(R.string.start))).addCategory(Intent.CATEGORY_BROWSABLE);
+            for (ResolveInfo r : getPackageManager().queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY))
+                if (r.activityInfo != null && r.activityInfo.packageName.startsWith("org.chromium.webapk.")) return r.activityInfo.packageName;
+        } catch (RuntimeException e) { Log.w(TAG, "webapk", e); }
+        return null;
+    }
+
+    /** Once: the phone's own question about removing that copy. Asked once, then this app opens as usual. */
+    private boolean askRemoveOld() {
+        if (getPreferences(MODE_PRIVATE).getBoolean("asked-remove", false)) return false;
+        final String old = oldWebApk();
+        if (old == null) return false;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("asked-remove", true).apply();
+        try { startActivityForResult(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + old)), ASK_REMOVE); return true; }
+        catch (RuntimeException e) { Log.w(TAG, "remove", e); return false; }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) { super.onActivityResult(req, res, data); if (req == ASK_REMOVE) start(); }
 
     /** The phone's own question about the microphone, once, as soon as the app opens: the character listens to what the person says.
      *  Without RECORD_AUDIO in this app's manifest Chrome may not hand the microphone to the page. */
