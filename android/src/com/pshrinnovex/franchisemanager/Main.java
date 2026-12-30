@@ -108,10 +108,13 @@ public class Main extends Activity {
 
     /** Once: the phone's own questions about removing the copies that are left. Asked once, then this app opens as usual. */
     private boolean askRemoveOld() {
-        if (getPreferences(MODE_PRIVATE).getBoolean("asked-remove", false)) return false;
         removing.clear(); removing.addAll(oldOnes());
         if (removing.isEmpty()) return false;
-        getPreferences(MODE_PRIVATE).edit().putBoolean("asked-remove", true).apply();
+        // Once a day while a copy is still there. 3.2 asked once for the WebAPK alone and marked it done for good, so 3.3 never asked about the old app.
+        java.util.Collections.sort(removing);
+        String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date()), sig = day + " " + android.text.TextUtils.join(",", removing);
+        if (sig.equals(getPreferences(MODE_PRIVATE).getString("remove-asked", ""))) return false;
+        getPreferences(MODE_PRIVATE).edit().putString("remove-asked", sig).apply();
         askNextOld(); return true;
     }
 
