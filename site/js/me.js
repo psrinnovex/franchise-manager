@@ -552,7 +552,7 @@ export function drawMe(force) {
 }
 // A tap on the character makes it listen and answer aloud from this person's own record (palvoice.js).
 // The context of the voice chat at this moment: the person's own record, the language and the character on screen.
-const voiceCtx = () => { const f = me.feed; if (!f || friend.away) return null; const w = (f.week || [])[0] || {}, kind = palOf(me.sex) || 'girl'; return { l: S.lang, kind, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), voice: (text, l) => friend.voice(text, l) }, answer: (q, l) => answerStaff({ feed: f, name: firstName(), group: grp(w.group || [f.team]), today: today(), kind }, q, l) }; };
+const voiceCtx = () => { const f = me.feed; if (!f || friend.away) return null; const w = (f.week || [])[0] || {}, kind = palOf(me.sex) || 'girl'; return { l: S.lang, kind, ui: { say: (text, ms) => friend.bubble(text, ms), emote: n => friend.emote(n), quiet: () => friend.quiet(), listen: on => friend.listen(on), voice: (text, l) => friend.voice(text, l) }, answer: (q, l) => answerStaff({ feed: f, name: firstName(), group: grp(w.group || [f.team]), today: today(), kind }, q, l) }; };
 setTalk(() => { const o = voiceCtx(); return o ? talkVoice(o) : false; });
 // No tap needed: the character listens by itself while the app is open, and answers what it hears.
 autoTalk(voiceCtx);

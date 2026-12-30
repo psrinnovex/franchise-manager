@@ -293,7 +293,10 @@ export const hushVoice = () => { clearTimeout(speakT); try { synth && synth.canc
 /* ---------- listening ---------- */
 // A tap starts a conversation: it listens, answers aloud, and listens again by itself for the next question, as people
 // talk. A second tap, a change of screen, the app going to the background, or two silences in a row end it.
-let rec = null, busy = false, run = 0, session = null;
+// The recogniser the app keeps. A phone (Chrome on Android) beeps every time one is started, so one is started and
+// left running while the character listens, and kept from one screen to the next; it is started again only when the
+// phone ends it by itself or the language changes.
+let mic = { r: null, on: false, len: 0, lang: '' }, busy = false, run = 0, session = null;
 const MAX_ROUNDS = 12;
 export const listening = () => busy;
 export const inTalk = () => !!session;
@@ -318,10 +321,15 @@ function tryAuto() {
   const s = (session = { o, rounds: 0, misses: 0, on: true, auto: true, next: 0 });
   listen(s);
 }
-// Ends the conversation. `tell` says goodbye in the character's own voice (a second tap does).
-export function stopTalk(tell) {
+// The microphone is let go of and the character stops listening (its hand comes down from the ear).
+function drop(s) { if (mic.r) { try { mic.r.abort(); } catch {} mic.on = false; } if (s && s.o && s.o.ui && s.o.ui.listen) s.o.ui.listen(false); }
+// Ends the conversation. `tell` says goodbye in the character's own voice (a second tap does). `keep`: the recogniser
+// is left running for the next screen, when the listening by itself goes on (starting it again is a beep).
+export function stopTalk(tell, keep) {
   const s = session; session = null; run++;
-  if (rec) { try { rec.abort(); } catch {} } rec = null; busy = false;
+  if (!(keep && auto && !autoOff) && mic.r) { try { mic.r.abort(); } catch {} mic.on = false; }
+  busy = false;
+  if (s && s.o && s.o.ui && s.o.ui.listen) s.o.ui.listen(false);
   // With the listening by itself on, a tap stops it until the next tap; otherwise it is picked up again.
   if (!tell && auto && !autoOff) kick(900);
   if (!tell || !s) return;
@@ -345,12 +353,16 @@ export function talk(o) {
 }
 
 // One question: listen, answer aloud, and when the voice is over, listen again.
+// One recogniser for the whole conversation. A phone (Chrome on Android) beeps every time one is started, so it is
+// started once and left running while the conversation goes on; it is started again only when the phone ends it
+// itself. While the character speaks its own microphone is not read, so it never answers its own voice.
 function listen(s) {
   const o = s.o, ui = o.ui || {}, alive = () => session === s;
   if (!alive() || !s.on) return;
   let got = '', alts = [], done = false, quietT = 0, watchT = 0;
   busy = true;
   if (ui.quiet) ui.quiet();
+  if (ui.listen) ui.listen(true);
   if (!s.auto || s.rounds === 0) { if (ui.emote) ui.emote('question'); ui.say && ui.say(tr(o.l, 'vy_listen'), 8000); }
 
   // The answer is over: listen again for the next question, or stop when the person has gone quiet twice.
@@ -358,7 +370,7 @@ function listen(s) {
     if (!alive()) return;
     if (s.auto) {
       // Listening by itself never gives up: the context of the screen is taken again and the microphone is opened again.
-      s.next = setTimeout(() => { if (!alive()) return; const o = auto && !autoOff ? auto() : null; if (o) { s.o = o; listen(s); } else { session = null; kick(1200); } }, 420);
+      s.next = setTimeout(() => { if (!alive()) return; const o = auto && !autoOff ? auto() : null; if (o) { s.o = o; listen(s); } else { drop(s); session = null; kick(1200); } }, 420);
       return;
     }
     if (!s.on) return;
@@ -368,13 +380,14 @@ function listen(s) {
   // a: the answer, {t: the words in the bubble, s: the words said aloud (recorded pieces)} or just the words.
   const finish = (a, emo, l, heard) => {
     if (done) return; done = true; clearTimeout(quietT); clearTimeout(watchT);
-    busy = false; rec = null;
+    busy = false;
     if (heard) s.misses = 0; else s.misses++;
     if (!a) { again(); return; }
     if (!alive()) return;
     const text = typeof a === 'string' ? a : a.t, speak = typeof a === 'string' ? a : (a.s || a.t);
     const lg = l == null ? o.l : l, ms = Math.max(4200, text.length * 70);
     s.rounds++;
+    if (ui.listen) ui.listen(false);
     if (ui.emote) ui.emote(emo || 'laugh'); if (ui.act) ui.act('point'); ui.say && ui.say(text, ms);
     // When the voice is over, the next question can come. A phone that never says when its voice ended is timed instead.
     // Only the recorded voice of the character: when a piece cannot be had, the answer stays in the bubble and nothing
@@ -394,32 +407,42 @@ function listen(s) {
     const q = best[0] || got, conf = best[3], l = langOf(q) >= 0 ? langOf(q) : o.l;
     // Noise heard as a word or two of the app with little confidence is not a question: it is left alone.
     if (s.auto && (!strong(q) || (best[1] < 6 && conf < 0.45))) {   // not a question it knows: nothing is said, it just listens again
-      done = true; busy = false; rec = null; clearTimeout(watchT); clearTimeout(quietT);
+      done = true; busy = false; clearTimeout(watchT); clearTimeout(quietT);
       s.next = setTimeout(() => { if (alive()) listen(s); }, 200);
       return;
     }
     finish(o.answer(q, l), 'laugh', l, true);
   };
 
-  // Starts the phone's recogniser once. allowAsk: when the microphone is not allowed yet, ask for it and start again.
+  // Starts the phone's recogniser once: the same one listens for the whole conversation, so it is not started again
+  // after every question (every start is a beep on an Android phone).
   const begin = allowAsk => {
     if (done || !alive()) return;
-    let r; try { r = new SR(); } catch { s.on = false; finish(tr(o.l, 'vy_nomic'), 'oh', null, false); return; }
-    rec = r; r.lang = LOCALE[o.l] || 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 5;
+    const lang = LOCALE[o.l] || 'en-IN';
+    if (!mic.r || mic.lang !== lang) {
+      if (mic.r) { try { mic.r.abort(); } catch {} }
+      try { mic.r = new SR(); } catch { mic.r = null; s.on = false; finish(tr(o.l, 'vy_nomic'), 'oh', null, false); return; }
+      mic.r.lang = lang; mic.r.continuous = true; mic.r.interimResults = true; mic.r.maxAlternatives = 5; mic.on = false; mic.len = 0; mic.lang = lang;
+    }
+    const r = mic.r;
     r.onresult = e => {
+      mic.len = e.results.length;
       if (done || !alive()) return;
-      let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; got = t.trim(); if (!got) return;
-      const lastR = e.results[e.results.length - 1]; alts = []; for (let i = 0; lastR && i < lastR.length; i++) { const x = lastR[i] && lastR[i].transcript; if (x && x.trim()) alts.push({ text: x.trim(), conf: typeof lastR[i].confidence === 'number' ? lastR[i].confidence : 1 }); }
-      const last = e.results[e.results.length - 1];
+      const L = e.results, last = L[L.length - 1]; if (!last) return;
+      const i0 = Math.max(e.resultIndex, s.from); if (i0 >= L.length) return;   // heard before this question (or while it spoke): not the question
+      let t = ''; for (let i = i0; i < L.length; i++) t += L[i][0].transcript; got = t.trim(); if (!got) return; s.still = 0;
+      alts = []; for (let i = 0; i < last.length; i++) { const x = last[i] && last[i].transcript; if (x && x.trim()) alts.push({ text: x.trim(), conf: typeof last[i].confidence === 'number' ? last[i].confidence : 1 }); }
       // The phone marks a sentence finished only after a pause. The words are already there: when no new word comes for a
       // moment, it is the end of the question, and the answer starts at once instead of waiting.
-      if (last.isFinal) { clearTimeout(quietT); try { r.stop(); } catch {} answer(); return; }
-      clearTimeout(quietT); quietT = setTimeout(() => { if (done || !alive()) return; try { r.stop(); } catch {} answer(); }, 650);
+      clearTimeout(quietT);
+      if (last.isFinal) { answer(); return; }
+      quietT = setTimeout(() => { if (done || !alive()) return; answer(); }, 650);
     };
     r.onerror = e => {
+      mic.on = false;
       if (done || !alive()) return;
       const c = e && e.error;
-      if (s.auto && (c === 'no-speech' || c === 'aborted')) { done = true; busy = false; rec = null; clearTimeout(quietT); clearTimeout(watchT); s.next = setTimeout(() => { if (alive()) listen(s); }, 300); return; }
+      if (s.auto && (c === 'no-speech' || c === 'aborted')) { done = true; busy = false; clearTimeout(quietT); clearTimeout(watchT); s.next = setTimeout(() => { if (alive()) listen(s); }, 300); return; }
       if ((c === 'not-allowed' || c === 'service-not-allowed') && allowAsk) {
         // Not allowed yet: ask the phone now and listen again the moment it is given.
         askMic().then(st => { if (done || !alive()) return; if (st === 'granted') { got = ''; begin(false); } else { s.on = false; finish(tr(o.l, st === 'denied' ? 'vy_blocked' : 'vy_denied'), 'oh', null, false); } });
@@ -430,14 +453,17 @@ function listen(s) {
       s.on = false; finish(tr(o.l, c === 'network' ? 'vy_net' : 'vy_denied'), 'oh', null, false);
     };
     r.onend = () => {
-      if (done || !alive()) return; clearTimeout(quietT);
+      mic.on = false;
+      if (!alive() || done) return; clearTimeout(quietT);
       if (got) answer();
-      else if (s.auto) { done = true; busy = false; rec = null; clearTimeout(watchT); s.next = setTimeout(() => { if (alive()) listen(s); }, 300); }
+      else if (s.auto) { done = true; busy = false; clearTimeout(watchT); s.next = setTimeout(() => { if (alive()) listen(s); }, 300); }
       else finish(tr(o.l, 'vy_none'), 'oh', null, false);
     };
-    try { r.start(); } catch { s.on = false; finish(tr(o.l, 'vy_nomic'), 'oh', null, false); return; }
+    // Still listening: no new start, so no beep. A recogniser that was started again begins its results at zero.
+    if (!mic.on) { try { r.start(); mic.on = true; mic.len = 0; } catch { s.on = false; finish(tr(o.l, 'vy_nomic'), 'oh', null, false); return; } }
+    s.from = mic.len;
     // Nothing heard at all (a phone whose recogniser goes quiet without an error): it does not hang listening for ever.
-    clearTimeout(watchT); watchT = setTimeout(() => { if (done || !alive() || got) return; try { r.stop(); } catch {} if (s.auto) { done = true; busy = false; rec = null; s.next = setTimeout(() => { if (alive()) listen(s); }, 300); } else finish(tr(o.l, 'vy_none'), 'oh', null, false); }, 9000);
+    clearTimeout(watchT); watchT = setTimeout(() => { if (done || !alive() || got) return; if (s.auto) { if (++s.still >= 2) { try { r.stop(); } catch {} mic.on = false; s.still = 0; } done = true; busy = false; s.next = setTimeout(() => { if (alive()) listen(s); }, 300); } else { try { r.stop(); } catch {} finish(tr(o.l, 'vy_none'), 'oh', null, false); } }, 9000);
   };
   begin(true);
 }

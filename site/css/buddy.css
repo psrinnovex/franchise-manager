@@ -378,3 +378,21 @@ html.lite .pal .body, html.lite .pal .tail, html.lite .pal .bop, html.lite .pal 
 .pal.talking .brow { translate: 0 calc(var(--nod, 0px) * -1.5); }
 .pal.talking .body { translate: 0 calc(var(--nod, 0px) * .35); }
 @media (prefers-reduced-motion: reduce) { .pal.talking .head, .pal.talking .brow, .pal.talking .body { translate: none; } }
+
+/* listening (palvoice.js, friend.js): the hand comes up to the ear, the head leans in and nods, the brows lift, and the
+   three lines beside the ear keep moving out; the eyes stay on the person and nothing else happens */
+.pal .earwave { display: none; }
+.pal.listen { --ra: -165deg; --rb: 60deg; }
+.pal.listen .arm.r .fore { animation: pal-eararm .9s ease-in-out infinite alternate; }
+.pal.listen .head { animation: pal-hear 1.8s ease-in-out infinite; }
+.pal.listen .brow { transform: translateY(-6px); }
+.pal.listen .earwave { display: block; }
+.pal.listen .earwave > g { opacity: .9; animation: pal-earwave 1.2s ease-out infinite; }
+.pal.listen .earwave > g:nth-child(2) { animation-delay: .2s; }
+.pal.listen .earwave > g:nth-child(3) { animation-delay: .4s; }
+.pal.listen .earwave path { fill: none; stroke-linecap: round; }
+.pal.listen .earwave path:first-child { stroke: #4a16a5; stroke-width: 8; }
+.pal.listen .earwave path:last-child { stroke: #fff; stroke-width: 4; }
+@keyframes pal-hear { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(-1deg) translateY(1px); } }
+@keyframes pal-eararm { from { transform: rotate(46deg); } to { transform: rotate(64deg); } }
+@keyframes pal-earwave { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
