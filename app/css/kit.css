@@ -481,3 +481,44 @@ textarea.read,select.read{border-color:#e6b400!important;box-shadow:0 0 0 2px rg
 .folds{display:grid;gap:10px;margin-top:22px}.folds+.folds,.folds+.lsec{margin-top:10px}.fin1>.cwrap,.fin1>.list{margin-top:10px}
 .rkd .rn{grid-column:2/-1}
 .look1 .mny .list button.row,.look1 .lsec .list button.row{align-items:center}.look1>.mny.sec{margin-top:18px;padding-top:0}
+
+/* ---------- the staff home screen: a brighter, warmer look ---------- */
+/* the page warms up under the hero, whose colour runs down into it */
+body.staff #me .v-home{background:linear-gradient(180deg,color-mix(in srgb,var(--field) 13%,var(--bg)) 0,var(--bg) 460px)}
+#me .v-home .mhero{border-radius:0 0 30px 30px;box-shadow:0 18px 36px -22px color-mix(in srgb,var(--c) 80%,transparent)}
+#me .v-home .mhero>p{display:inline-block;margin:14px 16px 0;padding:6px 15px;border-radius:999px;background:rgba(255,255,255,.17);font-size:16px;font-weight:600}
+/* the headings of the home screen: a short bar, then small caps */
+#me .v-home>section>h2{display:flex;align-items:center;gap:9px;font-size:16.5px;letter-spacing:.055em;text-transform:uppercase;color:var(--mut);margin-bottom:12px}
+#me .v-home>section>h2::before{content:"";flex:none;width:5px;height:19px;border-radius:3px;background:linear-gradient(var(--btn),var(--act))}
+/* yesterday's best three: a bar down the side, a glow for your own row */
+#me .v-home .mpod .mrow{position:relative;overflow:hidden;border-radius:16px;padding:11px 14px 11px 16px}
+#me .v-home .mpod .mrow::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+#me .v-home .mpod .mrow.me{box-shadow:0 10px 22px -14px #b58b00}
+#me .v-home .mpod .mrow.me::before{background:#3a2000;opacity:.35}
+#me .v-home .mpod .mpn{width:34px;height:34px;font-size:17px}
+#me .v-home .mpod .mpts{font-size:20px}
+/* the line that cheers them on: a quote mark and a soft glow */
+#me .v-home .mmotiv{position:relative;border-radius:18px;padding:14px 16px 14px 50px;box-shadow:0 14px 28px -20px #7a2bd0}
+#me .v-home .mmotiv::before{content:"\201C";position:absolute;left:14px;top:4px;font:700 54px/1 Georgia,serif;opacity:.42}
+/* the tiles: one tile fills the row; the others show an arrow */
+#me .v-home .mact:has(>:only-child){grid-template-columns:1fr}
+#me .v-home .mact button{position:relative;border-radius:18px;padding:16px 44px 16px 16px;background:linear-gradient(150deg,var(--bg),color-mix(in srgb,var(--btn) 9%,var(--bg)))}
+#me .v-home .mact button::after{content:"\203A";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:26px;line-height:1;font-weight:700;color:var(--btn)}
+#me .v-home .mact img{height:54px}
+/* the things waiting: a yellow bar on the left */
+#me .v-home .mdo{position:relative;overflow:hidden;border-radius:16px;padding-left:18px}
+#me .v-home .mdo::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--act)}
+#me .v-home .mdo svg{color:var(--btn)}
+/* the money card and the shift card */
+#me .v-home .mmoney{border-radius:20px;background:linear-gradient(115deg,var(--field),color-mix(in srgb,var(--field) 62%,#ff5a7d));box-shadow:0 18px 30px -20px var(--field)}
+#me .v-home .mday{border-radius:18px}
+/* the winners: first place gets a gold glow */
+#me .v-home .mboard div{border-radius:16px;padding:13px 8px}
+#me .v-home .mboard div:first-child{background:linear-gradient(165deg,var(--act),color-mix(in srgb,var(--act) 70%,#fff))}
+/* the bar at the bottom: a soft shadow and a pill under the tab that is open */
+#me .mnav{box-shadow:0 -10px 26px -18px rgba(20,10,40,.45)}
+#me .mnav [aria-current=page]{background:color-mix(in srgb,var(--btn) 13%,transparent);border-radius:16px}
+/* the line under the cheer: how the person stands in the team, as a small chip */
+#me .v-home .mmotiv+.mmut{display:inline-block;margin-top:10px;padding:5px 13px;border-radius:999px;background:var(--panel);font-size:15px}
+#me .v-home .mact button.hot{background:linear-gradient(150deg,var(--act),color-mix(in srgb,var(--act) 82%,#fff))}
+#me .v-home .mact button.hot::after{color:#170f22}
