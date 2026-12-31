@@ -20,7 +20,8 @@ import { whereIs } from './place.js';
 import { showPhone } from './team.js';
 import { newAlerts, alertCard } from './alerts-view.js';
 import { tr, LANGS } from './lang.js';
-import { speak, langSaved, langKeep, words, haveWords, dayLetter } from './speak.js';
+import { speak, langSaved, langKeep, words, haveWords, dayLetter, langNow } from './speak.js';
+import { wishCard } from './wish.js';
 import { V, A, hooks, tell, ui, $, esc, inr, n0, n1, short, day, dayName, monthName, ic, eye, stores, scope, oneStore, empty, go, render, today, now, plural, opt, seg, hint, paged, search, team, monthSelect, payMonthSelect, payNext, spanText, spanned, spanOf, payMonthOn, monthFor, SUP, leaveText, notHere, waTo, waLink, clock12, slipRows, open, close, toast } from './ui.js';
 
 const T = (k, v) => tr(0, k, v), ppl = n => plural(n, 'person').replace('persons', 'people'), first = s => s.name.split(' ')[0], add = C.addDays, long = { day: 'numeric', month: 'short', year: 'numeric' };
@@ -155,6 +156,7 @@ V.home = () => {
   tell.home = { tips: [ok.length ? (sum < 0 ? 'loss' : 'profit') : 'bill', ...dayTips(sts, d), !away.length && a.of && 'allcame'].filter((x, i, X) => x && X.indexOf(x) === i) };
   return `<section class="band lhero hb ob"><div><header class="ltop"><div><p class="lhi">${hello()}</p><h1>${esc(here())}</h1></div>${icons()}</header>
   <button class="lbig" data-do="lmoney" data-v="profit" data-m="${top.m}"><span>${top.l}</span><b${top.v ? ' class="words"' : ''}>${top.v || inr(top.n)}</b><small>${top.s.trim()}</small>${chev}</button></div>${heroPlace()}</section>
+  <section class="lsec w">${wishCard({ l: langNow(), date: today(), act: 'data-do="wish"' })}</section>
   <div class="wrap look1 lhome"><section class="lsec w"><div class="head"><h2>${dayName(d)}</h2><button class="link" data-do="lopen" data-d="${d}">Every number${chev}</button></div>${T0 ? `<div class="ltiles n4">${T0}</div>` : empty('No store report yet', 'The numbers of the store show here as soon as a report comes.')}</section>
   ${sts.length > 1 ? `<section class="lsec w"><h2>Each store</h2>${rowsBox(sts.map(s => { const x = daySum([s], d), c = cameOn([s], a.d), say = [x && x.orders != null ? `${n0(x.orders)} orders` : '', x && x.on != null ? `${pc(x.on)} on time` : '', c.of ? `${c.came} of ${c.of} came` : ''].filter(Boolean).join(', '); return { l: esc(s.name), s: say ? `${dayName(d)}: ${say}` : 'No report yet', ...(finalLine(s) || { v: '–', c: 'mut' }), act: `data-do="lstore" data-s="${esc(s.id)}"` }; }))}</section>` : ''}
   ${days1st ? `<section class="lsec tall"><h2>${days1st === 'orders' ? 'Orders' : 'Put away'}, day by day</h2><div class="card">${chart('home', metric(F.sts, days1st), begun(line(F, days1st, w0, d)))}</div></section>` : ''}

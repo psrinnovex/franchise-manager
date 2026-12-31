@@ -12,6 +12,7 @@ import { openGo } from './alerts-view.js';
 import { say } from './alert-text.js';
 import { openCount } from './today.js';
 import { talk as talkVoice, answerOwner, micOnOpen } from './palvoice.js';
+import { wishAuto } from './wish.js';
 
 const L = () => (box.view ? langNow() : 0);
 // Until the owner chooses, the two take turns: one day Chinni, the next day Rocky.
@@ -32,6 +33,8 @@ function show() {
   if (!micAsked) { micAsked = true; micOnOpen({ l: L(), say: (text, ms) => { friend.quiet(); friend.bubble(text, ms); } }); } fillPals(m); const at = m.querySelector('[data-hero]');
   document.body.classList.toggle('hassave', !!m.querySelector('.save'));
   friend.show({ on: true, tips: [], ...now1(), view: `o-${ui.view}`, fun: 'ofun', hello: hello(), hero: at || !!m.querySelector('.hero'), visit: !HERE.includes(ui.view), kind: kind(), l: L(), name: box.me && !box.admin && !box.view ? callName(box.me.name) : '', year: yearAt(today()), off: () => { toast(fw(L(), box.view ? 'hida' : 'hid', { p: fw(L(), kind()) })); render(true); }, picked: () => render(true) });
+  // The Happy New Year wish comes by itself on the evening of 31 December and on 1 January (wish.js).
+  wishAuto({ date: today(), l: L(), kind: kind(), can: () => !document.querySelector('dialog[open]') && !document.hidden, onShut: () => render(true) });
   // News that comes while the app is open is brought by them, as in the staff app.
   const a = box.cloud && box.cloud.alerts; if (a && !a.came) a.came = r => { const e = document.activeElement; if (friend.away || document.hidden || document.querySelector('dialog[open]') || (e && /INPUT|TEXTAREA|SELECT/.test(e.tagName)) || document.body.classList.contains('staff')) return; alertShow({ kind: kind(), l: L(), name: box.me ? callName(box.me.name) : '', title: say(L(), r.kind, r.d)[0], hot: r.hot, open: () => { a.read(r.id); openGo(r.go); } }); };
 }
