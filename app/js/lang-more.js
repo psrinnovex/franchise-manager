@@ -420,6 +420,9 @@ export const MORE = {
   ownagain: ['Same numbers and time as on {d}. It may be the same screenshot.', '{d} जैसे ही अंक और समय। शायद वही स्क्रीनशॉट है।', '{d} ದಿನದಂತೆಯೇ ಸಂಖ್ಯೆ ಮತ್ತು ಸಮಯ. ಅದೇ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಇರಬಹುದು.', '{d} లాగే అవే అంకెలు, సమయం. అదే స్క్రీన్‌షాట్ కావచ్చు.'],
   ownhand: ['Typed by hand: {x}', 'हाथ से लिखा: {x}', 'ಕೈಯಿಂದ ಬರೆದದ್ದು: {x}', 'చేతితో రాసినవి: {x}'],
   wone: ['This is the report of one shift. Only the two lists of the whole store are needed.', 'यह एक शिफ्ट की रिपोर्ट है। सिर्फ पूरे स्टोर की दो लिस्ट चाहिए।', 'ಇದು ಒಂದು ಶಿಫ್ಟ್\u200cನ ವರದಿ. ಇಡೀ ಅಂಗಡಿಯ ಎರಡು ಪಟ್ಟಿಗಳು ಮಾತ್ರ ಬೇಕು.', 'ఇది ఒక షిఫ్ట్ రిపోర్ట్. మొత్తం స్టోర్ రెండు జాబితాలు మాత్రమే కావాలి.'],
+  wnodate: ['This photo has no Date column. Add the photo that shows the Date.', 'इस फोटो में Date कॉलम नहीं है। वह फोटो जोड़ें जिसमें Date दिखती है।', 'ಈ ಫೋಟೋದಲ್ಲಿ Date ಕಾಲಮ್ ಇಲ್ಲ. Date ಕಾಣುವ ಫೋಟೋ ಸೇರಿಸಿ.', 'ఈ ఫోటోలో Date కాలమ్ లేదు. Date కనిపించే ఫోటో జోడించండి.'],
+  wdayx: ['This photo is of {d}. Open that date and add it there.', 'यह फोटो {d} की है। वह तारीख खोलें और वहाँ जोड़ें।', 'ಈ ಫೋಟೋ {d} ನದ್ದು. ಆ ದಿನ ತೆರೆದು ಅಲ್ಲಿ ಸೇರಿಸಿ.', 'ఈ ఫోటో {d} ది. ఆ తేదీ తెరిచి అక్కడ జోడించండి.'],
+  wdaysx: ['This photo has more than one date ({d}). Open the date you want and add it there.', 'इस फोटो में एक से ज़्यादा तारीखें हैं ({d})। जो तारीख चाहिए वह खोलें और वहाँ जोड़ें।', 'ಈ ಫೋಟೋದಲ್ಲಿ ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ದಿನಗಳಿವೆ ({d}). ಬೇಕಾದ ದಿನ ತೆರೆದು ಅಲ್ಲಿ ಸೇರಿಸಿ.', 'ఈ ఫోటోలో ఒకటి కంటే ఎక్కువ తేదీలు ఉన్నాయి ({d}). కావలసిన తేదీ తెరిచి అక్కడ జోడించండి.'],
   nobreach: ['No prize this week, because of a warning for a false scan or for safety.', 'गलत स्कैन या सुरक्षा की चेतावनी के कारण इस हफ्ते इनाम नहीं है।', 'ತಪ್ಪು ಸ್ಕ್ಯಾನ್ ಅಥವಾ ಸುರಕ್ಷತೆಯ ಎಚ್ಚರಿಕೆಯಿಂದ ಈ ವಾರ ಬಹುಮಾನ ಇಲ್ಲ.', 'తప్పుడు స్కాన్ లేదా భద్రత హెచ్చరిక వల్ల ఈ వారం బహుమతి లేదు.'],
   // The details a person adds about themselves, when the store left them empty.
   det: ['My details', 'मेरी जानकारी', 'ನನ್ನ ವಿವರಗಳು', 'నా వివరాలు'],

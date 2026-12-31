@@ -1,7 +1,7 @@
 // Brings the numbers of the store report in from an Excel or CSV file, a photo or a screenshot. Used by owners, managers and shift incharges.
 import * as C from './core.js';
 import { fileTables, photoWords, isPhoto, drawnPicture, readCanvas } from './sheet.js';
-import { zeptoTables, zeptoPhoto, zeptoPeople, twoReports, nameKey } from './readzepto.js';
+import { zeptoTables, zeptoPhoto, zeptoPeople, twoReports, nameKey, dateISO } from './readzepto.js';
 import { metricsPhoto } from './readmetrics.js';
 import { readerNews, mb } from './reader.js';
 import { tr, LOCALE } from './lang.js';
@@ -28,7 +28,7 @@ export function ask(title, intro, rows, ok, no) {
 export const readKeys = x => Object.entries(x.people).flatMap(([id, m]) => Object.keys(m).filter(k => k !== 'a').map(k => `${id}.${k}`));
 // Reading several photos takes a while. The phone must not switch its screen off meanwhile.
 export async function intake(files, o) { let on = null; try { if ([...files].some(isPhoto) && navigator.wakeLock) on = await navigator.wakeLock.request('screen').catch(() => null); return await readAll(files, o); } finally { if (on) on.release().catch(() => {}); } }
-async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own = [], store = {} }) {
+async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own = [], store = {}, date = '' }) {
   const t = (k, v) => tr(lang, k, v), out = { people: {}, kinds: {}, warn: [], rest: [], days: [], bad: [] }, Z = [], most = 10; const odd = new Set(); let any = false, error = '', none = 0;
   for (const [i, f] of [...files].slice(0, most).entries()) {
     const many = files.length > 1 ? ` (${i + 1}/${Math.min(most, files.length)})` : '';
@@ -43,6 +43,22 @@ async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own =
       const m = await metricsPhoto(pic, { words: photoWords, read: readCanvas }, { own, step: pct }); if (m && m.err) throw { kind: m.err }; if (m) { out.days.push({ ...m, file: i }); any = true; continue; }
       const z = await zeptoPhoto(pic, (c, s, o) => readCanvas(c, s, o), pct); if (!z) throw { kind: 'wnone' }; Z.push(Object.assign(z, { file: i }));
     } catch (e) { console.warn(e); if (e && e.kind === 'wnone') none++; else error = t({ old: 'uold', lock: 'ulock', big: 'ubig', empty: 'unone', image: 'uimg', net: 'jnet', mdates: 'mdates', mweeks: 'mweeks', mnames: 'mnames', lempty: 'lempty', lstore: 'lstore' }[e && e.kind] || 'uopen', { x: (e && e.x) || '' }); }
+  }
+  // Zepto's packer performance by date (Packer, Date, Hours Worked, Orders, Items, IPP) is a packer list of the whole store for its day.
+  // IPP and Orders go into the report; Hours Worked and Items were read and checked against IPP (Items ÷ Hours).
+  const perf = Z.filter(T => T.kind === 'perf'); if (perf.length) {
+    for (let i = Z.length - 1; i >= 0; i--) if (Z[i].kind === 'perf') Z.splice(i, 1);
+    const dd = d => C.toDate(d).toLocaleDateString(LOCALE[lang] || 'en-IN', { day: 'numeric', month: 'short' });
+    for (const T of perf) {
+      any = true; const by = {}; for (const p of T.rows) { const d = dateISO(p.d); if (d) (by[d] ??= []).push(p); }
+      const days = Object.keys(by).sort();
+      const notFor = () => { if (T.file !== undefined && !out.bad.includes(T.file)) out.bad.push(T.file); };
+      if (!days.length) { out.warn.push(t('wnodate')); notFor(); continue; }
+      if (!date || !days.includes(date)) { out.warn.push(t(days.length === 1 ? 'wdayx' : 'wdaysx', { d: days.length === 1 ? dd(days[0]) : days.map(dd).join(', ') })); notFor(); continue; }
+      const rows = by[date].map(p => ({ ...p, v: { ipp: p.v.ipp, orders: p.v.orders }, odd: p.odd.filter(k => k !== 'hours' && k !== 'items') })).filter(p => p.v.ipp !== undefined || p.v.orders !== undefined);
+      if (!rows.length) { out.warn.push(t('wdayx', { d: dd(date) })); notFor(); continue; }
+      Z.push({ kind: 'packer', whole: true, rows, total: null, ok: T.ok, sorted: T.sorted, file: T.file });
+    }
   }
   // The packer report of a single shift has Shift % and no orders. The store report does not use it, so nothing of it goes in and the person is told.
   const oneShift = T => T.kind === 'packer' && !T.whole && !T.rows.some(p => p.v.orders !== undefined), shift1 = Z.some(oneShift); for (let i = Z.length - 1; i >= 0; i--) if (oneShift(Z[i])) { const f = Z.splice(i, 1)[0].file; if (!Z.some(T => T.file === f)) out.bad.push(f); } if (shift1 && !Z.length && !any) return { bad: out.bad, error: t('wone') };

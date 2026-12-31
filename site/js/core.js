@@ -402,10 +402,10 @@ export function dayOdd(n) {
 }
 // Which days can have a store report now: days that are over, and today from 8 in the evening.
 export const dayReady = (date, now) => date < iso(now) || (date === iso(now) && now.getHours() >= 20);
-// What a shift incharge sees of it, and what they may send. An owner's own report, or one that is checked, stays as it is.
+// What a shift incharge sees of it, and what they may send. A day's report stays open to them until the owner checks it: only a checked one stays as it is.
 export function daySheet(D, st, date, now) {
   const days = reportDays(iso(now)).filter(d => dayReady(d, now)), rep = x => storeRep(D, st.id, x) || {}; if (!days.includes(date)) date = days.find(d => !rep(d).done) || days[0]; const r = rep(date), rec = D.days.find(d => d.storeId === st.id && d.date === date);
-  return JSON.parse(JSON.stringify({ store: st.name, date, days, sent: days.map(d => [d, rep(d).done || 0]), done: !!r.done, locked: !!r.done && !(r.by && r.by.k === 's' && !r.ok), by: r.by || null, at: r.done || 0, ok: r.ok || 0, n: r.done ? r.n || {} : {}, people: (w => (w ? w.people : {}))(wholeOf(D, st, date)), rest: (w => (w ? w.rest : []))(wholeOf(D, st, date)), staff: D.staff.filter(s => s.storeId === st.id && !isSupport(s) && (s.active !== false || (r.people || {})[s.id])).map(s => ({ id: s.id, name: s.name, team: s.team })), more: (D.cfg.dayMore || []), sales: wantSales(D, st.id), proof: ((rec && rec.proof) || {})[STORE] || [], needProof: D.cfg.proof !== false, own: ownList(D, st, date, STORE, now) }));
+  return JSON.parse(JSON.stringify({ store: st.name, date, days, sent: days.map(d => [d, rep(d).done || 0]), done: !!r.done, locked: !!r.done && !!r.ok, by: r.by || null, at: r.done || 0, ok: r.ok || 0, n: r.done ? r.n || {} : {}, people: (w => (w ? w.people : {}))(wholeOf(D, st, date)), rest: (w => (w ? w.rest : []))(wholeOf(D, st, date)), staff: D.staff.filter(s => s.storeId === st.id && !isSupport(s) && (s.active !== false || (r.people || {})[s.id])).map(s => ({ id: s.id, name: s.name, team: s.team })), more: (D.cfg.dayMore || []), sales: wantSales(D, st.id), proof: ((rec && rec.proof) || {})[STORE] || [], needProof: D.cfg.proof !== false, own: ownList(D, st, date, STORE, now) }));
 }
 // some: the report has the two lists, so all the other numbers may be empty.
 export function cleanNums(cfg, n, some) {
