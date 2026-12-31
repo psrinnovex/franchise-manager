@@ -1,5 +1,5 @@
 // Zepto's packer report (Shift %, IPP, Defect) and putaway report (Sum of transactionQty): reading, who is who, scores and prizes. Shift % and Defect % are read to know the list, and used nowhere. node zepto.test.mjs
-import * as C from '../app/js/core.js'; import { headKind, zeptoTables, zeptoPeople, twoReports } from '../app/js/readzepto.js'; import assert from 'node:assert/strict';
+import * as C from '../app/js/core.js'; import { headKind, zeptoTables, zeptoPeople, twoReports, dateISO } from '../app/js/readzepto.js'; import assert from 'node:assert/strict';
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok  ', name); };
 const S = (id, name, team, shift, x = {}) => ({ id, name, team, shift, storeId: 'x1', active: true, ...x });
 const L = [S('p1', 'Ravi Kumar', 'packer', 'Evening'), S('p2', 'ANJALI RAO', 'packer', 'Evening'), S('p3', 'Karthikeya Subramanyam', 'packer', 'Evening'), S('p4', 'Mohan T', 'packer', 'Evening'), S('p5', 'Farhan Ali', 'packer', 'Evening'),
@@ -11,7 +11,7 @@ const z = (util, ipp, defPct = 0, x = {}) => ({ a: 'P', util, ipp, defPct, ...x 
 
 /* ---------- reading ---------- */
 const pack = [['Packer', 'Shift', 'IPP', 'Defect'], ['Ravi Kumar', '36.00%', 268, '0.00%'], ['ANJALI RAO', '0.00%', 178, '0.00%'], ['Mohan T', '58.00%', 139, '12.50%']], put = [['user', 'Sum of transactionQty'], ['Suresh Babu', 1481], ['Manoj P', '1,118'], ['Ravi Kumar', 78], ['Grand Total', 2677]];
-t('headings, also a little wrong', () => { assert.deepEqual(['Packer', 'Shift', 'IPP', '1PP', 'Defect', 'Defcct', 'user', 'User', 'Sum of transactionQty', 'Sum of transactlonQty', 'Row Labels', 'Shift Utilisation %'].map(headKind), ['name', 'util', 'ipp', '', 'defPct', 'defPct', 'name', 'name', 'units', 'units', 'name', 'util']); assert.equal(headKind('Date'), ''); assert.deepEqual(['Orders', 'Order', 'No of orders', 'Items', 'Order date'].map(headKind), ['orders', 'orders', 'orders', '', '']); });
+t('headings, also a little wrong', () => { assert.deepEqual(['Packer', 'Shift', 'IPP', '1PP', 'Defect', 'Defcct', 'user', 'User', 'Sum of transactionQty', 'Sum of transactlonQty', 'Row Labels', 'Shift Utilisation %'].map(headKind), ['name', 'util', 'ipp', '', 'defPct', 'defPct', 'name', 'name', 'units', 'units', 'name', 'util']); assert.equal(headKind('Date'), 'date'); assert.deepEqual(['Hours Worked', 'Hours', 'Worked hours', 'Items', 'Total Items'].map(headKind), ['hours', 'hours', 'hours', 'items', 'items']); assert.deepEqual(['Orders', 'Order', 'No of orders', 'Order date'].map(headKind), ['orders', 'orders', 'orders', '']); });
 t('packer report from a file', () => { const [T] = zeptoTables(pack); assert.equal(T.kind, 'packer'); assert.deepEqual(T.rows.map(p => p.v), [{ util: 36, ipp: 268, defPct: 0 }, { util: 0, ipp: 178, defPct: 0 }, { util: 58, ipp: 139, defPct: 12.5 }]); });
 t('Excel keeps 36% as 0.36', () => { const [T] = zeptoTables([pack[0], ['Ravi Kumar', 0.36, 268, 0], ['Mohan T', 0.58, 139, 0.125]]); assert.deepEqual(T.rows.map(p => [p.v.util, p.v.defPct]), [[36, 0], [58, 12.5]]); });
 t('putaway report adds up to its Grand Total', () => { const [T] = zeptoTables(put); assert.equal(T.kind, 'putaway'); assert.equal(T.total, 2677); assert.equal(T.sum, 2677); assert.equal(T.ok, true); });
@@ -46,4 +46,20 @@ t('the staff app gets the IPP of each day, without Shift % and defects', () => {
 t('comparing the shifts', () => { const D = mk({ days: week(full, 2) }), x = C.addShifts(C.shiftDays(D, st, W, C.addDays(W, 6)), 'Evening', W, C.addDays(W, 6)); assert.equal(x.orders, null); assert.equal(x.units, 6666); assert.ok(!('util' in x) && !('defPct' in x)); assert.ok(!C.COMPARE.some(([k]) => /def|util|1000/.test(k))); });
 t('the daily message has the new numbers and no empty order line', () => { const D = mk({ days: week(full, 1) }), m = C.dailyMessage(D, W, new Date(2026, 11, 15, 10)); assert.match(m, /IPP: \d+ \(target 100\)/); assert.doesNotMatch(m, /[Dd]efect|Shift %/); assert.match(m, /Put away: 5,353/); assert.doesNotMatch(m, /Orders: 0/); });
 t('no profit or loss is claimed when income is by the order and orders are not known', () => { const D = mk({ days: week(full), money: { x1: { perOrder: 24 } } }); assert.equal(C.profit(D, 'x1', '2026-12', '2026-12-18').ready, false); });
+
+/* ---------- the packer performance by date, and who may send the store report ---------- */
+t('the packer performance by date: hours, items and the day are read, and IPP is Items ÷ Hours', () => {
+  const rows = [['Packer', 'Date', 'Hours Worked', 'Orders', 'Items', 'IPP'], ['Ravi Kumar', '28 Dec 2026', 10, 72, 1922, 192.2], ['ANJALI RAO', '28 Dec 2026', 8, 43, 1271, 158.9]];
+  const [T] = zeptoTables(rows); assert.equal(T.kind, 'perf'); assert.equal(T.rows[0].d, '28 Dec 2026'); assert.deepEqual(T.rows[0].v, { hours: 10, orders: 72, items: 1922, ipp: 192.2 }); assert.equal(T.ok, true); assert.equal(T.whole, undefined);
+  assert.deepEqual(['28 Dec 2026', '1 Jan 2027', '2026-12-28', '28/12/2026', 'Dec 28, 2026', 'Packer', '28 Dec'].map(dateISO), ['2026-12-28', '2027-01-01', '2026-12-28', '2026-12-28', '2026-12-28', '', '']);
+});
+t('a row whose IPP is not Items ÷ Hours is not taken as read right', () => {
+  const rows = [['Packer', 'Date', 'Hours Worked', 'Orders', 'Items', 'IPP'], ['Ravi Kumar', '28 Dec 2026', 10, 72, 1922, 192.2], ['ANJALI RAO', '28 Dec 2026', 8, 43, 1271, 190.9]];
+  const [T] = zeptoTables(rows); assert.equal(T.ok, false); assert.deepEqual(T.rows[0].odd, []);
+});
+t('a report the owner sent stays open to the shift incharge until the owner checks it', () => {
+  const day = (x) => ({ id: `x1_${W}`, storeId: 'x1', date: W, shifts: { '*': { done: 5, ...x } } }), now = new Date(2026, 11, 15, 11);
+  const own = C.daySheet(mk({ days: [day({ by: { k: 'o' }, n: { orders: 500 } })] }), st, W, now), sent = C.daySheet(mk({ days: [day({ by: { k: 's', id: 'si1', name: 'Kiran E' }, n: { orders: 500 } })] }), st, W, now), ok = C.daySheet(mk({ days: [day({ by: { k: 's', id: 'si1', name: 'Kiran E' }, n: { orders: 500 }, ok: 9 })] }), st, W, now);
+  assert.deepEqual([own.locked, sent.locked, ok.locked], [false, false, true]);
+});
 console.log(`${n} checks, ALL PASS`);
