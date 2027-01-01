@@ -135,8 +135,13 @@ A.wadd = el => { const id = el.value; if (!id) return; R().ppl[id] = { ...(R().p
 /* ---------- photos and files ----------
    Each screen has its own button, but either one takes everything: the lists go to Whole store, the Outbound screen to Store metrics, and the screen that got something opens. */
 A.wholeup = async el => {
-  const files = [...el.files], r = R(), key = r.dayKey, w0 = where(), low = el.id !== 'wfile' && el.id !== 'wphoto'; el.value = ''; if (!files.length || r.wbusy) return; const say = m => { if (low) return osay(m); r.wsaid = m; const e = $('#reading'); if (e) e.textContent = m; }; r.wbusy = true;
-  const now2 = C.wholeSum(lists()), x = await intake(files, { list: crew().filter(p => p.active !== false), own: box.D.cfg.dayMore || [], store: { mine: namesOf(st()), others: stores().filter(s => s.id !== r.storeId).map(s => [s.name, namesOf(s)]) }, step: say, date: r.date, got: { packer: now2.packers > 0, putaway: now2.putters > 0 } }).finally(() => { r.wbusy = false; }), days = x.days || [];
+  const files = [...el.files], r = R(), w0 = where(), low = el.id !== 'wfile' && el.id !== 'wphoto'; el.value = ''; if (!files.length || r.wbusy) return; const say = m => { if (low) return osay(m); r.wsaid = m; const e = $('#reading'); if (e) e.textContent = m; };
+  let key = r.dayKey;
+  const read = () => { const now2 = C.wholeSum(lists()); r.wbusy = true; return intake(files, { list: crew().filter(p => p.active !== false), own: box.D.cfg.dayMore || [], store: { mine: namesOf(st()), others: stores().filter(s => s.id !== r.storeId).map(s => [s.name, namesOf(s)]) }, step: say, date: r.date, got: { packer: now2.packers > 0, putaway: now2.putters > 0 } }).finally(() => { r.wbusy = false; }); };
+  let x = await read();
+  // The photo is of another day that can still be sent: open that day and read it again for it.
+  if (x.day && x.day !== r.date && x.day <= lastDay() && hasDays(x.day) === true) { say(''); leave(() => { r.date = x.day; }); key = r.dayKey; w0.date = r.date; x = await read(); }
+  const days = x.days || [];
   // Proof of the day on the screen. Photos and files without this day are not proof for it.
   const mine = proofNow(files, x, w0.date); if (mine.length && box.cloud && box.cloud.proof) { const p = await box.cloud.proof.add(mine, w0, (i, n) => say(`Sending proof ${i} of ${n}`)); if (p.error) toast(BAD[p.error] || 'The proof did not send. Check your internet and add it again.', true); }
   if (key.split('|')[0] !== r.storeId) return; if (days.length) { r.outb = addOutbound(r.outb, days.map(m => ({ ...m, f: m.of || files[m.file] })), Object.fromEntries([...new Set(days.flatMap(m => Object.keys(m.days)))].map(d => [d, numsOf(d).orders])), box.D.cfg); if (r.day) fromOut(); }

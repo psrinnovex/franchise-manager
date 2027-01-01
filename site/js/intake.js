@@ -29,7 +29,7 @@ export const readKeys = x => Object.entries(x.people).flatMap(([id, m]) => Objec
 // Reading several photos takes a while. The phone must not switch its screen off meanwhile.
 export async function intake(files, o) { let on = null; try { if ([...files].some(isPhoto) && navigator.wakeLock) on = await navigator.wakeLock.request('screen').catch(() => null); return await readAll(files, o); } finally { if (on) on.release().catch(() => {}); } }
 async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own = [], store = {}, date = '' }) {
-  const t = (k, v) => tr(lang, k, v), out = { people: {}, kinds: {}, warn: [], rest: [], days: [], bad: [] }, Z = [], most = 10; const odd = new Set(); let any = false, error = '', none = 0;
+  const t = (k, v) => tr(lang, k, v), out = { people: {}, kinds: {}, warn: [], rest: [], days: [], bad: [], day: '' }, Z = [], most = 10; const odd = new Set(); let any = false, error = '', none = 0;
   for (const [i, f] of [...files].slice(0, most).entries()) {
     const many = files.length > 1 ? ` (${i + 1}/${Math.min(most, files.length)})` : '';
     try {
@@ -48,15 +48,17 @@ async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own =
   // IPP and Orders go into the report; Hours Worked and Items were read and checked against IPP (Items ÷ Hours).
   const perf = Z.filter(T => T.kind === 'perf'); if (perf.length) {
     for (let i = Z.length - 1; i >= 0; i--) if (Z[i].kind === 'perf') Z.splice(i, 1);
-    const dd = d => C.toDate(d).toLocaleDateString(LOCALE[lang] || 'en-IN', { day: 'numeric', month: 'short' });
+    const dd = d => C.toDate(d).toLocaleDateString(LOCALE[lang] || 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     for (const T of perf) {
       any = true; const by = {}; for (const p of T.rows) { const d = dateISO(p.d); if (d) (by[d] ??= []).push(p); }
       const days = Object.keys(by).sort();
       const notFor = () => { if (T.file !== undefined && !out.bad.includes(T.file)) out.bad.push(T.file); };
       if (!days.length) { out.warn.push(t('wnodate')); notFor(); continue; }
-      if (!date || !days.includes(date)) { out.warn.push(t(days.length === 1 ? 'wdayx' : 'wdaysx', { d: days.length === 1 ? dd(days[0]) : days.map(dd).join(', ') })); notFor(); continue; }
-      const rows = by[date].map(p => ({ ...p, v: { ipp: p.v.ipp, orders: p.v.orders }, odd: p.odd.filter(k => k !== 'hours' && k !== 'items') })).filter(p => p.v.ipp !== undefined || p.v.orders !== undefined);
-      if (!rows.length) { out.warn.push(t('wdayx', { d: dd(date) })); notFor(); continue; }
+      // A year that was read wrong is still the same day of the month: the day on the screen decides it.
+      const hit = date && (days.includes(date) ? date : days.find(d => d.slice(5) === date.slice(5)));
+      if (!hit) { if (days.length === 1) out.day = days[0]; out.warn.push(t(days.length === 1 ? 'wdayx' : 'wdaysx', { d: days.length === 1 ? dd(days[0]) : days.map(dd).join(', ') })); notFor(); continue; }
+      const rows = by[hit].map(p => ({ ...p, v: { ipp: p.v.ipp, orders: p.v.orders }, odd: p.odd.filter(k => k !== 'hours' && k !== 'items') })).filter(p => p.v.ipp !== undefined || p.v.orders !== undefined);
+      if (!rows.length) { out.warn.push(t('wdayx', { d: dd(hit) })); notFor(); continue; }
       Z.push({ kind: 'packer', whole: true, rows, total: null, ok: T.ok, sorted: T.sorted, file: T.file });
     }
   }

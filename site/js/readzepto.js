@@ -15,8 +15,8 @@ const has = v => v !== null && v !== undefined, blank = v => v === null || v ===
 export function headKind(t) {
   const x = abc(t); if (!x || x.length > 40) return '';
   if (/transactionqty|transactionquantity|^sumof.*(qty|quantity|units?)$|^put(ter|away)?(qty|quantity|units?|done)$|^putaway$|^(qty|quantity|units?)$/.test(x) || near(x, 'sumoftransactionqty') > 0.72 || near(x, 'transactionqty') > 0.76) return 'units';
-  if (/^[il]pp$|^avgipp|^ippavg|itemsper(hour|packer|person)/.test(x)) return 'ipp';
-  if (/^(no|number|count|total|sum)?(of)?orders?(packed|picked|done|count|qty)?$/.test(x) || (x.length > 4 && x.length < 9 && near(x, 'orders') >= 0.8)) return 'orders';
+  if (/^[il]pp$|^[il]pp[a-z]{0,4}$|^avgipp|^ippavg|itemsper(hour|packer|person)/.test(x)) return 'ipp';
+  if (/^(no|number|count|total|sum)?(of)?orders?(packed|picked|done|count|qty)?$/.test(x) || (/^orders?[a-z]{0,4}$/.test(x) && !/^orders?(date|day|time|id|no|name|wise|hour|item)s?$/.test(x)) || (x.length > 4 && x.length < 9 && near(x, 'orders') >= 0.8)) return 'orders';
   if (/^shift(util\w*|usage|used|pct|percent\w*)?$|utili[sz]ation|^util$/.test(x) || (x.length > 3 && x.length < 8 && near(x, 'shift') >= 0.8)) return 'util';
   if (/^defects?(pct|percent\w*|rate)?$/.test(x) || (x.length > 4 && x.length < 9 && near(x, 'defect') >= 0.8)) return 'defPct';
   if (/^(report|shift|work|entry)?date$|^day$|^dateofreport$/.test(x) || (x.length > 2 && x.length < 7 && near(x, 'date') >= 0.8)) return 'date';
@@ -73,7 +73,8 @@ const number = v => { if (typeof v === 'number') return Number.isFinite(v) && v 
 function proof(T, photo) {
   const L = T.rows; if (T.kind === 'putaway') { T.sum = L.reduce((s, p) => s + (p.v.units || 0), 0); T.ok = has(T.total) && T.sum === T.total && L.every(p => p.v.units !== undefined); }
   // IPP is Items ÷ Hours Worked, to one decimal. A row that does not fit was read wrong in one of the three, and is looked at.
-  if (T.kind === 'perf') { let bad = 0; for (const p of L) { const { hours, items, ipp } = p.v; if (!has(hours) || !has(items) || !has(ipp)) { bad++; continue; } if (!(hours > 0) || Math.abs(Math.round((items / hours) * 10) / 10 - ipp) > 0.051) { bad++; if (photo) for (const q of ['hours', 'items', 'ipp']) if (p.v[q] !== undefined && !p.odd.includes(q)) p.odd.push(q); } } T.ok = L.length > 0 && bad === 0; }
+  if (T.kind === 'perf') { let bad = 0; for (const p of L) { const { hours, items, ipp } = p.v; if (!has(hours) || !has(items) || !has(ipp)) { bad++; continue; } if (hours > 0 && Math.abs(Math.round((items / hours) * 10) / 10 - ipp) <= 0.051) { if (photo) p.odd = p.odd.filter(q => q !== 'hours' && q !== 'items' && q !== 'ipp'); continue; }   // the three agree, so they are right
+      bad++; if (photo) for (const q of ['hours', 'items', 'ipp']) if (p.v[q] !== undefined && !p.odd.includes(q)) p.odd.push(q); } T.ok = L.length > 0 && bad === 0; }
   const k = T.kind === 'putaway' ? 'units' : 'ipp', V = L.map(p => p.v[k]), up = V.filter((v, i) => i && v !== undefined && V[i - 1] !== undefined && v > V[i - 1]).length; T.sorted = V.length > 3 && up <= Math.max(1, Math.floor(V.length * 0.15));
   // One number that breaks a list from high to low was probably read wrong.
   if (photo && T.sorted && !T.ok) V.forEach((v, i) => { if (v === undefined) return; const a = V[i - 1], b = V[i + 1]; if ((a !== undefined && v > a && (b === undefined || b <= a)) || (b !== undefined && v < b && (a === undefined || b <= a))) if (!L[i].odd.includes(k)) L[i].odd.push(k); });

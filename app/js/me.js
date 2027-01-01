@@ -452,8 +452,12 @@ function looked(w, val) {
 const wOdd = () => { const L = SD.odd, nm = id => ((SD.sheet.staff || []).find(p => p.id === id) || {}).name || ''; return L.length ? `<div class="gap odd"><b>${t(L.length === 1 ? 'uodd1' : 'uodd', { n: L.length })}</b><p>${t('uoddx')}</p><div class="gapc">${L.slice(0, 8).map(k => { const i = k.lastIndexOf('.'), id = k.slice(0, i), q = k.slice(i + 1); return `<button data-m="gapto" data-v="w-${esc(id)}-${q}">${esc(nm(id))}: ${wholeLabel(q, t)}</button>`; }).join('')}${L.length > 8 ? `<span>${t('andmore', { n: L.length - 8 })}</span>` : ''}</div></div>` : ''; };
 const wSeen = el => { if (!el.classList.contains('odd')) return; el.classList.remove('odd'); const k = `${el.closest('[data-wp]').dataset.wp}.${el.dataset.wk}`; SD.odd = SD.odd.filter(x => x !== k); const e = root.querySelector('#w-odd'); if (e) e.innerHTML = wOdd(); };
 async function readWhole(files, low) {
-  const s = SD.sheet, say = m => { SD[low ? 'osaid' : 'said'] = m; const e = root.querySelector(low ? '#m-osaid' : '#m-said'); if (e) e.textContent = m; }; SD.busy = true;
-  const now = C.wholeSum({ people: SD.ppl, rest: SD.rest }), x = await intake(files, { list: s.staff || [], own: s.more || [], store: { mine: [s.store] }, lang: S.lang, step: say, date: s.date, got: { packer: now.packers > 0, putaway: now.putters > 0 } }).finally(() => { SD.busy = false; }), days = x.days || [];
+  let s = SD.sheet; const say = m => { SD[low ? 'osaid' : 'said'] = m; const e = root.querySelector(low ? '#m-osaid' : '#m-said'); if (e) e.textContent = m; };
+  const read = () => { SD.busy = true; const now = C.wholeSum({ people: SD.ppl, rest: SD.rest }); return intake(files, { list: s.staff || [], own: s.more || [], store: { mine: [s.store] }, lang: S.lang, step: say, date: s.date, got: { packer: now.packers > 0, putaway: now.putters > 0 } }).finally(() => { SD.busy = false; }); };
+  let x = await read();
+  // The photo is of another day that can still be sent: open that day and read it again for it.
+  if (x.day && x.day !== s.date && (s.days || []).includes(x.day)) { SD.sheet = null; SD.dirty = false; SD.err = ''; say(''); await loadDay(x.day); s = SD.sheet; if (!s) return; x = await read(); }
+  const days = x.days || [];
   // The photos and files are the proof of the day on the screen. One without that day is not. The other days get theirs when they are sent.
   const mine = proofNow(files, x, s.date); if (mine.length && !(s.locked && days.length)) { SD.busy = true; const r = await addFiles(mine, { date: s.date, slot: C.STORE }, say).finally(() => { SD.busy = false; }); if (r.list) { s.proof = r.list; SD.err = ''; if (SD.sheet && SD.sheet !== s && SD.sheet.date === s.date) SD.sheet.proof = r.list; } }
   if (days.length) { SD.out = addOutbound(SD.out, days.map(m => ({ ...m, f: m.of || files[m.file] })), SD.sheet && !SD.sheet.locked && C.has(SD.sheet.n.orders) ? { [SD.sheet.date]: SD.sheet.n.orders } : {}, { dayMore: s.more }); fromOut(); }
