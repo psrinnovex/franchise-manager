@@ -104,6 +104,8 @@ export const payEnd = cfg => { const n = Math.round(num((cfg || {}).payEnd ?? DE
 export const monthRange = (m, today) => ({ from: `${m}-01`, to: `${m}-${pad(daysIn(m))}`, today });
 export const paySpan = (cfg, m) => { const e = payEnd(cfg); return e ? { from: `${addMonths(m, -1)}-${pad(e + 1)}`, to: `${m}-${pad(e)}` } : monthRange(m); };
 export const payMonth = (cfg, date) => { const e = payEnd(cfg); return e && Number(String(date).slice(8, 10)) > e ? addMonths(monthOf(date), 1) : monthOf(date); };
+/* The first day a salary changed while looking at `month` starts: the first day of that month when it is an earlier one (the salary month being paid next, or one the owner picked), else the first day of the running salary month. */
+export const payChangeFrom = (cfg, month, today) => { const run = payMonth(cfg, today); return paySpan(cfg, month && month < run ? month : run).from; };
 // A store's salary and attendance count from store.payFrom on. Nothing before that day is paid or shown.
 export const payFrom = (D, storeId) => (D.stores.find(s => s.id === storeId) || {}).payFrom || '';
 /* Housekeeping and security are paid for the month of the calendar, from the 1st to the last day, as the owner asked on 28 December 2026: 1 to 30 November, 1 to 31 December. Everyone else keeps the salary month above.
