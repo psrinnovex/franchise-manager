@@ -14,14 +14,17 @@ const has = v => v !== null && v !== undefined, blank = v => v === null || v ===
 /* ---------- headings ---------- */
 export function headKind(t) {
   const x = abc(t); if (!x || x.length > 40) return '';
+  // A photo takes 1 for I, 0 for O, 5 for S and a small l for a capital I: "1PP" is IPP, "0rders" is Orders, "ltems" is Items.
+  // Those are read again with the letters they stand for, so a column is not lost because of one such letter.
+  const y = String(t ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/1/g, 'l').replace(/0/g, 'o').replace(/5/g, 's'), z = y.replace(/l/g, 'i'), W = [x, y, z], any = re => W.some(s => re.test(s));
   if (/transactionqty|transactionquantity|^sumof.*(qty|quantity|units?)$|^put(ter|away)?(qty|quantity|units?|done)$|^putaway$|^(qty|quantity|units?)$/.test(x) || near(x, 'sumoftransactionqty') > 0.72 || near(x, 'transactionqty') > 0.76) return 'units';
-  if (/^[il]pp$|^[il]pp[a-z]{0,4}$|^avgipp|^ippavg|itemsper(hour|packer|person)/.test(x)) return 'ipp';
-  if (/^(no|number|count|total|sum)?(of)?orders?(packed|picked|done|count|qty)?$/.test(x) || (/^orders?[a-z]{0,4}$/.test(x) && !/^orders?(date|day|time|id|no|name|wise|hour|item)s?$/.test(x)) || (x.length > 4 && x.length < 9 && near(x, 'orders') >= 0.8)) return 'orders';
+  if (any(/^[il]?pp[a-z]{0,4}$|^avgipp|^ippavg|itemsper(hour|packer|person)/)) return 'ipp';   // the I is often lost or read as 1: "PP H" is IPP
+  if (any(/^(no|number|count|total|sum)?(of)?orders?(packed|picked|done|count|qty)?$/) || (any(/^orders?[a-z]{0,4}$/) && !any(/^orders?(date|day|time|id|no|name|wise|hour|item)s?$/)) || (x.length > 4 && x.length < 9 && near(x, 'orders') >= 0.8)) return 'orders';
   if (/^shift(util\w*|usage|used|pct|percent\w*)?$|utili[sz]ation|^util$/.test(x) || (x.length > 3 && x.length < 8 && near(x, 'shift') >= 0.8)) return 'util';
   if (/^defects?(pct|percent\w*|rate)?$/.test(x) || (x.length > 4 && x.length < 9 && near(x, 'defect') >= 0.8)) return 'defPct';
-  if (/^(report|shift|work|entry)?date$|^day$|^dateofreport$/.test(x) || (x.length > 2 && x.length < 7 && near(x, 'date') >= 0.8)) return 'date';
-  if (/^(hours?|hrs?)(worked|work|put|done)?$|^(worked|total)hours?$|^hoursworked$|^hours$/.test(x) || near(x, 'hoursworked') >= 0.8) return 'hours';
-  if (/^(total|sum|no|number)?o?f?items?(packed|picked|done|count|total)?$/.test(x) || (x.length > 3 && x.length < 9 && near(x, 'items') >= 0.85)) return 'items';
+  if (any(/^(report|shift|work|entry)?date$|^day$|^dateofreport$/) || (x.length > 2 && x.length < 7 && near(x, 'date') >= 0.8)) return 'date';
+  if (any(/^(hours?|hrs?)(worked|work|put|done)?$|^(worked|total)hours?$|^hoursworked$|^hours$/) || near(x, 'hoursworked') >= 0.8) return 'hours';
+  if (any(/^(total|sum|no|number)?o?f?items?(packed|picked|done|count|total)?$/) || (x.length > 3 && x.length < 9 && near(x, 'items') >= 0.85)) return 'items';
   if (/^(packer|picker|putter|putawayuser|user|staff|associate|employee|person|rowlabels)(name)?$|^name$|^fullname$/.test(x) || (x.length > 3 && x.length < 9 && (near(x, 'packer') >= 0.8 || near(x, 'user') >= 0.75))) return 'name';
   return '';
 }
