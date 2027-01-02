@@ -59,6 +59,7 @@ async function readAll(files, { list, lang = 0, step = () => {}, got = {}, own =
       if (!hit) { if (days.length === 1) out.day = days[0]; out.warn.push(t(days.length === 1 ? 'wdayx' : 'wdaysx', { d: days.length === 1 ? dd(days[0]) : days.map(dd).join(', ') })); notFor(); continue; }
       const rows = by[hit].map(p => ({ ...p, v: { ipp: p.v.ipp, orders: p.v.orders }, odd: p.odd.filter(k => k !== 'hours' && k !== 'items') })).filter(p => p.v.ipp !== undefined || p.v.orders !== undefined);
       if (!rows.length) { out.warn.push(t('wdayx', { d: dd(hit) })); notFor(); continue; }
+      if (!rows.some(p => p.v.ipp !== undefined)) out.warn.push(t('wnoipp'));
       Z.push({ kind: 'packer', whole: true, rows, total: null, ok: T.ok, sorted: T.sorted, file: T.file });
     }
   }
